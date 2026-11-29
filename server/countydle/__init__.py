@@ -23,7 +23,6 @@ from db.repositories.question_accounting import (
     unresolved_question,
 )
 from game_logic import COUNTYDLE_CONFIG, GameRules, GameState, is_valid_synced_game_state
-from local_kb_question import _build_local_kb_clarification
 from schemas.countrydle import LeaderboardEntry
 from schemas.countydle import (
     CountydleEndStateResponse,
@@ -65,7 +64,7 @@ def db_state_to_game_state(db_state) -> GameState:
 
 
 def _player_question_display(
-    question, *, terminal: bool = False, clarification: str | None = None
+    question, *, terminal: bool = False
 ) -> EnglishCountyQuestionDisplay:
     # Serialize scalar fields only and redact factual explanations until game over.
     payload = {
@@ -85,8 +84,6 @@ def _player_question_display(
     }
     if payload.get("asked_at") is None:
         payload["asked_at"] = datetime.now()
-    if clarification is not None:
-        payload["clarification"] = clarification
     return EnglishCountyQuestionDisplay.model_validate(
         payload,
         context={"terminal": terminal},
@@ -452,17 +449,7 @@ async def _do_ask_question(
             COUNTYDLE_CONFIG.max_guesses,
         )
     new_question = await CountydleQuestionRepository(session).create_question(question_create)
-    clarification = None
-    if (
-        planned_question is not None
-        and getattr(planned_question, "valid", False)
-        and getattr(planned_question, "supported", False)
-        and isinstance(question_create.answer, bool)
-    ):
-        clarification = _build_local_kb_clarification(
-            cutils.LOCAL_CONFIG, planned_question, question_create.answer
-        )
-    result = _player_question_display(new_question, terminal=False, clarification=clarification)
+    result = _player_question_display(new_question, terminal=False)
     map_highlight = question_create.map_highlight
     if map_highlight is None and question_create.valid and question_create.answer in (True, False):
         from schemas.countrydle import MapHighlight

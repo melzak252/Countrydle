@@ -5,6 +5,8 @@ import { Window as TestWindow } from 'happy-dom';
 import { MemoryRouter } from 'react-router-dom';
 import POWIAT_CATALOG from '../src/data/powiats_quiz_catalog.json';
 import { normalizeMapRegionName } from '../src/lib/mapGameMode';
+import * as api from '../src/services/api';
+import type { MapQuizDailyState } from '../src/types';
 
 const powiatCatalog = POWIAT_CATALOG as Array<{ id: number; name: string; voivodeship: string; seat: string | null; registration_plates: string[] }>;
 const powiatNames = powiatCatalog.slice(0, 12).map(({ name }) => name);
@@ -122,6 +124,49 @@ const mapQuizServiceMock = {
   },
 };
 
+const stateEntities = stateNames.map((name, index) => ({ id: index + 1, name }));
+const makeUSStateDailyState = (): Omit<MapQuizDailyState, 'scope'> => ({
+  session_id: 'states-daily',
+  date: '2026-06-01',
+  total_rounds: 10,
+  current_round: 0,
+  current_target: stateEntities[0],
+  answers: [],
+  score: 0,
+  is_completed: false,
+  points: null,
+  elapsed_seconds: null,
+  ranked: false,
+});
+let activeUSStateDaily = makeUSStateDailyState();
+const usStateMapQuizServiceMock = {
+  getDaily: async () => activeUSStateDaily,
+  getEntities: async () => stateEntities,
+  submitAnswer: async ({ entity_id, round }: { entity_id: number; round: number }) => {
+    const target = activeUSStateDaily.current_target!;
+    const clicked = stateEntities.find(({ id }) => id === entity_id)!;
+    const result = {
+      round,
+      target_id: target.id,
+      target_name: target.name,
+      clicked_id: clicked.id,
+      clicked_name: clicked.name,
+      correct: clicked.id === target.id,
+    };
+    const nextRound = round + 1;
+    const isComplete = nextRound === activeUSStateDaily.total_rounds;
+    activeUSStateDaily = {
+      ...activeUSStateDaily,
+      current_round: nextRound,
+      current_target: isComplete ? null : stateEntities[nextRound],
+      answers: [...activeUSStateDaily.answers, result],
+      score: activeUSStateDaily.score + Number(result.correct),
+      is_completed: isComplete,
+    };
+    return { result, state: activeUSStateDaily };
+  },
+};
+
 const stateFactDetails: Record<string, { neighboring_states?: string[]; water_access?: string[] }> = {
   Alabama: { neighboring_states: ['Georgia'] },
   Alaska: { water_access: ['Arctic Ocean', 'Pacific Ocean'] },
@@ -193,7 +238,9 @@ mock.module('../src/hooks/useMapData', () => ({
 }));
 mock.module('../src/components/PowiatyMap', () => ({ ControlledPowiatyMap: TestMap }));
 mock.module('../src/components/USStatesMap', () => ({ ControlledUSStatesMap: TestMap }));
+const apiExports = { ...api };
 mock.module('../src/services/api', () => ({
+  ...apiExports,
   exploreService: {
     getUSStateDetail: async (name: string) => stateFactDetails[name],
   },
@@ -204,6 +251,13 @@ mock.module('../src/services/api', () => ({
     },
   },
   powiatMapQuizService: mapQuizServiceMock,
+  usStateMapQuizService: usStateMapQuizServiceMock,
+  timeService: {
+    getServerTime: async () => ({
+      server_time: '2026-06-01T12:00:00Z',
+      next_game_at: '2026-06-02T00:00:00Z',
+    }),
+  },
 }));
 mock.module('../src/stores/authStore', () => ({
   useAuthStore: (selector: (state: { isAuthenticated: boolean; isLoading: boolean }) => unknown) =>
@@ -259,6 +313,7 @@ async function renderQuiz(
   const previousRandom = Math.random;
   Math.random = () => 0;
   activeDailyState = options.dailyState ?? makeDailyState();
+  activeUSStateDaily = makeUSStateDailyState();
   apiCalls = [];
   failHistory = options.failHistory ?? false;
   failStats = options.failStats ?? false;
@@ -542,7 +597,7 @@ test('tapping a marked State shows its detail fact without answering the next ro
 });
 
 
-test('US state quiz centers the target and remains a repeatable separate game', async () => {
+test('US state quiz centers the target and explains the once-per-day run', async () => {
   const view = await renderQuiz('us_states');
   try {
     const status = view.container.querySelector('header');
@@ -557,9 +612,9 @@ test('US state quiz centers the target and remains a repeatable separate game', 
 
     await act(async () => (status?.querySelector('button[aria-label="Map quiz rules"]') as HTMLButtonElement).click());
     const rules = view.container.querySelector('[role="dialog"]')?.textContent?.toLowerCase() ?? '';
-    expect(rules).toContain('repeatable');
-    expect(rules).toContain('start another run');
-    expect(rules).not.toContain('utc');
+    expect(rules).toContain('10 us states');
+    expect(rules).toContain('one attempt per utc day');
+    expect(rules).toContain('00:00 utc');
   } finally {
     await view.dispose();
   }

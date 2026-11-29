@@ -30,22 +30,20 @@ export function computeAutoEntityMarkings(questions: readonly Question[]): Recor
     const highlight = question.map_highlight;
     if (!highlight || !highlight.supported) continue;
 
-    if (question.answer === false) {
-      // Only color the countries the question asked about as ruled-out (orange); leave the rest untouched.
-      for (const name of highlight.eliminated || []) {
-        ruledOut.add(normalizeAutoKey(name));
+    if (question.answer === true && positive === null) {
+      // The first yes establishes the blue pool without coloring other countries.
+      positive = new Set<string>();
+      for (const name of highlight.matched || []) {
+        const key = normalizeAutoKey(name);
+        if (!ruledOut.has(key)) positive.add(key);
       }
-    } else if (question.answer === true) {
-      // Only color the countries the question matched as possible (blue), narrowing cumulatively.
-      const matchedSet = new Set((highlight.matched || []).map(normalizeAutoKey));
-      if (positive === null) {
-        positive = matchedSet;
-      } else {
-        const next = new Set<string>();
-        for (const name of positive) {
-          if (matchedSet.has(name)) next.add(name);
-        }
-        positive = next;
+    } else if (question.answer === false || question.answer === true) {
+      // A later yes only rules out explicitly eliminated members of the blue pool.
+      // On a no, mark every explicit elimination, even outside the blue pool.
+      for (const name of highlight.eliminated || []) {
+        const key = normalizeAutoKey(name);
+        const wasPositive = positive?.delete(key);
+        if (question.answer === false || wasPositive) ruledOut.add(key);
       }
     }
   }
@@ -56,9 +54,7 @@ export function computeAutoEntityMarkings(questions: readonly Question[]): Recor
   }
   if (positive) {
     for (const name of positive) {
-      if (!ruledOut.has(name)) {
-        markings[name] = 'blue';
-      }
+      markings[name] = 'blue';
     }
   }
   return markings;

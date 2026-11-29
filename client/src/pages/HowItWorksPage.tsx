@@ -32,7 +32,7 @@ const PIPELINE_STEPS = [
   {
     title: 'Resolved answers and corrections',
     icon: GitBranch,
-    description: 'An accepted yes or no answer enters question history and spends one question in modes with a question budget. Invalid, undetermined and failed requests do not spend a question. Explanations help you understand an answer; question reports and the Contact page provide a route to request corrections.',
+    description: 'A resolved yes or no answer enters question history. In modes with a question budget it normally spends one question, except when a yes to a recognized direct name question registers a winning guess. Invalid, undetermined and failed requests do not spend a question. Explanations help you understand an answer; question reports and the Contact page provide a route to request corrections.',
     limitation: 'An explanation or internal evidence label is not a certification of accuracy. Check a reliable source when the distinction matters, and send the exact question and explanation when reporting a problem.',
   },
 ];
@@ -233,7 +233,8 @@ export default function HowItWorksPage() {
             <tbody>{MODE_BUDGETS.map(([name, id, questions, guesses]) => <tr key={id} className="border-b border-app-border"><th scope="row" className="py-3 pr-4 font-normal"><Link to={`/explore/modes/${id}`} className="text-app-accent underline underline-offset-4">{name}</Link></th><td className="py-3 pr-4">{questions}</td><td className="py-3">{guesses}</td></tr>)}</tbody>
           </table>
         </div>
-        <p className="text-base leading-7">In question-budget games, running out of questions still leaves your remaining guesses. A yes to an identity question is not a win until you submit the guess. Flagdle’s helper questions do not spend guesses, and request-rate limits still apply. Friend duels have no total question or guess cap; each action spends a turn, with timers and a final-guess reply rule.</p>
+        <p className="text-base leading-7">Running out of questions still leaves your remaining guesses. Countrydle, the continental modes, US Statedle, Województwodle and Powiatdle can register a winning guess automatically when the game recognizes a question as directly naming the single correct place. That win does not spend a question. In Countrydle, a yes about multiple named candidates still spends a question and requires a separate guess.</p>
+        <p className="text-base leading-7">Flagdle’s helper questions do not spend guesses or win the game; request-rate limits still apply. Friend duels have no total question or guess cap: questions and guesses are separate turn actions, with timers and a final-guess reply rule.</p>
       </section>
 
       <section aria-labelledby="county-flags" className="space-y-3 border-t border-app-border pt-8">

@@ -75,7 +75,7 @@ const gameIndexFacts: Record<string, { scope: string; rules?: string }> = {
   '/border-hop': { scope: 'Worldwide · country-border routes' },
   '/border-hop?mode=powiaty': { scope: 'Poland · 380 counties', rules: 'Type a neighboring county to extend the chain' },
   [MAP_QUIZ_PATHS.powiaty]: { scope: 'Poland · 380 counties', rules: 'Daily · 10 Powiats · click the current target' },
-  [MAP_QUIZ_PATHS.us_states]: { scope: 'United States · 50 states', rules: 'Repeatable · 10 States per run · click the current target' },
+  [MAP_QUIZ_PATHS.us_states]: { scope: 'United States · 50 states', rules: 'Daily · 10 states · one attempt per UTC day' },
   '/map-border-hop?mode=powiaty': { scope: 'Poland · 380 counties', rules: 'Type a neighboring county to extend the chain' },
   '/map-border-hop?mode=us_states': { scope: 'United States · 50 states', rules: 'Type a neighboring state to extend the chain' },
   '/friends': { scope: 'Worldwide · friend duels' },
@@ -541,7 +541,7 @@ const playStyleMeta: Record<ExploreGroupId, { index: string; badge: string; titl
     index: 'VI',
     badge: '1v1 Multiplayer',
     title: 'Friend Duels',
-    summary: 'Create an invite link and race a friend to deduce the same secret place.',
+    summary: 'Create an invite link, each choose a secret place, and race to deduce your opponent’s choice.',
     cta: 'Start a Duel',
   },
 };

@@ -1,6 +1,6 @@
 """Tests for 10-per-day regional map quizzes (/map-quiz/{scope})."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +11,9 @@ from sqlalchemy import select, update
 from db import get_db
 from db.models.map_quiz import MapQuizDailySession
 from db.models.user import User, UserPoints
+from db.models.mode_result import ModeResultRecord
 from map_quiz import router as map_quiz_router
+from stats import router as stats_router
 from map_quiz.service import (
     DAILY_ROUND_COUNT,
     calculate_map_quiz_points,
@@ -53,6 +55,7 @@ async def map_quiz_client(participation_db):
     async with participation_db() as session:
         conn = await session.connection()
         await conn.run_sync(UserPoints.__table__.create)
+        await conn.run_sync(ModeResultRecord.__table__.create)
         await conn.run_sync(MapQuizDailySession.__table__.create)
         await session.execute(update(User).where(User.id == 1).values(username="Alice"))
         await session.execute(update(User).where(User.id == 2).values(username="Bob"))
@@ -60,6 +63,7 @@ async def map_quiz_client(participation_db):
 
     app = FastAPI()
     app.include_router(map_quiz_router)
+    app.include_router(stats_router)
 
     async def db_override():
         async with participation_db() as session:
@@ -205,3 +209,60 @@ async def test_england_counties_auth_play_and_invalid_entity(map_quiz_client):
     assert ok.json()["result"]["correct"] is True
     assert ok.json()["state"]["score"] == 1
     assert ok.json()["state"]["current_round"] == 2
+@pytest.mark.real_database
+@pytest.mark.anyio
+async def test_completed_guest_claim_counts_once_in_shared_stats(map_quiz_client, participation_db, monkeypatch):
+    from map_quiz import service as map_quiz_service
+
+    client, app = map_quiz_client
+    today = date(2026, 11, 27)
+    now = datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(map_quiz_service, "utcnow", lambda: now)
+
+    state = (await client.get("/map-quiz/england_counties/daily")).json()
+    for round_number in range(1, DAILY_ROUND_COUNT + 1):
+        response = await client.post(
+            "/map-quiz/england_counties/answer",
+            json={"entity_id": state["current_target"]["id"], "round": round_number},
+        )
+        assert response.status_code == 200, response.text
+        state = response.json()["state"]
+    assert state["is_completed"] is True
+    assert state["score"] == DAILY_ROUND_COUNT
+
+    guest_summary = await client.get(
+        "/stats/map_quiz_england_counties/summary",
+        params={"date": today.isoformat()},
+    )
+    assert guest_summary.status_code == 200, guest_summary.text
+    assert guest_summary.json()["played_today"] == 1
+    assert guest_summary.json()["completed_today"] == 1
+    assert guest_summary.json()["player"]["is_guest"] is True
+
+    sign_in(app, user_id=1)
+    claimed = await client.post("/map-quiz/england_counties/sync")
+    assert claimed.status_code == 200, claimed.text
+
+    account_summary = await client.get(
+        "/stats/map_quiz_england_counties/summary",
+        params={"date": today.isoformat()},
+    )
+    assert account_summary.status_code == 200, account_summary.text
+    summary = account_summary.json()
+    assert summary["played_today"] == 1
+    assert summary["completed_today"] == 1
+    assert summary["player"]["played"] is True
+    assert summary["player"]["completed"] is True
+    assert summary["player"]["daily_rank"] == 1
+    assert summary["player"]["monthly_rank"] == 1
+    assert summary["player"]["all_time_rank"] == 1
+    assert summary["leaderboard"]["total_ranked"] == 1
+    assert summary["leaderboard"]["entries"][0]["games_played"] == 1
+    assert summary["leaderboard"]["entries"][0]["user_id"] == 1
+
+    async with participation_db() as session:
+        quiz_rows = (await session.scalars(select(MapQuizDailySession))).all()
+        mode_results = (await session.scalars(select(ModeResultRecord))).all()
+        assert len(quiz_rows) == 1
+        assert quiz_rows[0].user_id == 1 and quiz_rows[0].completed_at is not None
+        assert mode_results == []

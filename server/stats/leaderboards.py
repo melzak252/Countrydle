@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Dict, List, Optional, Tuple
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.heraldry_daily import HeraldryDailySession
@@ -15,7 +15,12 @@ from schemas.dashboard_stats import (
     DashboardLeaderboardResponse,
     LeaderboardPeriod,
 )
-from stats.adapters import _month_bounds, _non_test_user_filters, _utc_date
+from stats.adapters import (
+    _map_quiz_elapsed_seconds,
+    _month_bounds,
+    _non_test_user_filters,
+    _utc_date,
+)
 from stats.registry import ModeStatsSpec
 
 
@@ -284,33 +289,67 @@ async def _rank_mode_result(
     next_month: date,
     current_user_id: Optional[int],
 ) -> List[DashboardLeaderboardEntry]:
-    record_mode = spec.record_mode or spec.mode
-    stmt = (
-        select(
-            User.id.label("user_id"),
-            User.username.label("username"),
-            ModeResultRecord.date,
-            ModeResultRecord.completed,
-            ModeResultRecord.won,
-            ModeResultRecord.points,
-            ModeResultRecord.questions_used,
-            ModeResultRecord.guesses_used,
-            ModeResultRecord.score,
-            ModeResultRecord.elapsed_seconds,
-            ModeResultRecord.completed_at,
+    if spec.adapter == "map_quiz_session":
+        model = spec.session_model
+        stored_points = getattr(model, "points", None)
+        points = (
+            func.coalesce(stored_points, 0)
+            if stored_points is not None
+            else model.score * spec.points_per_score
         )
-        .join(ModeResultRecord, User.id == ModeResultRecord.user_id)
-        .where(
-            ModeResultRecord.user_id.is_not(None),
-            ModeResultRecord.mode == record_mode,
-            ModeResultRecord.completed.is_(True),
-            *_non_test_user_filters(),
+        stmt = (
+            select(
+                User.id.label("user_id"),
+                User.username.label("username"),
+                model.date.label("date"),
+                (model.score >= (spec.win_score_threshold or 0)).label("won"),
+                points.label("points"),
+                model.score.label("score"),
+                model.started_at.label("started_at"),
+                model.completed_at.label("completed_at"),
+            )
+            .join(model, User.id == model.user_id)
+            .where(
+                model.user_id.is_not(None),
+                model.completed_at.is_not(None),
+                *_non_test_user_filters(),
+            )
         )
-    )
+        if spec.entity_scope is not None:
+            stmt = stmt.where(model.scope == spec.entity_scope)
+    else:
+        record_mode = spec.record_mode or spec.mode
+        stmt = (
+            select(
+                User.id.label("user_id"),
+                User.username.label("username"),
+                ModeResultRecord.date,
+                ModeResultRecord.completed,
+                ModeResultRecord.won,
+                ModeResultRecord.points,
+                ModeResultRecord.questions_used,
+                ModeResultRecord.guesses_used,
+                ModeResultRecord.score,
+                ModeResultRecord.elapsed_seconds,
+                ModeResultRecord.completed_at,
+            )
+            .join(ModeResultRecord, User.id == ModeResultRecord.user_id)
+            .where(
+                ModeResultRecord.user_id.is_not(None),
+                ModeResultRecord.mode == record_mode,
+                ModeResultRecord.completed.is_(True),
+                *_non_test_user_filters(),
+            )
+        )
     raw_rows = (await session.execute(stmt)).all()
 
     agg: Dict[int, dict] = {}
     for r in raw_rows:
+        elapsed_seconds = (
+            _map_quiz_elapsed_seconds(spec, r.started_at, r.completed_at)
+            if spec.adapter == "map_quiz_session"
+            else r.elapsed_seconds
+        )
         rec_date = r.date or _utc_date(r.completed_at)
         if period == "daily" and rec_date != target_date:
             continue
@@ -340,14 +379,14 @@ async def _rank_mode_result(
                 r.score > entry["best_score"] if spec.mode_kind == "quiz_run" else r.score < entry["best_score"]
             ):
                 entry["best_score"] = r.score
-                if r.elapsed_seconds is not None:
-                    entry["best_elapsed"] = float(r.elapsed_seconds)
-        if r.elapsed_seconds is not None and entry["best_elapsed"] is None:
-            entry["best_elapsed"] = float(r.elapsed_seconds)
+                if elapsed_seconds is not None:
+                    entry["best_elapsed"] = float(elapsed_seconds)
+        if elapsed_seconds is not None and entry["best_elapsed"] is None:
+            entry["best_elapsed"] = float(elapsed_seconds)
 
         if period == "daily":
-            entry["questions_used"] = r.questions_used
-            entry["guesses_used"] = r.guesses_used
+            entry["questions_used"] = getattr(r, "questions_used", None)
+            entry["guesses_used"] = getattr(r, "guesses_used", None)
 
     if spec.mode_kind == "quiz_run":
         sorted_items = sorted(

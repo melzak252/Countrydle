@@ -235,6 +235,14 @@ test('featured game cards use distinct mode labels and the Countrydle title', ()
   expect(duelCard?.querySelector('[data-game-artwork]')?.getAttribute('data-game-artwork')).toBe('duel-map');
 });
 
+test('Explore lists the daily US State Map Quiz and explains who picks the duel secrets', () => {
+  const container = renderExplore();
+  const stateQuizDescriptions = [...container.querySelectorAll('a[href="/us-state-map-quiz"] [data-game-descriptor]')]
+    .map((descriptor) => descriptor.textContent);
+  expect(stateQuizDescriptions).toContain('Daily · 10 states · one attempt per UTC day');
+  expect(container.textContent).toContain('each choose a secret place');
+});
+
 test('game cards use square artwork without game-card icon glyphs', () => {
   const container = renderExplore();
   const quickStart = container.querySelector('[aria-labelledby="quick-start-heading"]');

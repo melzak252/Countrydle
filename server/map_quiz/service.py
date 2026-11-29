@@ -21,7 +21,6 @@ from db.repositories.leaderboard import utc_month_bounds
 from game_logic import count_consecutive_daily_wins
 from regional_symbols.catalog import load_entities as _load_regional_entities
 from schemas.countrydle import LeaderboardEntry
-from stats.service import record_mode_result
 from utils.guest_session import get_guest_identity, read_guest_identity
 
 MAP_QUIZ_SCOPES = frozenset({"london_boroughs", "england_counties", "us_states"})
@@ -360,24 +359,6 @@ async def submit_answer(
         await add_account_points(session, row.user_id, row.points)
 
     await session.commit()
-    if completed_elapsed is not None:
-        try:
-            await record_mode_result(
-                session,
-                mode=f"map_quiz_{row.scope}",
-                record_date=row.date,
-                user_id=row.user_id,
-                guest_id=row.guest_id,
-                completed=True,
-                won=row.score >= WIN_SCORE_THRESHOLD,
-                points=row.points or 0,
-                score=row.score,
-                max_score=len(row.targets),
-                elapsed_seconds=float(completed_elapsed),
-                completed_at=row.completed_at,
-            )
-        except Exception:
-            pass
     return entry, row
 
 
@@ -435,24 +416,6 @@ async def claim_daily(session, request, user, scope: str) -> MapQuizDailySession
         await add_account_points(session, row.user_id, row.points)
 
     await session.commit()
-    if claimed_elapsed is not None:
-        try:
-            await record_mode_result(
-                session,
-                mode=f"map_quiz_{row.scope}",
-                record_date=row.date,
-                user_id=row.user_id,
-                guest_id=None,
-                completed=True,
-                won=row.score >= WIN_SCORE_THRESHOLD,
-                points=row.points or 0,
-                score=row.score,
-                max_score=len(row.targets),
-                elapsed_seconds=float(claimed_elapsed),
-                completed_at=row.completed_at,
-            )
-        except Exception:
-            pass
     return row
 
 

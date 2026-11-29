@@ -1,4 +1,5 @@
 import { describe, test, expect, beforeEach } from 'bun:test';
+import { computeAutoEntityMarkings } from '../src/lib/mapMarkings';
 import { useCountryGameStore } from '../src/stores/gameStore';
 
 describe('Dual-State Map Marking & Elimination Store Logic', () => {
@@ -106,9 +107,7 @@ describe('Dual-State Map Marking & Elimination Store Logic', () => {
     expect(useCountryGameStore.getState().eliminatedEntities).toEqual([]);
   });
 
-  test('computeAutoEntityMarkings only colors countries specified by each question', async () => {
-    const { computeAutoEntityMarkings } = await import('../src/lib/mapMarkings');
-
+  test('computeAutoEntityMarkings only colors countries specified by each question', () => {
     // Q1: "Is it in Europe?" -> No => ONLY European countries are orange, rest untouched
     const qEuropeNo = {
       id: 1,
@@ -152,5 +151,57 @@ describe('Dual-State Map Marking & Elimination Store Logic', () => {
     expect(afterAsiaYes['RUSSIA']).toBe('orange');
     expect(afterAsiaYes['POLAND']).toBe('orange');
     expect(afterAsiaYes['BRAZIL']).toBeUndefined();
+  });
+
+  test('later yes answers only eliminate explicitly ruled-out countries from the prior blue pool', () => {
+    const question = {
+      id: 1,
+      original_question: 'Is it in Asia?',
+      valid: true,
+      answer: true,
+      user_id: 0,
+      day_id: 1,
+      asked_at: '2026-11-27T00:00:00Z',
+      map_highlight: {
+        supported: true,
+        matched: ['India', 'Japan', 'Laos', 'Russia'],
+        eliminated: ['Brazil'],
+      },
+    };
+    const bordersChina = {
+      ...question,
+      id: 2,
+      original_question: 'Does it border China?',
+      map_highlight: {
+        supported: true,
+        matched: ['India', 'Russia', 'France'],
+        eliminated: ['Japan', 'Brazil'],
+      },
+    };
+    const unsupported = {
+      ...question,
+      id: 3,
+      original_question: 'Is it a popular travel destination?',
+      map_highlight: { supported: false, matched: [], eliminated: ['India'] },
+    };
+    const inSouthernAsia = {
+      ...question,
+      id: 4,
+      original_question: 'Is it in Southern Asia?',
+      map_highlight: { supported: true, matched: ['India', 'Japan'], eliminated: ['Russia'] },
+    };
+
+    expect(computeAutoEntityMarkings([question, bordersChina])).toEqual({
+      INDIA: 'blue',
+      JAPAN: 'orange',
+      LAOS: 'blue',
+      RUSSIA: 'blue',
+    });
+    expect(computeAutoEntityMarkings([question, bordersChina, unsupported, inSouthernAsia])).toEqual({
+      INDIA: 'blue',
+      JAPAN: 'orange',
+      LAOS: 'blue',
+      RUSSIA: 'orange',
+    });
   });
 });

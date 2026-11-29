@@ -80,6 +80,20 @@ run a focused group with `python scripts/test_module.py powiatdle` or one test
 module with `python -m pytest -q tests/test_powiat_names.py`. Use
 `python scripts/test_module.py --list` to inspect groups.
 
+## Container release gate
+
+On pull requests, `.github/workflows/docker-publish.yml` builds the backend,
+serving frontend and publisher-capture images locally without GHCR credentials
+or pushes. The serving shutdown test runs against that exact local image. A
+separate disposable PostgreSQL job rehearses migrations and focused Map Quiz
+regressions using the built backend candidate.
+
+Pushes to `main` and `v*` tags promote only after both jobs pass. Promotion
+loads the saved candidate images and tags/pushes them without rebuilding; the
+frontend and publisher-capture images share matching `sha-<commit>` tags.
+Configure publisher refresh with that immutable pair or pinned digests, not
+floating tags.
+
 ## Economical fallback answers
 
 Templates, the interpretation cache and local fact evaluation retain precedence.
@@ -307,6 +321,7 @@ fragments.
 - Countrydle returns HTTP `503` for valid-but-unverified answers and operational/provider failures, without recording a question or charging a turn. These are distinct from genuinely invalid questions, which retain the existing HTTP `200`, `valid=false` rejection response.
 - Authenticated question persistence and quota consumption share a PostgreSQL transaction, with a refreshed, locked quota check after provider work. Concurrent requests cannot both consume the last slot. Guest imports keep guess insertion and state updates in the same locked transaction, preventing duplicate imports. Offloading provider work does not itself release request-scoped database connections; read transactions may still remain open while the provider responds.
 - Guest question totals are rebuilt from resolved history, not trusted local counters. Synchronization only claims resolved, unowned question records from the requested day. The client retains snapshots when synchronization fails and does not delete a newer snapshot written while a request was in flight.
+- Countydle's player-facing clarification is separate from its private factual explanation. Local clarifications follow only accepted target-county predicates; fallback clarifications are derived from narrowly recognized yes/no wording and remain absent for unsupported wording. Clarifications persist for account refresh/history and guest-question claiming, while factual explanations stay hidden until terminal serialization.
 - Flagdle keeps unlimited verified questions, including after the guessing game ends; unresolved attempts still do not count as participation.
 
 Set `QUESTION_TEST_DATABASE_URL` to an explicitly disposable PostgreSQL database

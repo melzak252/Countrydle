@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from typing import List, Tuple
 
@@ -6,7 +7,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import CountydleDay, EnglishCounty, User
 from db.repositories.english_county import EnglishCountyRepository
-from local_kb_question import LocalModeConfig, QuestionPlan, ROOT_DIR, analyze_question, execute_plan
+from local_kb_question import (
+    ENGLISH_COUNTY_ALIASES,
+    LocalModeConfig,
+    QuestionPlan,
+    ROOT_DIR,
+    _resolve_english_county_alias,
+    analyze_question,
+    build_clarification,
+    execute_plan,
+    norm,
+)
 from schemas.countydle import EnglishCountyQuestionCreate, EnglishCountyQuestionEnhanced
 
 LOCAL_CONFIG = LocalModeConfig(
@@ -80,6 +91,260 @@ LOCAL_CONFIG = LocalModeConfig(
 )
 
 
+_COUNTY_NUMBER_WORDS = {
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "thirteen": "13",
+    "fourteen": "14",
+    "fifteen": "15",
+    "sixteen": "16",
+    "seventeen": "17",
+    "eighteen": "18",
+    "nineteen": "19",
+    "twenty": "20",
+}
+
+
+def _clarification_numbers(text: str) -> set[str]:
+    numbers = {
+        value.replace(",", "")
+        for value in re.findall(r"(?<!\w)\d[\d,]*(?:\.\d+)?(?!\w)", text)
+    }
+    numbers.update(
+        _COUNTY_NUMBER_WORDS[word]
+        for word in re.findall(r"\b[a-z]+\b", text.lower())
+        if word in _COUNTY_NUMBER_WORDS
+    )
+    return numbers
+
+
+def _county_name_aliases(county_name: str | None) -> set[str]:
+    if not county_name:
+        return set()
+    canonical_name = _resolve_english_county_alias(county_name)
+    return {
+        county_name,
+        canonical_name,
+        *(
+            alias
+            for alias, target in ENGLISH_COUNTY_ALIASES.items()
+            if norm(target) == norm(canonical_name)
+        ),
+    }
+
+
+def _contains_county_name(text: str, county_name: str | None) -> bool:
+    return any(
+        re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, flags=re.IGNORECASE)
+        for name in _county_name_aliases(county_name)
+        if name
+    )
+
+
+def _county_literal_was_asked(value, question: str, relation: str) -> bool:
+    if value is None or isinstance(value, (bool, int, float)):
+        return True
+    if not isinstance(value, str) or not value.strip():
+        return False
+    literal = value.strip()
+    if re.fullmatch(r"[+-]?\d[\d,]*(?:\.\d+)?", literal):
+        return True
+    if relation in {"is_coastal", "is_metropolitan"} and norm(literal) in {
+        "true", "false", "yes", "no", "tak", "nie",
+    }:
+        return True
+    return bool(
+        re.search(rf"(?<!\w){re.escape(literal)}(?!\w)", question, flags=re.IGNORECASE)
+    )
+
+
+def _county_local_operator_is_safe(node: dict, relation: str) -> bool:
+    operator = node.get("operator")
+    if not isinstance(operator, str):
+        return False
+    right = node.get("right", node.get("value"))
+    value = (
+        right.get("value", right.get("entity"))
+        if isinstance(right, dict)
+        else right
+    )
+
+    if relation == "name":
+        return False
+    if operator in {"equals", "contains_exact"}:
+        return True
+    if operator == "contains":
+        return relation in {
+            "borders_county",
+            "borders_country",
+            "water_access",
+            "major_rivers",
+            "major_cities",
+            "regional_labels",
+        }
+    if operator == "exists":
+        return value is None and relation in {
+            "is_coastal",
+            "is_metropolitan",
+            "water_access",
+            "major_rivers",
+            "major_cities",
+            "regional_labels",
+        }
+    numeric_value = (
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+    ) or (
+        isinstance(value, str)
+        and re.fullmatch(r"[+-]?\d[\d,]*(?:\.\d+)?", value.strip()) is not None
+    )
+    numeric_comparisons = {
+        "greater_than",
+        "less_than",
+        "greater_than_or_equal",
+        "less_than_or_equal",
+    }
+    if numeric_value and operator in numeric_comparisons and relation in {
+        "population",
+        "area",
+        "latitude",
+        "longitude",
+        "borders_county",
+        "borders_country",
+    }:
+        return True
+    if operator in {"north_of", "south_of"}:
+        return relation == "latitude"
+    if operator in {"east_of", "west_of"}:
+        return relation == "longitude"
+    return False
+
+
+def _build_county_local_clarification(
+    plan: QuestionPlan, answer: bool | None, county_name: str
+) -> str | None:
+    if not plan.valid or not plan.supported or type(answer) is not bool:
+        return None
+
+    root_plan = plan.plan
+    node = root_plan[-1] if isinstance(root_plan, list) and root_plan else root_plan
+    if not isinstance(node, dict):
+        return None
+    while node.get("operator") == "not":
+        inner = node.get("condition") or node.get("operand")
+        if isinstance(inner, int) and isinstance(root_plan, list) and 0 <= inner < len(root_plan):
+            inner = root_plan[inner]
+        if not isinstance(inner, dict):
+            return None
+        node = inner
+
+    left = node.get("left")
+    if (
+        not isinstance(left, dict)
+        or left.get("entity") != LOCAL_CONFIG.target_entity
+        or left.get("relation") not in LOCAL_CONFIG.supported_relations
+    ):
+        return None
+    relation = str(left.get("relation") or "")
+    if not _county_local_operator_is_safe(node, relation):
+        return None
+
+    right = node.get("right", node.get("value"))
+    literal = right.get("value", right.get("entity")) if isinstance(right, dict) else right
+    if not _county_literal_was_asked(literal, plan.original_question, relation):
+        return None
+
+    clarification = build_clarification(LOCAL_CONFIG, plan, answer)
+    if not clarification or _contains_county_name(clarification, county_name):
+        return None
+    if _clarification_numbers(clarification) - _clarification_numbers(plan.original_question):
+        return None
+    return clarification
+
+
+def _county_third_person_clause(rest: str) -> str:
+    match = re.match(r"([A-Za-z]+)(.*)", rest)
+    if match is None:
+        return rest
+    verb, tail = match.groups()
+    verb = verb.lower()
+    irregular = {"be": "is", "do": "does", "go": "goes", "have": "has"}
+    if verb in irregular:
+        verb = irregular[verb]
+    elif verb.endswith("y") and len(verb) > 1 and verb[-2] not in "aeiou":
+        verb = verb[:-1] + "ies"
+    elif verb.endswith(("s", "sh", "ch", "x", "z", "o")):
+        verb += "es"
+    else:
+        verb += "s"
+    return f"{verb}{tail}"
+
+
+def _build_county_fallback_clarification(
+    original_question: str, answer: bool | None, county_name: str
+) -> str | None:
+    if type(answer) is not bool or not isinstance(original_question, str):
+        return None
+
+    subjects = [r"this county", r"that county", r"the county(?: itself)?", r"it"]
+    subjects.extend(
+        rf"(?<!\w){re.escape(name)}(?!\w)"
+        for name in sorted(_county_name_aliases(county_name), key=len, reverse=True)
+    )
+    subject_pattern = "(?:" + "|".join(subjects) + ")"
+    question_text = re.sub(r"[?!.]+\s*$", "", original_question.strip()).strip()
+    match = re.fullmatch(
+        rf"\s*(?P<aux>is|was|has|does|did|can|could|will|would)\s+"
+        rf"(?P<subject>{subject_pattern})\s+(?P<rest>[^?;\r\n]+?)\s*",
+        question_text,
+        flags=re.IGNORECASE,
+    )
+    if match is None:
+        return None
+    rest = match.group("rest").strip()
+    if (
+        not rest
+        or re.search(
+            r"\b(?:and|or|but|nor|no|not|never|without|neither|either)\b|n't|(?<!\d),(?!\d)",
+            rest,
+            flags=re.IGNORECASE,
+        )
+        or _contains_county_name(rest, county_name)
+    ):
+        return None
+    if match.group("subject").lower() != "it" and re.match(
+        r"(?:town|seat|name)\b", rest, flags=re.IGNORECASE
+    ):
+        return None
+
+    auxiliary = match.group("aux").lower()
+    negative = {
+        "is": "is not",
+        "was": "was not",
+        "has": "has not",
+        "does": "does not",
+        "did": "did not",
+        "can": "cannot",
+        "could": "could not",
+        "will": "will not",
+        "would": "would not",
+    }
+    if auxiliary == "does" and answer:
+        return f"The county {_county_third_person_clause(rest)}."
+    predicate = negative[auxiliary] if not answer else auxiliary
+    return f"The county {predicate} {rest}."
+
+
 def question_enhanced_from_plan(
     original_question: str, plan: QuestionPlan
 ) -> EnglishCountyQuestionEnhanced:
@@ -145,6 +410,7 @@ async def analyze_and_answer_locally(
             evidence["local_duration_ms"] = (time.perf_counter() - local_started) * 1000
     if answer is None:
         return None, plan
+    clarification = _build_county_local_clarification(plan, answer.answer, county.name)
     return EnglishCountyQuestionCreate(
         user_id=user.id if user else None,
         day_id=day_county.id,
@@ -153,6 +419,7 @@ async def analyze_and_answer_locally(
         valid=True,
         answer=answer.answer,
         explanation=answer.explanation,
+        clarification=clarification,
         context="local_kb:" + ",".join(answer.relations),
         intent=plan.explanation,
         required_info=", ".join(answer.relations),
@@ -231,14 +498,19 @@ async def ask_question(
         "",
         evidence=evidence,
     )
+    answer = answer_dict.get("answer")
+    clarification = _build_county_fallback_clarification(
+        question.original_question, answer, county.name
+    )
     question_create = EnglishCountyQuestionCreate(
         user_id=user.id if user else None,
         day_id=day_county.id,
         original_question=question.original_question,
         valid=question.valid,
         question=question.question,
-        answer=answer_dict.get("answer"),
+        answer=answer,
         explanation=answer_dict.get("explanation") or "No explanation provided.",
+        clarification=clarification,
         context="fallback:general_knowledge",
     )
     return question_create, []

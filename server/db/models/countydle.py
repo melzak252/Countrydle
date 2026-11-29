@@ -69,6 +69,7 @@ class CountydleQuestion(Base):
     valid = Column(Boolean, nullable=False)
     answer = Column(Boolean)
     explanation = Column(String, nullable=False)
+    clarification = Column(String, nullable=True)
     asked_at = Column(DateTime, default=func.now())
 
     user = relationship("User")

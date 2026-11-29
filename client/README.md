@@ -21,6 +21,17 @@ This polish adapts unslop by Damir Sokolovsky
 ([@heydamir](https://x.com/heydamir)), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Unreleased: map coloring and game rules
+
+- After the first yes answer marks possible countries blue, later supported yes
+  answers turn only explicitly ruled-out blue countries orange. Missing data
+  does not clear a blue mark, and manual colors still override automatic colors.
+- The US State Map Quiz lists its actual rule: one daily run of 10 states,
+  resetting at 00:00 UTC.
+- The guides distinguish an exact single-country question that can win
+  automatically from a multi-country question that still requires a guess.
+  Friend Duels clarify that each player chooses a secret for the other to guess.
+
 ## Symbols category modes
 
 The `Symbols` category provides deductive visual puzzle game modes:

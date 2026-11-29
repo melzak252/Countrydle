@@ -8,74 +8,77 @@ on:
     branches: [ "main" ]
 
 env:
-  # Use GitHub Container Registry by default
   REGISTRY: ghcr.io
-  # github.repository as <account>/<repo>
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  build-backend:
+  build-candidates:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+    env:
+      BACKEND_CANDIDATE: local/countrydle-backend:${{ github.sha }}
+      FRONTEND_CANDIDATE: local/countrydle-frontend:${{ github.sha }}
+      PUBLISHER_CANDIDATE: local/countrydle-publisher:${{ github.sha }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Log in to the Container registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
+      - name: Install focused frontend test dependencies
+        run: npm ci
+        working-directory: client
+
+      - name: Run map marking gameplay regression
+        run: bun test tests/mapMarking.test.ts
+        working-directory: client
+
+      - name: Extract backend image metadata
+        id: backend-meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend
           tags: |
             type=ref,event=tag
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
 
-      - name: Build and push Docker image
+      - name: Build backend candidate locally
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: ./server
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          push: false
+          load: true
+          tags: ${{ env.BACKEND_CANDIDATE }}
+          labels: ${{ steps.backend-meta.outputs.labels }}
 
-  build-frontend:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Log in to the Container registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
+      - name: Extract frontend image metadata
+        id: frontend-meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend
           tags: |
             type=ref,event=tag
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=long
+
+      - name: Build serving candidate locally
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: ./client
+          push: false
+          load: true
+          tags: ${{ env.FRONTEND_CANDIDATE }}
+          labels: ${{ steps.frontend-meta.outputs.labels }}
+          build-args: |
+            VITE_API_URL=/api
+            VITE_RYBBIT_SCRIPT_URL=${{ vars.VITE_RYBBIT_SCRIPT_URL }}
+            VITE_RYBBIT_SITE_ID=${{ vars.VITE_RYBBIT_SITE_ID }}
+            VITE_GOOGLE_ADSENSE_ID=${{ vars.VITE_GOOGLE_ADSENSE_ID }}
+            VITE_ADSENSE_ENABLED=${{ vars.VITE_ADSENSE_ENABLED || 'false' }}
+            VITE_ADSENSE_SLOTS=${{ vars.VITE_ADSENSE_SLOTS || '{}' }}
 
       - name: Extract publisher image metadata
         id: publisher-meta
@@ -85,18 +88,18 @@ jobs:
           tags: |
             type=ref,event=tag
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=long
 
-      - name: Build and push Docker image
-        id: frontend-build
+      - name: Build publisher capture candidate locally
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: ./client
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: &frontend-build-args |
+          target: publisher-capture
+          push: false
+          load: true
+          tags: ${{ env.PUBLISHER_CANDIDATE }}
+          labels: ${{ steps.publisher-meta.outputs.labels }}
+          build-args: |
             VITE_API_URL=/api
             VITE_RYBBIT_SCRIPT_URL=${{ vars.VITE_RYBBIT_SCRIPT_URL }}
             VITE_RYBBIT_SITE_ID=${{ vars.VITE_RYBBIT_SITE_ID }}
@@ -104,23 +107,136 @@ jobs:
             VITE_ADSENSE_ENABLED=${{ vars.VITE_ADSENSE_ENABLED || 'false' }}
             VITE_ADSENSE_SLOTS=${{ vars.VITE_ADSENSE_SLOTS || '{}' }}
 
-      - name: Verify native serving-image graceful shutdown
+      - name: Verify shutdown of the exact serving candidate image
+        env:
+          PUBLISHER_TEST_IMAGE: ${{ env.FRONTEND_CANDIDATE }}
+        run: |
+          python3 -m unittest discover \
+            -s client/scripts/tests -p test_publisher_shutdown.py -v
+
+      - name: Save tested candidates for promotion
+        run: |
+          docker image save --output "$RUNNER_TEMP/release-candidates.tar" \
+            "$BACKEND_CANDIDATE" "$FRONTEND_CANDIDATE" "$PUBLISHER_CANDIDATE"
+
+      - name: Upload tested candidate images
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-candidates-${{ github.sha }}
+          path: ${{ runner.temp }}/release-candidates.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  release-checks:
+    needs: build-candidates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: countrydle-ci
+          POSTGRES_DB: countrydle_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d countrydle_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BACKEND_CANDIDATE: local/countrydle-backend:${{ github.sha }}
+      DATABASE_URL: postgresql+asyncpg://postgres:countrydle-ci@127.0.0.1:5432/countrydle_ci
+      PARTICIPATION_TEST_DATABASE_URL: postgresql+asyncpg://postgres:countrydle-ci@127.0.0.1:5432/countrydle_ci
+      SECRET_KEY: countrydle-release-ci-only
+      ALGORITHM: HS256
+      EMAIL_USERNAME: ci@example.com
+      EMAIL_PASSWORD: unused
+      NOREPLY_EMAIL: noreply@example.com
+
+    steps:
+      - name: Download built candidate images
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-candidates-${{ github.sha }}
+          path: ${{ runner.temp }}/release-candidates
+
+      - name: Load candidate images
+        run: docker image load --input "$RUNNER_TEMP/release-candidates/release-candidates.tar"
+
+      - name: Rehearse all database migrations on disposable PostgreSQL
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL \
+            "$BACKEND_CANDIDATE" alembic upgrade head
+
+      - name: Run focused deterministic Map Quiz regressions
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL \
+            --env PARTICIPATION_TEST_DATABASE_URL \
+            --env SECRET_KEY --env ALGORITHM \
+            --env EMAIL_USERNAME --env EMAIL_PASSWORD --env NOREPLY_EMAIL \
+            --entrypoint python3 "$BACKEND_CANDIDATE" -m pytest -q \
+            tests/test_dashboard_stats.py::test_powiat_and_us_state_map_quiz_stats \
+            tests/test_dashboard_stats.py::test_stats_error_handling_and_new_mode_placeholders \
+            tests/test_map_quiz.py \
+            tests/test_powiat_map_quiz_api.py
+
+  promote:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [ build-candidates, release-checks ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BACKEND_CANDIDATE: local/countrydle-backend:${{ github.sha }}
+      FRONTEND_CANDIDATE: local/countrydle-frontend:${{ github.sha }}
+      PUBLISHER_CANDIDATE: local/countrydle-publisher:${{ github.sha }}
+
+    steps:
+      - name: Download verified candidate images
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-candidates-${{ github.sha }}
+          path: ${{ runner.temp }}/release-candidates
+
+      - name: Load verified candidate images
+        run: docker image load --input "$RUNNER_TEMP/release-candidates/release-candidates.tar"
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag tested images and promote to GHCR
         shell: bash
         run: |
           set -euo pipefail
-          image="${REGISTRY}/${IMAGE_NAME,,}-frontend@${{ steps.frontend-build.outputs.digest }}"
-          docker pull "$image"
-          PUBLISHER_TEST_IMAGE="$image" python3 -m unittest discover \
-            -s client/scripts/tests -p test_publisher_shutdown.py -v
+          image_base="${REGISTRY}/${IMAGE_NAME,,}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF#refs/tags/}"
+            backend_tags=("$image_base-backend:$version")
+            frontend_tags=("$image_base-frontend:$version" "$image_base-frontend:sha-$GITHUB_SHA")
+            publisher_tags=("$image_base-publisher:$version" "$image_base-publisher:sha-$GITHUB_SHA")
+          elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            backend_tags=("$image_base-backend:latest")
+            frontend_tags=("$image_base-frontend:latest" "$image_base-frontend:sha-$GITHUB_SHA")
+            publisher_tags=("$image_base-publisher:latest" "$image_base-publisher:sha-$GITHUB_SHA")
+          else
+            echo "Unexpected image-promotion ref: $GITHUB_REF" >&2
+            exit 1
+          fi
 
-      # Both targets use the identical checkout, build stage and public build
-      # configuration. Deploy the matching sha-<commit> pair, not floating latest.
-      - name: Build and push off-host publisher capture image
-        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
-        with:
-          context: ./client
-          target: publisher-capture
-          push: true
-          tags: ${{ steps.publisher-meta.outputs.tags }}
-          labels: ${{ steps.publisher-meta.outputs.labels }}
-          build-args: *frontend-build-args
+          for tag in "${backend_tags[@]}"; do docker image tag "$BACKEND_CANDIDATE" "$tag"; done
+          for tag in "${frontend_tags[@]}"; do docker image tag "$FRONTEND_CANDIDATE" "$tag"; done
+          for tag in "${publisher_tags[@]}"; do docker image tag "$PUBLISHER_CANDIDATE" "$tag"; done
+
+          for tag in "${backend_tags[@]}"; do docker image push "$tag"; done
+          for tag in "${frontend_tags[@]}"; do docker image push "$tag"; done
+          for tag in "${publisher_tags[@]}"; do docker image push "$tag"; done

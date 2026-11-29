@@ -6,6 +6,8 @@ from typing import Any, Dict, Literal, Optional
 from db.models.continental import ContinentCode, ContinentalDay, ContinentalState
 from db.models.countrydle import CountrydleDay, CountrydleState
 from db.models.flagdle import FlagdleDay, FlagdleState
+from db.models.map_quiz import MapQuizDailySession
+from db.models.powiat_map_quiz import PowiatMapQuizSession
 from db.models.powiatdle import PowiatdleDay, PowiatdleState
 from db.models.us_statedle import USStatedleDay, USStatedleState
 from db.models.wojewodztwodle import WojewodztwodleDay, WojewodztwodleState
@@ -27,7 +29,9 @@ except ImportError:
     CountydleState = None
 
 
-AdapterKind = Literal["qa_daily", "guess_daily", "heraldry_daily", "quiz_run", "mode_result"]
+AdapterKind = Literal[
+    "qa_daily", "guess_daily", "heraldry_daily", "quiz_run", "mode_result", "map_quiz_session"
+]
 ModeKind = Literal["qa_daily", "guess_daily", "quiz_run", "score_daily"]
 
 
@@ -47,6 +51,9 @@ class ModeStatsSpec:
     symbol_mode: Optional[str] = None
     entity_scope: Optional[str] = None
     record_mode: Optional[str] = None
+    session_model: Any = None
+    win_score_threshold: Optional[int] = None
+    points_per_score: int = 0
 
 
 def _build_registry() -> Dict[str, ModeStatsSpec]:
@@ -187,35 +194,43 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
         ),
         "map_quiz_london_boroughs": ModeStatsSpec(
             mode="map_quiz_london_boroughs",
-            adapter="mode_result",
+            adapter="map_quiz_session",
             mode_kind="quiz_run",
             is_daily=True,
             max_score=10,
-            record_mode="map_quiz_london_boroughs",
+            session_model=MapQuizDailySession,
+            entity_scope="london_boroughs",
+            win_score_threshold=7,
         ),
         "map_quiz_england_counties": ModeStatsSpec(
             mode="map_quiz_england_counties",
-            adapter="mode_result",
+            adapter="map_quiz_session",
             mode_kind="quiz_run",
             is_daily=True,
             max_score=10,
-            record_mode="map_quiz_england_counties",
+            session_model=MapQuizDailySession,
+            entity_scope="england_counties",
+            win_score_threshold=7,
         ),
         "map_quiz_powiaty": ModeStatsSpec(
             mode="map_quiz_powiaty",
-            adapter="mode_result",
+            adapter="map_quiz_session",
             mode_kind="quiz_run",
             is_daily=True,
             max_score=10,
-            record_mode="map_quiz_powiaty",
+            session_model=PowiatMapQuizSession,
+            win_score_threshold=6,
+            points_per_score=100,
         ),
         "map_quiz_us_states": ModeStatsSpec(
             mode="map_quiz_us_states",
-            adapter="mode_result",
+            adapter="map_quiz_session",
             mode_kind="quiz_run",
             is_daily=True,
             max_score=10,
-            record_mode="map_quiz_us_states",
+            session_model=MapQuizDailySession,
+            entity_scope="us_states",
+            win_score_threshold=7,
         ),
     }
 

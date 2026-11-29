@@ -22,12 +22,13 @@ from db.models.english_county import EnglishCounty
 from db.models.flagdle import FlagdleDay, FlagdleState
 from db.models.guest_participation import GuestParticipation
 from db.models.heraldry_daily import HeraldryDailySession
+from db.models.map_quiz import MapQuizDailySession
+from db.models.powiat_map_quiz import PowiatMapQuizSession
 from db.models.heraldry_quiz import QuizRun
 from db.models.mode_result import ModeResultRecord
 from db.models.user import User
 from flagdle.utils import generate_shades_token
 from stats.registry import MODE_STATS_REGISTRY, resolve_mode_spec
-from stats.service import record_mode_result
 from users.utils import get_current_or_guest_user
 from utils.guest_session import ALGORITHM, GUEST_IDENTITY_COOKIE, SECRET_KEY
 
@@ -96,6 +97,8 @@ def stats_db():
         HeraldryDailySession.__table__,
         QuizRun.__table__,
         ModeResultRecord.__table__,
+        MapQuizDailySession.__table__,
+        PowiatMapQuizSession.__table__,
     ]
     Base.metadata.create_all(engine, tables=tables)
     with Session(engine) as sync_session:
@@ -469,19 +472,23 @@ async def test_flag_shades_and_border_hop_record_and_query(stats_db):
 @pytest.mark.anyio
 async def test_stats_error_handling_and_new_mode_placeholders(stats_db):
     _, async_session = stats_db
-    await record_mode_result(
-        async_session,
-        mode="map_quiz_london_boroughs",
-        record_date=None,
-        user_id=1,
-        guest_id=None,
-        completed=True,
-        won=True,
-        points=33,
-        score=33,
-        max_score=33,
-        elapsed_seconds=95.0,
+    now = datetime.now(timezone.utc)
+    async_session.add(
+        MapQuizDailySession(
+            id=str(uuid4()),
+            date=now.date(),
+            scope="london_boroughs",
+            user_id=1,
+            guest_id=None,
+            targets=[],
+            answers=[{"round": i} for i in range(10)],
+            score=10,
+            started_at=now - timedelta(seconds=95),
+            completed_at=now,
+            points=1000,
+        )
     )
+    await async_session.commit()
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         res_404 = await client.get("/stats/does_not_exist/summary")
@@ -501,36 +508,26 @@ async def test_stats_error_handling_and_new_mode_placeholders(stats_db):
 
 @pytest.mark.anyio
 async def test_powiat_and_us_state_map_quiz_stats(stats_db):
-    db, async_session = stats_db
+    db, _ = stats_db
     today_utc = datetime.now(timezone.utc).date()
 
-    # 1. Powiat Map Quiz recorded results + alias resolution
-    await record_mode_result(
-        async_session,
-        mode="map_quiz_powiaty",
-        record_date=today_utc,
-        user_id=1,
-        guest_id=None,
-        completed=True,
-        won=True,
-        points=900,
-        score=9,
-        max_score=10,
-        elapsed_seconds=48.0,
+    # 1. Powiat Map Quiz uses its authoritative completion sessions.
+    now = datetime.now(timezone.utc)
+    db.add_all(
+        [
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=today_utc, user_id=1, guest_id=None,
+                targets=[], answers=[{"round": i} for i in range(10)],
+                score=9, started_at=now - timedelta(seconds=48), completed_at=now,
+            ),
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=today_utc, user_id=2, guest_id=None,
+                targets=[], answers=[{"round": i} for i in range(10)],
+                score=4, started_at=now - timedelta(seconds=72), completed_at=now,
+            ),
+        ]
     )
-    await record_mode_result(
-        async_session,
-        mode="map_quiz_powiaty",
-        record_date=today_utc,
-        user_id=2,
-        guest_id=None,
-        completed=True,
-        won=False,
-        points=400,
-        score=4,
-        max_score=10,
-        elapsed_seconds=72.0,
-    )
+    db.commit()
 
     alice = SimpleNamespace(id=1, username="alice")
     app.dependency_overrides[get_current_or_guest_user] = lambda: alice
@@ -551,41 +548,31 @@ async def test_powiat_and_us_state_map_quiz_stats(stats_db):
         assert res_powiat_alias.status_code == 200
         assert res_powiat_alias.json()["mode"] == "map_quiz_powiaty"
 
-        # 2. US State Map Quiz server-authoritative scope entities & deterministic daily targets
+        # 2. US State Map Quiz entity catalog remains authoritative and deterministic.
         res_entities = await client.get("/map-quiz/us_states/entities")
         assert res_entities.status_code == 200
         entities = res_entities.json()
         assert len(entities) == 50
         assert any(e["name"] == "California" for e in entities)
 
-    # 3. US State Map Quiz recorded results (authenticated + guest) & summary/alias resolution
+
+    # 3. US Map Quiz stats read account and guest rows from MapQuizDailySession.
     guest_uuid = str(uuid4())
-    await record_mode_result(
-        async_session,
-        mode="map_quiz_us_states",
-        record_date=today_utc,
-        user_id=1,
-        guest_id=None,
-        completed=True,
-        won=True,
-        points=950,
-        score=8,
-        max_score=10,
-        elapsed_seconds=35.5,
+    db.add_all(
+        [
+            MapQuizDailySession(
+                id=str(uuid4()), date=today_utc, scope="us_states",
+                user_id=1, guest_id=None, targets=[], answers=[{"round": i} for i in range(10)],
+                score=8, started_at=now - timedelta(seconds=35), completed_at=now, points=950,
+            ),
+            MapQuizDailySession(
+                id=str(uuid4()), date=today_utc, scope="us_states",
+                user_id=None, guest_id=guest_uuid, targets=[], answers=[{"round": i} for i in range(10)],
+                score=5, started_at=now - timedelta(seconds=52), completed_at=now, points=540,
+            ),
+        ]
     )
-    await record_mode_result(
-        async_session,
-        mode="map_quiz_us_states",
-        record_date=today_utc,
-        user_id=None,
-        guest_id=guest_uuid,
-        completed=True,
-        won=False,
-        points=540,
-        score=5,
-        max_score=10,
-        elapsed_seconds=52.0,
-    )
+    db.commit()
 
     app.dependency_overrides[get_current_or_guest_user] = lambda: alice
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

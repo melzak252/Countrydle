@@ -104,7 +104,7 @@ const GameInstructions = ({ gameName, scoring, triggerClassName, compact = false
                 <span>{'1. Ask in Chat'}</span>
               </div>
               <p className="text-xs text-app-text-secondary leading-relaxed">
-                {'Open Questions (Ask on phones) to ask in English or Polish about borders, seas, population, or capitals. Typos never cost a turn.'}
+                {'Open Questions (Ask on phones) to ask in English or Polish about borders, seas, population, or capitals. A typo can still count if your question is understood and answered.'}
               </p>
             </div>
             <span className="font-mono text-[10px] text-app-accent pt-1 block">

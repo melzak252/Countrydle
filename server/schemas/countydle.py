@@ -71,6 +71,7 @@ class EnglishCountyQuestionCreate(BaseModel):
     valid: bool
     answer: Optional[bool] = Field(strict=True)
     explanation: str
+    clarification: Optional[str] = None
     context: Optional[str]
     intent: Optional[str] = None
     required_info: Optional[str] = None

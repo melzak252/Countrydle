@@ -186,6 +186,7 @@ const MODES: Record<string, ModeData> = {
       'Distinguish open marine coastlines from landlocked status: a country on an inland sea can still be landlocked.',
       'Use named international land borders to verify candidate clusters once a region is identified.',
       'Check explicit numeric metrics like population or surface area in square kilometres to differentiate large nations from microstates.',
+      'A yes to a direct exact-name question such as “Is it Poland?” can win automatically. A yes to “Is it Poland or Germany?” still leaves you to submit a guess.',
     ],
     example: {
       title: 'Poland: Combining coastal and border clues',
