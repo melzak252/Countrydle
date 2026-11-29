@@ -24,6 +24,7 @@ class FlagdleGuessCreate(BaseModel):
     country_id: Optional[int] = None
     day_id: int
     user_id: Optional[int] = None
+    guest_id: Optional[str] = None
     answer: bool = False
     distance_km: Optional[int] = None
     bearing_degrees: Optional[int] = None

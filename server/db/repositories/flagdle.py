@@ -195,6 +195,7 @@ class FlagdleGuessRepository:
             country_id=guess_create.country_id,
             day_id=guess_create.day_id,
             user_id=guess_create.user_id,
+            guest_id=guess_create.guest_id,
             answer=guess_create.answer,
             distance_km=guess_create.distance_km,
             bearing_degrees=guess_create.bearing_degrees,

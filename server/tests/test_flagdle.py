@@ -461,6 +461,30 @@ async def test_flagdle_named_facts_are_private_until_win_and_available_to_later_
     assert all("Romania" in question["explanation"] for question in state.json()["questions"])
 
 
+@pytest.mark.real_database
+@pytest.mark.anyio
+async def test_flagdle_guest_guesses_are_attributed_to_the_request_browser(daily_api_client, accounting_db):
+    from sqlalchemy import select
+    from admin.resolver import query_admin_game_sessions
+    from db.models import FlagdleGuess
+
+    first = await daily_api_client.post("/flagdle/guess", json={"country_id": 1, "guess": "Poland"})
+    second = await daily_api_client.post("/flagdle/guess", json={"country_id": 143, "guess": "Romania"})
+    daily_api_client.cookies.clear()
+    third = await daily_api_client.post("/flagdle/guess", json={"country_id": 143, "guess": "Romania"})
+    assert [first.status_code, second.status_code, third.status_code] == [200, 200, 200]
+
+    async with accounting_db() as session:
+        guesses = (await session.scalars(select(FlagdleGuess).order_by(FlagdleGuess.id))).all()
+        assert guesses[0].guest_id and guesses[0].guest_id == guesses[1].guest_id
+        assert guesses[2].guest_id and guesses[2].guest_id != guesses[0].guest_id
+        sessions, total = await query_admin_game_sessions(session, mode="flagdle", target_date=date.today())
+        assert total == 2
+        assert sorted([event.guess for event in item.timeline] for item in sessions) == [
+            ["Poland", "Romania"], ["Romania"],
+        ]
+
+
 def test_normalize_svg_for_grid_standard():
     """Verify preserveAspectRatio="none" is injected and existing attributes are handled."""
     raw_svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><path d="M0 0"/></svg>'

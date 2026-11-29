@@ -596,6 +596,7 @@ async def query_admin_game_sessions(
                     "guest_id": gp.guest_id,
                     "username": f"Guest {gp.guest_id[:8]}",
                     "initial_status": gp_status,
+                    "guest_guesses_made": gp.guesses_made,
                 })
 
         # Extra guests with questions
@@ -638,7 +639,7 @@ async def query_admin_game_sessions(
             linked_user_id = linked_guest_users.get(q.guest_id)
             ident = ("user", linked_user_id) if linked_user_id is not None else ("guest", q.guest_id)
         else:
-            ident = ("guest", "anonymous")
+            continue
         questions_by_identity.setdefault(ident, []).append(q)
 
     has_g_guest_id = hasattr(cfg.guess_model, "guest_id")
@@ -653,21 +654,14 @@ async def query_admin_game_sessions(
                 continue
             ident = ("user", linked_user_id) if linked_user_id is not None else ("guest", g.guest_id)
         else:
-            ident = ("guest", "anonymous")
+            continue
         guesses_by_identity.setdefault(ident, []).append(g)
 
-    if player_type_filter != "registered" and (
-        ("guest", "anonymous") in questions_by_identity or ("guest", "anonymous") in guesses_by_identity
-    ):
-        candidates.append({
-            "is_guest": True, "user_id": None, "guest_id": None,
-            "username": "Guest (unidentified)", "initial_status": "in_progress",
-        })
 
     all_sessions: List[AdminGameSessionItem] = []
     for c in candidates:
         sess_id = f"user-{c['user_id']}-day-{day.id}" if c["user_id"] else f"guest-{c['guest_id']}-day-{day.id}"
-        ident = ("user", c["user_id"]) if c["user_id"] else ("guest", c["guest_id"] or "anonymous")
+        ident = ("user", c["user_id"]) if c["user_id"] else ("guest", c["guest_id"])
         q_rows = questions_by_identity.get(ident, [])
         g_rows = guesses_by_identity.get(ident, [])
         timeline: List[AdminGameSessionTimelineEvent] = []
@@ -704,8 +698,8 @@ async def query_admin_game_sessions(
         timeline.sort(key=lambda ev: (ev.timestamp or datetime.min, 0 if ev.event_type == "question" else 1, ev.id))
 
         has_won = any(ev.correct is True for ev in timeline)
-        guesses_count = len([ev for ev in timeline if ev.event_type == "guess"])
-        questions_count = len([ev for ev in timeline if ev.event_type == "question"])
+        guesses_count = max(len(g_rows), c.get("guest_guesses_made", 0))
+        questions_count = len(q_rows)
 
         if has_won:
             final_status = "won"
@@ -840,11 +834,7 @@ async def query_admin_target_stats(
     winners = {f"user:{user_id}" for user_id in winning_users if user_id is not None}
     winners.update(f"guest:{guest_id}" for guest_id in winning_guests if guest_id is not None)
     total_winners = len(identities & winners)
-    if None in identities and any(
-        g.answer and g.user_id is None and not getattr(g, "guest_id", None) for g in g_rows
-    ):
-        total_winners += 1
-    total_players = len(identities - {None})
+    total_players = len(identities)
     win_rate_pct = round(total_winners / len(identities) * 100, 1) if identities else 0.0
 
     # 5. Top Questions

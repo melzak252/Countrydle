@@ -789,6 +789,36 @@ async def test_overview_and_drilldown_exclude_in_progress_and_abandoned_sessions
     })
     assert stats.status_code == 200 and stats.json()['total_players'] == summary['players']
 
+async def test_flagdle_legacy_guesses_are_not_a_player_session(admin_fixture, monkeypatch):
+    db = admin_fixture.session.session
+    day = admin_fixture.test_date
+    monkeypatch.setattr(admin, "get_today_date", lambda: day)
+    db.add(FlagdleDay(id=1, country_id=1, date=day))
+    db.add_all([
+        GuestParticipation(guest_id="browser-a", mode="flagdle", day_id=1, guesses_made=2, won=True),
+        GuestParticipation(guest_id="browser-b", mode="flagdle", day_id=1, guesses_made=12, won=False),
+    ])
+    db.add_all(
+        FlagdleGuess(day_id=1, country_id=1, guess="Poland", answer=index == 17)
+        for index in range(18)
+    )
+    db.commit()
+
+    params = {"mode": "flagdle", "date": day.isoformat()}
+    response = await admin_fixture.client.get("/admin/game-sessions", params=params)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    assert {(item["status"], item["guesses_made"]) for item in data["items"]} == {("won", 2), ("lost", 12)}
+    assert all(item["timeline"] == [] for item in data["items"])
+    summary = next(m for m in (await admin_fixture.client.get("/admin/overview")).json()["modes_today"]
+                   if m["mode_key"] == "flagdle")
+    assert summary["sessions"] == summary["players"] == 2
+    stats = (await admin_fixture.client.get("/admin/game-sessions/stats", params=params)).json()
+    assert stats["win_rate_pct"] == 50.0
+    assert next(g for g in stats["top_guesses"] if g["guess"] == "Poland")["count"] == 18
+
+
 @pytest.mark.parametrize("mode", ["not-a-mode", "countrydle:asia", "continental:invalid"])
 async def test_invalid_exact_session_mode_is_rejected(admin_fixture, mode):
     for endpoint in ("/admin/game-sessions", "/admin/game-sessions/stats"):

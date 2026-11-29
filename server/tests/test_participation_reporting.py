@@ -332,12 +332,12 @@ async def test_admin_continental_sessions_group_guest_questions_and_guesses_by_i
         ))
         db.add(ContinentalGuess(
             user_id=None, guest_id=guest_id, day_id=10, guess=guess_text,
-            country_id=1, answer=False,
+            country_id=1, answer=True,
         ))
     # Historical rows remain unidentified and must not be attributed to either browser.
     db.add(ContinentalGuess(
         user_id=None, guest_id=None, day_id=10, guess="Legacy guess",
-        country_id=1, answer=False,
+        country_id=1, answer=True,
     ))
     db.flush()
 
@@ -345,19 +345,15 @@ async def test_admin_continental_sessions_group_guest_questions_and_guesses_by_i
         session, mode="continental:europe", target_date=TODAY, limit=20,
     )
 
-    assert total == 3
+    assert total == 2
     by_id = {item.session_id: item for item in sessions}
     guest_a = by_id["guest-guest-a-day-10"]
     guest_b = by_id["guest-guest-b-day-10"]
-    anonymous = by_id["guest-None-day-10"]
     assert [(event.event_type, event.question or event.guess) for event in guest_a.timeline] == [
         ("question", "Q for A"), ("guess", "Guess A"),
     ]
     assert [(event.event_type, event.question or event.guess) for event in guest_b.timeline] == [
         ("question", "Q for B"), ("guess", "Guess B"),
-    ]
-    assert [(event.event_type, event.guess) for event in anonymous.timeline] == [
-        ("guess", "Legacy guess"),
     ]
 
 

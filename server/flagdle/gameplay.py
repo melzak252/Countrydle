@@ -346,6 +346,7 @@ async def make_guess(
         country_id=guessed_country.id,
         day_id=today_flag.id,
         user_id=user.id if user else None,
+        guest_id=None if user else get_guest_identity(request, response),
         answer=is_correct,
         distance_km=effective_dist,
         bearing_degrees=effective_bearing_deg,

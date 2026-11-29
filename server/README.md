@@ -573,9 +573,9 @@ Guests are identified by a signed, HttpOnly, SameSite=Lax `guest_identity` cooki
 with a two-day lifetime (Secure on HTTPS). Opening a solo game's state endpoint
 establishes the cookie but creates no participation row. Accepted actions update
 `guest_participations` in the same database transaction as the saved action.
-Countrydle and Continental question and guess rows also store that browser
-identity, allowing each guest's daily sequence to be reconstructed by joining
-on `guest_id` and `day_id`. Older anonymous guesses remain unidentified.
+Countrydle, Continental, and Flagdle store that browser identity on question and
+guess rows, so Admin can build a daily timeline using `guest_id` and `day_id`.
+Older guesses without an identity cannot be assigned to individual browsers.
 Guest-to-account sync links that browser's puzzle when possible.
 Participation records do not use IP addresses or browser fingerprints.
 Question-abuse throttling separately uses a short-lived keyed hash of the source
@@ -806,11 +806,11 @@ downgrade if regional history exists. Older binaries do not understand the
 scope column and must not run against a database containing regional history.
 Legacy county token namespaces and selection are unchanged.
 
-Admin overview and session drilldowns use UTC dates and the same saved or
-recoverable session universe, including empty saved states and question-only
-sessions. Unidentified legacy events are grouped into one opaque session per
-puzzle but do not count as known players; known-player totals cover account and
-guest-browser identities, not unique people or traffic. Quiz session details
+Admin overview and session drilldowns use UTC dates and show completed sessions.
+Unidentified legacy actions remain available in aggregate activity, but do not
+create a player session. Guest sessions use saved participation counts when
+older guess rows cannot be attributed to a browser. Player totals count account
+and guest-browser identities, not unique people or traffic. Quiz session details
 show persisted successful coats and client-reported active elapsed time, not
 fictional incorrect attempts. Heraldry and quiz have no applicable AI cost; the
 separate Countrydle cost report covers its measured planner and fallback usage.
