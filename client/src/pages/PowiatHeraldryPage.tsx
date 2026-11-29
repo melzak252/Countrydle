@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { API_URL, countyFlagsService, powiatHeraldryService, regionalSymbolsService, regionalSymbolLabels, regionalSymbolNouns } from '../services/api';
 import { isPrerenderCapture } from '../lib/pageMetadata';
+import { recordDailyPlay } from '../lib/dailyPlay';
 import RegionalGeographyCredit from '../components/RegionalGeographyCredit';
 import SymbolComponentCredits from '../components/SymbolComponentCredits';
 import GameResultDashboard from '../components/result-dashboard/GameResultDashboard';
@@ -240,6 +241,9 @@ function CountyHeraldryGame({ flags, scope }: { flags: boolean; scope?: Regional
             }
           }
           setGuesses(ch.guesses || []);
+          if (!scope && !flags && ch.date && (ch.guesses?.length || ch.is_game_over)) {
+            recordDailyPlay('county_coats', ch.date);
+          }
           setIsGameOver(Boolean(ch.is_game_over));
           setWon(Boolean(ch.won));
           setRegistrationPlates(ch.registration_plates || null);
@@ -432,6 +436,9 @@ function CountyHeraldryGame({ flags, scope }: { flags: boolean; scope?: Regional
         guess: name,
         powiat_id: countyId,
       });
+      if (mode === 'daily' && !scope && !flags && challenge.date) {
+        recordDailyPlay('county_coats', challenge.date);
+      }
       setChallenge((prev) => prev ? { ...prev, points: result.points, ranked: result.ranked } : prev);
 
       if (result.token) {

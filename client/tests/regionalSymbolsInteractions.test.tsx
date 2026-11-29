@@ -149,6 +149,21 @@ test('the directory separates game styles and geographic areas', async () => {
     await dispose();
   }
 });
+test('homepage links to Explore once, after its recommendations', async () => {
+  const { dom, container, root, dispose } = setup();
+  Object.defineProperty(dom, '__COUNTRYDLE_PRERENDER__', { configurable: true, value: true });
+  try {
+    await act(async () => { root.render(<MemoryRouter><HomePage /></MemoryRouter>); });
+    const exploreLinks = container.querySelectorAll('a[href="/explore"]');
+    expect(exploreLinks).toHaveLength(1);
+    const explore = exploreLinks[0];
+    const lastPopular = container.querySelector('#maps a[href="/flagi-powiatow"]')!;
+    expect(lastPopular.compareDocumentPosition(explore) & 4).toBe(4);
+    expect(explore.textContent?.trim()).toBe('Explore more modes');
+  } finally {
+    await dispose();
+  }
+});
 
 test('the games menu exposes only catalogs with verified targets', async () => {
   const { container, root, dispose } = setup();

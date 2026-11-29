@@ -14,6 +14,7 @@ import {
   undoMapBorderHop,
 } from '../lib/mapBorderHop';
 import { createIsolatedMapInteraction } from '../lib/mapChallenge';
+import { recordDailyPlay } from '../lib/dailyPlay';
 import { normalizeMapRegionName, parseMapGameMode, type MapGameMode } from '../lib/mapGameMode';
 
 const EMPTY_MARKINGS = {};
@@ -232,6 +233,7 @@ export default function MapBorderHopPage() {
       focusInput();
       return;
     }
+    recordDailyPlay(`map_border_hop:${mode}`, today);
 
     if (startedAtRef.current === null) {
       startedAtRef.current = Date.now();

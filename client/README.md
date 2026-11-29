@@ -21,6 +21,14 @@ This polish adapts unslop by Damir Sokolovsky
 ([@heydamir](https://x.com/heydamir)), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Unreleased: next-game discovery
+
+Results place next-game links between the outcome and the statistics, with up
+to three choices on desktop and one on mobile. Unplayed daily games come
+first, starting with Countrydle, Flagdle, map click quizzes, coats of arms, and
+map border hops. The homepage has a prominent **Explore more modes** link
+below its recommendations.
+
 ## Unreleased: map coloring and game rules
 
 - After the first yes answer marks possible countries blue, later supported yes

@@ -14,6 +14,7 @@ import {
 } from '../services/api';
 import { useAuthStore } from './authStore';
 import { notifyGuestHistoryChanged, recordGuestCompletion } from '../lib/guestHistory';
+import { recordDailyPlay } from '../lib/dailyPlay';
 import { computeAutoEntityMarkings, mapClickColor, toggleMapMarking } from '../lib/mapMarkings';
 import { gameplayFailure, type GameplayNotice, type GameplayNoticeInput } from '../lib/gameplayNotices';
 import toast from 'react-hot-toast';
@@ -252,6 +253,9 @@ const createGameStore = (gameType: MapGameType) => {
                     
                     // Fetch the state again to get the merged data
                     const syncedData = await service.getState();
+                    if (syncedData.date && (syncedData.state.questions_asked || syncedData.state.guesses_made || syncedData.state.is_game_over)) {
+                        recordDailyPlay(gameType, syncedData.date);
+                    }
                     set(state => ({
                         gameState: syncedData.state,
                         questions: syncedData.questions.filter(isAnsweredQuestion),
@@ -275,6 +279,9 @@ const createGameStore = (gameType: MapGameType) => {
         let gameState = data.state;
         let questions = data.questions.filter(isAnsweredQuestion);
         let guesses = data.guesses;
+        if (!isActuallyGuest && data.date && (gameState.questions_asked || gameState.guesses_made || gameState.is_game_over)) {
+          recordDailyPlay(gameType, data.date);
+        }
         let correctEntity = data.country || data.powiat || data.us_state || data.wojewodztwo || data.county || null;
 
 
@@ -771,6 +778,9 @@ export const useFlagdleGameStore = create<FlagdleStateData>((set, get) => ({
           ? data.questions?.find(completed => completed.id === question.id) || question
           : question)
         : (data.questions || []).filter(isAnsweredQuestion);
+      if (!isGuest && data.date && (questions.length || combinedGuesses.length || effectiveState.is_game_over)) {
+        recordDailyPlay('flagdle', data.date);
+      }
       const calculatedStage = effectiveState.is_game_over
         ? 12
         : Math.min(12, Math.max(effectiveState.revealed_stage, combinedGuesses.length + 1));

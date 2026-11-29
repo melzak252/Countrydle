@@ -206,7 +206,8 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
     mode === 'powiaty' ? (powiatDailyRun?.date ?? today) : (usDailyRun?.date ?? today);
 
   useEffect(() => {
-    if (!finished || feedback) return;
+    const played = mode === 'powiaty' ? (powiatDailyRun?.expected_round ?? 0) > 0 : (usDailyRun?.answers.length ?? 0) > 0;
+    if (!played && !finished) return;
     const storageKey =
       mode === 'powiaty' ? `map_quiz_powiaty_${runDate}` : `map_quiz_us_states_${runDate}`;
     try {
@@ -214,11 +215,11 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
     } catch {
       // Ignore storage unavailability
     }
-    if (dashboardOpenedKeyRef.current !== storageKey) {
+    if (finished && !feedback && dashboardOpenedKeyRef.current !== storageKey) {
       dashboardOpenedKeyRef.current = storageKey;
       setDashboardOpen(true);
     }
-  }, [finished, feedback, mode, runDate]);
+  }, [finished, feedback, mode, powiatDailyRun?.expected_round, runDate, usDailyRun?.answers.length]);
 
   const markings = useMemo<MapChallengeState['markings']>(() => {
     const result: MapChallengeState['markings'] = {};

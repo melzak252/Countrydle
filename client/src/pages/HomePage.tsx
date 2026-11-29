@@ -158,13 +158,6 @@ export default function HomePage() {
               Featured puzzles
             </h2>
           </div>
-          <Link
-            to="/explore"
-            className="inline-flex min-h-10 items-center gap-2 self-start text-sm font-semibold text-app-accent underline decoration-app-border underline-offset-4 transition-colors hover:text-app-accent-hover sm:self-auto"
-          >
-            <span>Explore all modes &amp; atlas</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -207,6 +200,15 @@ export default function HomePage() {
               <span className="font-mono text-[10px] text-app-text-muted">· {item.tag}</span>
             </Link>
           ))}
+        </div>
+        <div className="flex justify-center pt-1">
+          <Link
+            to="/explore"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-app-accent px-6 py-3 text-sm font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:w-auto"
+          >
+            <span>Explore more modes</span>
+            <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+          </Link>
         </div>
       </section>
 

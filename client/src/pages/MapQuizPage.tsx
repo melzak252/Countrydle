@@ -70,6 +70,13 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
       const data = await mapQuizService(scope).getDaily();
       if (sequence !== loadSequenceRef.current) return;
       setState(data);
+      if (data.answers.length > 0 || data.is_completed) {
+        try {
+          localStorage.setItem(`map_quiz_${scope}_daily_${data.date}`, '1');
+        } catch {
+          // Ignore storage unavailability
+        }
+      }
       setDashboardOpen(data.is_completed);
     } catch {
       if (sequence === loadSequenceRef.current) {

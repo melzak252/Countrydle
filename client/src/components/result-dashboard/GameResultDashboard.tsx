@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Trophy, X, ChevronDown, Sparkles } from 'lucide-react';
+import { Trophy, X, ChevronDown, Sparkles } from 'lucide-react';
 import { useDailyClock } from '../../hooks/useDailyClock';
 import { statsService } from '../../services/api';
 import type {
@@ -11,7 +10,7 @@ import type {
 import DistributionChart from './DistributionChart';
 import CompactLeaderboard from './CompactLeaderboard';
 import ShareActionBar from './ShareActionBar';
-import NextModeShelf, { getNextDailyGame } from './NextModeShelf';
+import NextModeShelf from './NextModeShelf';
 import type { GameResultDashboardProps, ResultDashboardMetric } from './types';
 
 function formatDuration(seconds: number): string {
@@ -337,10 +336,6 @@ export default function GameResultDashboard(props: GameResultDashboardProps) {
     elapsedSeconds,
   ]);
 
-  const nextDailyGame = useMemo(
-    () => getNextDailyGame(gamePath, displayDate),
-    [gamePath, displayDate],
-  );
 
   const resolvedShareText = useMemo(
     () => customShareText ?? buildDefaultShareText(props, displayDate),
@@ -485,24 +480,6 @@ export default function GameResultDashboard(props: GameResultDashboardProps) {
               </div>
             )}
 
-            {nextDailyGame && (
-              <Link
-                to={nextDailyGame.path}
-                className="group inline-flex items-center justify-center lg:justify-end gap-2 rounded-sm border border-app-accent bg-app-accent px-4 py-2 text-xs font-semibold text-app-canvas shadow-[0_2px_8px_rgb(var(--app-accent)/0.25)] hover:bg-app-accent-hover transition-colors"
-              >
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-app-canvas/85">
-                  Next daily:
-                </span>
-                <span className="font-serif text-sm font-semibold text-app-canvas">
-                  {nextDailyGame.name}
-                </span>
-                <ArrowRight
-                  size={14}
-                  className="shrink-0 text-app-canvas group-hover:translate-x-0.5 transition-transform"
-                  aria-hidden="true"
-                />
-              </Link>
-            )}
 
             <ShareActionBar
               shareText={resolvedShareText}
@@ -515,6 +492,7 @@ export default function GameResultDashboard(props: GameResultDashboardProps) {
           </div>
         </div>
 
+        <NextModeShelf currentPath={gamePath} duelMode={duelMode} variant="result" />
         {/* Row 2: Full-Width Summary Metrics Strip */}
         {statMetrics.length > 0 && (
           <dl
@@ -758,8 +736,6 @@ export default function GameResultDashboard(props: GameResultDashboardProps) {
           </section>
         )}
 
-        {/* Lightweight Bottom Strip */}
-        <NextModeShelf currentPath={gamePath} duelMode={duelMode} />
       </div>
     </section>
   );
