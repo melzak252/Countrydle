@@ -1,5 +1,5 @@
 {
-  "version": "2.1.5",
-  "title": "Instant Answer Rendering, Sync Deduplication & Spoiler Guards",
-  "body": "- Removed the artificial 1-second minimum display delay on the client so fast local-KB and cached answers appear immediately, and pre-warmed template engines on backend startup.\n- Fixed duplicate guest and user guesses appearing after login by claiming existing guest guess rows in `/sync` across all modes and deduplicating linked guest rows in Admin sessions.\n- Expanded deterministic open-ended question detection across Countrydle and regional modes so non-yes/no questions are caught without deducting a turn.\n- Added numeric leak filtering to fallback and border-count clarifications so threshold questions never reveal exact counts."
+  "version": "2.1.6",
+  "title": "Cumulative Map Markings, Reliable Quiz Stats & Clearer Rules",
+  "body": "- Automatic map coloring now accumulates supported yes/no answers, keeping ruled-out places orange and remaining candidates blue.\n- Map Quiz statistics and rankings now use completed daily sessions as their source of truth, including guest sessions claimed by accounts.\n- Updated the public FAQ, instructions, and mode guides with clearer question and guess rules and accurate Map Quiz schedules.\n- Countydle now provides safer, question-specific clarifications for eligible yes/no answers."
 }
