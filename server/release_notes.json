@@ -1,5 +1,5 @@
 {
-  "version": "2.1.6",
-  "title": "Cumulative Map Markings, Reliable Quiz Stats & Clearer Rules",
-  "body": "- Automatic map coloring now accumulates supported yes/no answers, keeping ruled-out places orange and remaining candidates blue.\n- Map Quiz statistics and rankings now use completed daily sessions as their source of truth, including guest sessions claimed by accounts.\n- Updated the public FAQ, instructions, and mode guides with clearer question and guess rules and accurate Map Quiz schedules.\n- Countydle now provides safer, question-specific clarifications for eligible yes/no answers."
+  "version": "2.1.7",
+  "title": "Next-game recommendations and easier discovery",
+  "body": "- Moved next-game recommendations above the result statistics, with three choices on desktop and one on mobile.\n- Recommendations prioritize daily games you have not played in this browser today, starting with Countrydle, Flagdle, map quizzes, coats of arms, and Map Border Hop.\n- Added a prominent Explore more modes button below the homepage recommendations."
 }
