@@ -1,5 +1,5 @@
 {
-  "version": "2.1.7",
-  "title": "Next-game recommendations and easier discovery",
-  "body": "- Moved next-game recommendations above the result statistics, with three choices on desktop and one on mobile.\n- Recommendations prioritize daily games you have not played in this browser today, starting with Countrydle, Flagdle, map quizzes, coats of arms, and Map Border Hop.\n- Added a prominent Explore more modes button below the homepage recommendations."
+  "version": "2.1.8",
+  "title": "Flagdle guest sessions in Admin",
+  "body": "- New Flagdle guesses appear under the correct guest session in Admin.\n- Legacy guesses without a browser ID remain in aggregate stats without creating a false player session."
 }
