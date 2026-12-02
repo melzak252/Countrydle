@@ -69,7 +69,7 @@ const faqItems: FAQItem[] = [
     id: 'data-sources',
     category: 'data',
     question: 'Where does Countrydle get its geography facts and maps?',
-    answer: 'Sources vary by mode and field. Country facts combine REST Countries, CIA World Factbook profiles distributed through factbook.json, and curated additions. Regional facts use local article text and infoboxes, classification tables, static lists, and manual corrections. Some facts are extracted from Wikipedia text using AI. Maps use bundled boundary assets and Natural Earth-derived globe data, separately from the answer tables. These sources can contain errors or outdated information; they are not all direct official-statistics feeds.',
+    answer: 'Sources vary by mode and field. Country facts combine REST Countries, CIA World Factbook profiles distributed through factbook.json, and curated additions. Regional facts use local article text and infoboxes, classification tables, static lists, and manual corrections. Some facts are extracted from Wikipedia text using AI. Most reference facts and encyclopedia articles are based on a 2024 snapshot, so recent elections, current officeholders, or post-2024 events may be outdated. Maps use bundled boundary assets and Natural Earth-derived globe data, separately from the answer tables.',
   },
   {
     id: 'hallucination-prevention',

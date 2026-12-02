@@ -65,6 +65,23 @@ def generate_plan_clarification(
                     return "The country crosses the equator." if answer else "The country does not cross the equator."
                 target = conj.join(f"the {v} Hemisphere" for v in arg_vals)
                 return f"The country is in {target}." if answer else f"The country is not in {target}."
+            if arg_rels == {"dominant_religion"} and arg_vals:
+                val_set = set(arg_vals)
+                if op in ("or", "any") and (
+                    "Christianity" in val_set
+                    or val_set.issubset({"Catholic", "Orthodox", "Protestant", "Christianity"})
+                ):
+                    return (
+                        "The dominant religion is Christianity."
+                        if answer
+                        else "The dominant religion is not Christianity."
+                    )
+                target = conj.join(arg_vals)
+                return (
+                    f"The dominant religion is {target}."
+                    if answer
+                    else f"The dominant religion is not {target}."
+                )
 
     # Direct Country Name / Identity
     if rel == "name":

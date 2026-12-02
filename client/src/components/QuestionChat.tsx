@@ -78,6 +78,11 @@ export default function QuestionChat({
         </div>
         <p className="text-sm font-semibold text-app-text">{'Every question is a clue'}</p>
         <p className="mt-1 max-w-60 text-sm leading-relaxed text-app-text-secondary md:mt-2">{'Ask a yes-or-no question below to start narrowing it down.'}</p>
+        <p className="mt-2 max-w-64 text-xs leading-relaxed text-app-text-secondary/75">
+          {t('chat.dataFreshnessNote', {
+            defaultValue: 'Reference facts and articles are based on 2024 data, so avoid questions about recent elections or current leaders.',
+          })}
+        </p>
       </div>
     );
   }

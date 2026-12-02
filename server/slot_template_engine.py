@@ -84,11 +84,18 @@ for name in _BASE_COUNTRY_NAMES:
     COUNTRIES_MAP[norm_text(name)] = name
 for k, v in COUNTRY_NAME_SYNONYMS.items():
     COUNTRIES_MAP[norm_text(k)] = v
+_EXCLUDED_POLISH_COUNTRY_FORMS = frozenset({
+    "ameryka", "ameryce", "ameryki", "kongo", "konga", "nigerie", "nigeriem",
+    "maly", "mala", "male", "malego", "malej", "malym", "malych", "malymi",
+    "malie", "maliego", "maliej", "malim", "malich", "malimi",
+})
 for k, v in POLISH_COUNTRY_ALIASES.items():
-    COUNTRIES_MAP[norm_text(k)] = v
-    for form in expand_polish_phrase_forms(k, reversible=False):
-        if form not in {"ameryka", "ameryce", "ameryki", "kongo", "konga", "nigerie", "nigeriem"}:
-            COUNTRIES_MAP[norm_text(form)] = v
+    k_norm = norm_text(k)
+    COUNTRIES_MAP[k_norm] = v
+    if k_norm != "mali":
+        for form in expand_polish_phrase_forms(k, reversible=False):
+            if form not in _EXCLUDED_POLISH_COUNTRY_FORMS:
+                COUNTRIES_MAP[norm_text(form)] = v
 _SORTED_COUNTRIES = sorted(COUNTRIES_MAP.keys(), key=len, reverse=True)
 _COUNTRY_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(c) for c in _SORTED_COUNTRIES) + r")\b")
 

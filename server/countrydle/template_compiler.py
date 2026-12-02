@@ -860,6 +860,14 @@ _POLISH_SYMBOLS = _expand_slot_map(_POLISH_BASE_SYMBOLS)
 
 _AMBIGUOUS_COUNTRY_LEMMAS = frozenset({
     "ameryka", "ameryce", "ameryki", "kongo", "konga", "nigerie", "nigeriem",
+    "maly", "mala", "male", "malego", "malej", "malym", "malych", "malymi",
+    "malie", "maliego", "maliej", "malim", "malich", "malimi",
+})
+
+_INDECLINABLE_POLISH_COUNTRIES = frozenset({
+    "mali", "peru", "chile", "fiji", "fidzi", "togo", "haiti", "brunei",
+    "nauru", "palau", "tuvalu", "vanuatu", "malawi", "burundi", "kiribati",
+    "djibouti", "dzibuti",
 })
 
 def _build_polish_country_lemma_map() -> dict[str, str]:
@@ -868,16 +876,18 @@ def _build_polish_country_lemma_map() -> dict[str, str]:
         n = norm_pl(alias)
         if n not in _AMBIGUOUS_COUNTRY_LEMMAS:
             mapping[n] = canonical
-        for form in expand_polish_phrase_forms(alias, reversible=False):
-            if form not in _AMBIGUOUS_COUNTRY_LEMMAS:
-                mapping[form] = canonical
+        if n not in _INDECLINABLE_POLISH_COUNTRIES:
+            for form in expand_polish_phrase_forms(alias, reversible=False):
+                if form not in _AMBIGUOUS_COUNTRY_LEMMAS:
+                    mapping[form] = canonical
     for name in _CANONICAL_COUNTRIES.values():
         n = norm_pl(name)
         if n not in _AMBIGUOUS_COUNTRY_LEMMAS:
             mapping[n] = name
-        for form in expand_polish_phrase_forms(name, reversible=False):
-            if form not in _AMBIGUOUS_COUNTRY_LEMMAS:
-                mapping[form] = name
+        if n not in _INDECLINABLE_POLISH_COUNTRIES:
+            for form in expand_polish_phrase_forms(name, reversible=False):
+                if form not in _AMBIGUOUS_COUNTRY_LEMMAS:
+                    mapping[form] = name
     for k, v in COUNTRY_NAME_SYNONYMS.items():
         n = norm_pl(k)
         if n not in _AMBIGUOUS_COUNTRY_LEMMAS:

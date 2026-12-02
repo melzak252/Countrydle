@@ -75,7 +75,7 @@ def execute_local_plan(
                 direct_answer = LocalCountryFacts(db_path).try_answer(improved_question, country_name)
             except Exception:
                 direct_answer = None
-            if direct_answer and direct_answer.clarification:
+            if direct_answer and direct_answer.clarification and direct_answer.answer is answer:
                 clarification = direct_answer.clarification
             else:
                 cleaned_q = improved_question.strip().rstrip("?").strip()

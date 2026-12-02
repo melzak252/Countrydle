@@ -331,3 +331,32 @@ def test_fallback_clarification_blocks_exact_number_leaks():
     assert "four" not in sanitized.lower()
     assert "4" not in sanitized
     assert "3 or more" in sanitized.lower()
+
+
+def test_christianity_umbrella_clarification_matches_true_answer():
+    from countrydle.local_answering import execute_local_plan
+
+    plan = {
+        "operator": "or",
+        "conditions": [
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Catholic"}},
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Orthodox"}},
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Protestant"}},
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Christianity"}},
+        ],
+    }
+    ans = execute_local_plan(plan, "United States", "Is the dominant religion Christianity?")
+    assert ans is not None
+    assert ans.answer is True
+    assert ans.clarification == "The dominant religion is Christianity."
+
+
+def test_polish_small_adjective_does_not_match_mali():
+    from countrydle.template_compiler import compile_entity_question
+
+    for q in ("czy to państwo jest małe", "czy ten kraj jest mały", "czy to mały kraj"):
+        assert compile_template_plan(q, english_only=False) is None
+    # Actual Mali identity question still compiles to Mali
+    entity = compile_entity_question("Mali?")
+    assert entity is not None
+    assert entity[0]["right"]["value"] == "Mali"
