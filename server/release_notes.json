@@ -1,5 +1,5 @@
 {
-  "version": "2.1.8",
-  "title": "Flagdle guest sessions in Admin",
-  "body": "- New Flagdle guesses appear under the correct guest session in Admin.\n- Legacy guesses without a browser ID remain in aggregate stats without creating a false player session."
+  "version": "2.1.9",
+  "title": "Religion Clarification Fix, Polish Adjective Fix & 2024 Data Notice",
+  "body": "- Fixed a clarification bug where Christianity umbrella questions answered Yes could display a contradictory No clarification, and prevented fallback clarifications from contradicting evaluated answers.\n- Fixed Polish size adjectives (such as \"małe\" / \"mały\") from falsely matching the country Mali in template parsing.\n- Added a clear notice in the game chat and FAQ noting that reference facts and articles are based on 2024 data."
 }
