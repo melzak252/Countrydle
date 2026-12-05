@@ -281,12 +281,23 @@ def _build_fallback_clarification(question: QuestionEnhanced, answer: bool | Non
     if m:
         rest = m.group(1).strip()
         return f"The country can {rest}." if answer else f"The country cannot {rest}."
+    m = re.match(r"^(is|are|was|were)\s+(there)\s+(.+)$", raw, flags=re.IGNORECASE)
+    if m:
+        verb = m.group(1).lower()
+        rest = m.group(3).strip()
+        return f"There {verb} {rest}." if answer else f"There {verb} not {rest}."
     m = re.match(r"^(is|are|was|were)\s+(.+?)\s+(located\s+here|located\s+in\s+(?:this|the)\s+country|in\s+(?:this|the)\s+country|here)$", raw, flags=re.IGNORECASE)
     if m:
         verb = m.group(1).lower()
         thing = m.group(2).strip()
         neg = f"{verb} not"
         return f"{thing[0].upper() + thing[1:]} {verb} located in the country." if answer else f"{thing[0].upper() + thing[1:]} {neg} located in the country."
+    m = re.match(r"^(is|are|was|were)\s+(the\s+.+?)\s+([a-z0-9\"'“”].+)$", raw, flags=re.IGNORECASE)
+    if m:
+        verb = m.group(1).lower()
+        subject = m.group(2).strip()
+        predicate = m.group(3).strip()
+        return f"{subject[0].upper() + subject[1:]} {verb} {predicate}." if answer else f"{subject[0].upper() + subject[1:]} {verb} not {predicate}."
     if re.match(r"^(?:in|on|near|north of|south of|east of|west of|part of)\b", raw, flags=re.IGNORECASE):
         return f"The country is {raw}." if answer else f"The country is not {raw}."
     return None
@@ -327,6 +338,9 @@ def _is_leaky_clarification(
     for name in target_names:
         if name and len(name) >= 2 and re.search(rf"\b{re.escape(name)}\b", raw_clarification, flags=re.IGNORECASE):
             return True
+        # Also catch demonyms/adjectives derived from the target country name (e.g. "Georgian" for "Georgia")
+        if name and len(name) >= 5 and re.search(rf"\b{re.escape(name[:5])}[a-z]*\b", raw_clarification, flags=re.IGNORECASE):
+            return True
     question_text = f"{question.original_question or ''} {question.question or ''}"
     if re.search(r"\b(?:shares?|shared|bordered|bordering)\b", raw_clarification, flags=re.IGNORECASE) and not re.search(
         r"\b(?:shares?|shared|bordered|bordering)\b", question_text, flags=re.IGNORECASE
@@ -348,13 +362,17 @@ def _select_clarification(
     question: QuestionEnhanced,
     answer: bool | None,
 ) -> str | None:
+    # Prefer deterministic restatement of the player's own question first:
+    # zero spoiler risk (no unasked regions/demonyms/Soviet Union/border counts)
+    # and zero polarity contradiction risk.
     fallback_clar = _build_fallback_clarification(question, answer)
-    if _is_leaky_clarification(raw_clarification, target_names, question) and fallback_clar:
+    if fallback_clar is not None:
         return fallback_clar
-    sanitized = _normalize_clarification_prefix(
+    if _is_leaky_clarification(raw_clarification, target_names, question):
+        return None
+    return _normalize_clarification_prefix(
         sanitize_explanation_for_player(raw_clarification, target_names, "the country")
     )
-    return sanitized or fallback_clar
 
 
 def answer_question_for_entity(

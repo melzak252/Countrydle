@@ -368,7 +368,44 @@ def _english_number(number: str, scale: str | None) -> int | float | None:
         return None
 
 
+_SMALL_NUMBER_WORDS = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+_BORDER_COUNT_QUESTION = re.compile(
+    r"^(?:does (?:it|the country|this country) (?:border|share a border with|have(?: land borders with)?)"
+    r"|(?:the country|this country|it) (?:borders?|has|have)) "
+    r"(?:(?P<comparison>more than|greater than|fewer than|less than|at least|at most|over|under|exactly) )?"
+    r"(?P<number>\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"(?: or (?P<or_dir>more|less|fewer))? "
+    r"(?:other )?(?:land )?(?:countries|country|neighbors|neighbours|neighbor|neighbour|borders|border)$",
+    re.IGNORECASE,
+)
+
+
 def _compile_english_numeric_question(question: str) -> tuple[list[dict], str] | None:
+    border_count = _BORDER_COUNT_QUESTION.fullmatch(question)
+    if border_count is not None:
+        raw_num = border_count["number"].lower()
+        value = int(raw_num) if raw_num.isdigit() else _SMALL_NUMBER_WORDS[raw_num]
+        comp = (border_count["comparison"] or "").lower()
+        or_dir = (border_count["or_dir"] or "").lower()
+        if or_dir == "more":
+            op, desc_op = "greater_than_or_equal", "at least"
+        elif or_dir in ("less", "fewer"):
+            op, desc_op = "less_than_or_equal", "at most"
+        elif comp in ("more than", "greater than", "over"):
+            op, desc_op = "greater_than", "more than"
+        elif comp in ("fewer than", "less than", "under"):
+            op, desc_op = "less_than", "fewer than"
+        elif comp == "at least":
+            op, desc_op = "greater_than_or_equal", "at least"
+        elif comp == "at most":
+            op, desc_op = "less_than_or_equal", "at most"
+        else:
+            op, desc_op = "equals", "exactly"
+        unit = "country" if value == 1 else "countries"
+        return [_node(op, "borders_country", value)], f"Does the country border {desc_op} {value} {unit}?"
     match = _NUMERIC_FACT_QUESTION.fullmatch(question)
     if match is not None:
         relation, unit = match["relation"], match["unit"]
@@ -1308,6 +1345,35 @@ def _compile_polish_template_plan(question: str) -> tuple[list[dict], str] | Non
     """Compile Polish natural language questions via whole-sentence canonical skeletons."""
     if not isinstance(question, str) or not question.strip():
         return None
+    pl_border_norm = norm_pl(question)
+    m_pl_border = re.fullmatch(
+        r"(?:czy )?(?:ten kraj |to panstwo )?(?:ma|posiada|graniczy z) "
+        r"(?:(?P<comp>wiecej niz|mniej niz|ponad|powyzej|ponizej|co najmniej|przynajmniej|co najwyzej|dokladnie) )?"
+        r"(?P<num>\d+|jednym|jeden|dwoma|dwa|dwoch|trzech|trzema|trzy|czterech|czterema|cztery|pieciu|piec) "
+        r"(?:ladow\w* )?(?:sasiad\w*|granic\w*|kraj\w*|panstw\w*)(?: ladow\w*)?",
+        pl_border_norm,
+    )
+    if m_pl_border is not None:
+        _PL_NUMS = {
+            "jednym": 1, "jeden": 1, "dwoma": 2, "dwa": 2, "dwoch": 2,
+            "trzech": 3, "trzema": 3, "trzy": 3, "czterech": 4, "czterema": 4,
+            "cztery": 4, "pieciu": 5, "piec": 5,
+        }
+        raw_n = m_pl_border.group("num")
+        val = int(raw_n) if raw_n.isdigit() else _PL_NUMS[raw_n]
+        comp = m_pl_border.group("comp") or ""
+        if comp in ("wiecej niz", "ponad", "powyzej"):
+            op, desc_op = "greater_than", "more than"
+        elif comp in ("mniej niz", "ponizej"):
+            op, desc_op = "less_than", "fewer than"
+        elif comp in ("co najmniej", "przynajmniej"):
+            op, desc_op = "greater_than_or_equal", "at least"
+        elif comp == "co najwyzej":
+            op, desc_op = "less_than_or_equal", "at most"
+        else:
+            op, desc_op = "equals", "exactly"
+        unit = "country" if val == 1 else "countries"
+        return [_node(op, "borders_country", val)], f"Does the country border {desc_op} {val} {unit}?"
     question = re.sub(r"\b(morz\w*)\s*/\s*(ocean\w*)\b", r"\1 lub \2", question, flags=re.IGNORECASE)
     if "/" in question or "\\" in question:
         return None

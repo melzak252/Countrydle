@@ -53,8 +53,8 @@ test('result dashboard shows three ordered next-game links between the divider a
 
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/flagdle',
+      '/flag-shades',
       '/us-state-map-quiz',
-      '/powiat-map-quiz',
     ]);
     expect(markup.indexOf('aria-label="Next daily games"')).toBeLessThan(
       markup.indexOf('aria-label="Summary metrics"'),
@@ -122,15 +122,27 @@ test('daily quiz and heraldry activity demotes played games, but opening a heral
     const recommendations = () =>
       getNextDailyGames('/game', today, DAILY_MODE_POOL.length).map((item) => item.path);
 
-    expect(recommendations().slice(0, 5)).toEqual([
-      '/flagdle', '/us-state-map-quiz', '/powiat-map-quiz',
-      '/map-quiz/england-counties', '/herby-powiatow',
+    expect(recommendations().slice(0, 6)).toEqual([
+      '/flagdle', '/flag-shades', '/us-state-map-quiz',
+      '/powiat-map-quiz', '/herby-powiatow', '/map-quiz/england-counties',
     ]);
 
+    // Unplayed London Boroughs stays below County Coats of Arms
+    browser.localStorage.removeItem(`map_quiz_london_boroughs_daily_${today}`);
+    const unplayedOrder = recommendations();
+    expect(unplayedOrder.indexOf('/herby-powiatow')).toBeLessThan(
+      unplayedOrder.indexOf('/map-quiz/london-boroughs'),
+    );
+
+    // Completing Countrydle via daily_play_country demotes /game in other modes
+    browser.localStorage.setItem('daily_play_country', today);
+    expect(getNextDailyGames('/flagdle', today).map((item) => item.path)).not.toContain('/game');
+
+    browser.localStorage.setItem(`map_quiz_london_boroughs_daily_${today}`, '1');
     browser.localStorage.setItem('daily_play_county_coats', today);
     browser.localStorage.setItem('daily_play_map_border_hop:powiaty', today);
     const afterPlay = recommendations();
-    expect(afterPlay[4]).toBe('/map-border-hop?mode=us_states');
+    expect(afterPlay[5]).toBe('/map-border-hop?mode=us_states');
     expect(afterPlay.indexOf('/quiz-herbow')).toBeLessThan(afterPlay.indexOf('/herby-powiatow'));
   });
 });

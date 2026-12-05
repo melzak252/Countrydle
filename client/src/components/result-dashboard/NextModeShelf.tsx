@@ -25,7 +25,7 @@ export interface DailyModeCard {
   storageKey?: (today: string) => string;
 }
 
-// Featured daily progression: Countrydle, Flagdle, map-click quizzes, coats of arms, Border Hop.
+// Featured daily progression: Countrydle, Flagdle, Flag Shades, map-click quizzes, coats of arms, London Boroughs, Border Hop.
 export const DAILY_MODE_POOL: DailyModeCard[] = [
   {
     path: '/game',
@@ -33,9 +33,9 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     tag: '10 questions · World',
     accent: 'border-t-app-accent',
     group: 'featured-daily',
-    playedMode: 'countrydle',
+    playedMode: 'country',
     progress: 'game',
-    storageKey: (d) => `guess_game_countrydle_${d}`,
+    storageKey: (d) => `guess_game_country_${d}`,
   },
   {
     path: '/flagdle',
@@ -46,6 +46,15 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     playedMode: 'flagdle',
     progress: 'game',
     storageKey: (d) => `guess_game_flagdle_${d}`,
+  },
+  {
+    path: '/flag-shades',
+    name: 'Flag Shades',
+    tag: 'Grayscale challenge',
+    accent: 'border-t-[#9a6b2f]',
+    group: 'featured-daily',
+    progress: 'flag-shades',
+    storageKey: (d) => `flag_shades_daily_${d}`,
   },
   {
     path: MAP_QUIZ_PATHS.us_states,
@@ -66,13 +75,12 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     storageKey: (d) => `map_quiz_powiaty_${d}`,
   },
   {
-    path: '/map-quiz/london-boroughs',
-    name: 'London Boroughs Map Quiz',
-    tag: 'Daily · 10 map picks',
+    path: '/herby-powiatow',
+    name: 'County Coats of Arms',
+    tag: 'Daily Polish heraldry',
     accent: 'border-t-[#9a6b2f]',
     group: 'featured-daily',
-    progress: 'marker',
-    storageKey: (d) => `map_quiz_london_boroughs_daily_${d}`,
+    playedMode: 'county_coats',
   },
   {
     path: '/map-quiz/england-counties',
@@ -84,12 +92,13 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     storageKey: (d) => `map_quiz_england_counties_daily_${d}`,
   },
   {
-    path: '/herby-powiatow',
-    name: 'County Coats of Arms',
-    tag: 'Daily Polish heraldry',
+    path: '/map-quiz/london-boroughs',
+    name: 'London Boroughs Map Quiz',
+    tag: 'Daily · 10 map picks',
     accent: 'border-t-[#9a6b2f]',
     group: 'featured-daily',
-    playedMode: 'county_coats',
+    progress: 'marker',
+    storageKey: (d) => `map_quiz_london_boroughs_daily_${d}`,
   },
   {
     path: '/map-border-hop?mode=powiaty',
@@ -112,15 +121,6 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     storageKey: (d) => `map_border_hop_us_states_${d}`,
   },
   {
-    path: '/flag-shades',
-    name: 'Flag Shades',
-    tag: 'Grayscale challenge',
-    accent: 'border-t-[#9a6b2f]',
-    group: 'other-daily',
-    progress: 'flag-shades',
-    storageKey: (d) => `flag_shades_daily_${d}`,
-  },
-  {
     path: '/countydle',
     name: 'Countydle',
     tag: '8 questions · England',
@@ -135,20 +135,20 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     name: 'US Statedle',
     tag: '8 questions · 50 states',
     accent: 'border-t-[#355c7d]',
-    playedMode: 'us_statedle',
+    playedMode: 'us_states',
     group: 'other-daily',
     progress: 'game',
-    storageKey: (d) => `guess_game_us_statedle_${d}`,
+    storageKey: (d) => `guess_game_us_states_${d}`,
   },
   {
     path: '/wojewodztwa',
     name: 'Województwodle',
     tag: '5 questions · Poland',
     accent: 'border-t-[#a84436]',
-    playedMode: 'wojewodztwodle',
+    playedMode: 'wojewodztwa',
     group: 'other-daily',
     progress: 'game',
-    storageKey: (d) => `guess_game_wojewodztwodle_${d}`,
+    storageKey: (d) => `guess_game_wojewodztwa_${d}`,
   },
   {
     path: '/europe',

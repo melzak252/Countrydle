@@ -85,9 +85,17 @@ def execute_local_plan(
                 elif re.match(r"^(?:is (?:the |this )?country|is it)\s+", cleaned_q, flags=re.IGNORECASE):
                     rest = re.sub(r"^(?:is (?:the |this )?country|is it)\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
                     clarification = f"The country is {rest}." if answer else f"The country is not {rest}."
+                elif re.match(r"^does (?:the |this )?country['\u2019]s\s+", cleaned_q, flags=re.IGNORECASE):
+                    rest = re.sub(r"^does (?:the |this )?country['\u2019]s\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
+                    clarification = f"The country's {rest}." if answer else f"The country's {rest} is not true."
+                elif re.match(r"^(?:does|do)\s+(?:(?:the |this )?country|it)\s+", cleaned_q, flags=re.IGNORECASE):
+                    rest = re.sub(r"^(?:does|do)\s+(?:(?:the |this )?country|it)\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
+                    if answer and re.match(r"^have\b", rest, flags=re.IGNORECASE):
+                        clarification = f"The country has{rest[4:]}."
+                    else:
+                        clarification = f"The country {rest}." if answer else f"The country does not {rest}."
                 else:
-                    rest = re.sub(r"^(?:does (?:the |this )?country|does it|does|do|have|has)\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
-                    clarification = f"The country {rest}." if answer else f"The country does not {rest}."
+                    clarification = f"Yes: {cleaned_q}." if answer else f"No: {cleaned_q}."
         map_highlight = compute_geographic_map_highlight(conn, plan, answer)
         return LocalAnswer(
             question=improved_question,

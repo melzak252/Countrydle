@@ -51,9 +51,26 @@ def generate_plan_clarification(
                 else:
                     target = conj.join(arg_vals)
                 return f"The country is located in {target}." if answer else f"The country is not located in {target}."
-            if arg_rels and arg_rels.issubset({"water_access", "marine_access"}) and arg_vals:
-                target = conj.join(arg_vals)
-                return f"The country has access to {target}." if answer else f"The country does not have access to {target}."
+            if arg_rels and arg_rels.issubset({"water_access", "marine_access"}):
+                if arg_vals:
+                    target = conj.join(arg_vals)
+                    return f"The country has access to {target}." if answer else f"The country does not have access to {target}."
+                if all(a.get("operator") == "exists" for a in args):
+                    return "The country has direct coastline access to the sea." if answer else "The country is landlocked."
+            if arg_rels == {"name"} and op in ("or", "any") and all(a.get("operator") == "starts_with" for a in args) and arg_vals:
+                letters = [v.strip().upper() for v in arg_vals if len(v.strip()) == 1]
+                if len(letters) == len(arg_vals) and len(letters) >= 3:
+                    return (
+                        f"The country name starts with a letter from {letters[0]} to {letters[-1]}."
+                        if answer
+                        else f"The country name does not start with a letter from {letters[0]} to {letters[-1]}."
+                    )
+                joined = ", ".join(arg_vals[:-1]) + f", or {arg_vals[-1]}" if len(arg_vals) > 1 else arg_vals[0]
+                return (
+                    f"The country name starts with {joined}."
+                    if answer
+                    else f"The country name does not start with {joined}."
+                )
             if arg_rels == {"borders_country"} and arg_vals:
                 target = conj.join(arg_vals)
                 return f"The country borders {target}." if answer else f"The country does not border {target}."
@@ -96,6 +113,20 @@ def generate_plan_clarification(
         if op == "contains_text" and val:
             clean_val = str(val).strip("-").strip() or str(val)
             return f"The country name contains “{clean_val}”." if answer else f"The country name does not contain “{clean_val}”."
+        if op == "has_space":
+            return "The country name contains a space." if answer else "The country name does not contain a space."
+        if op == "has_hyphen":
+            return "The country name contains a hyphen." if answer else "The country name does not contain a hyphen."
+        if op in ("word_count_equals", "word_count_greater_than", "word_count_less_than") and val is not None:
+            n = int(val)
+            unit = "word" if n == 1 else "words"
+            phrase = {"word_count_equals": f"exactly {n} {unit}", "word_count_greater_than": f"more than {n} {unit}", "word_count_less_than": f"fewer than {n} {unit}"}[op]
+            return f"The country name has {phrase}." if answer else f"The country name does not have {phrase}."
+        if op in ("char_count_equals", "char_count_greater_than", "char_count_less_than") and val is not None:
+            n = int(val)
+            unit = "letter" if n == 1 else "letters"
+            phrase = {"char_count_equals": f"exactly {n} {unit}", "char_count_greater_than": f"more than {n} {unit}", "char_count_less_than": f"fewer than {n} {unit}"}[op]
+            return f"The country name has {phrase}." if answer else f"The country name does not have {phrase}."
 
     # Geography: Continents & Regions
     if rel in ("continent", "geographic_area", "region", "subregion"):
@@ -221,8 +252,21 @@ def generate_plan_clarification(
         target = val or "that empire"
         return f"The country was part of {target}." if answer else f"The country was not part of {target}."
 
+    # Flag colors & symbols
+    if rel == "flag_color":
+        target = val or "that color"
+        return f"The country's flag contains {target}." if answer else f"The country's flag does not contain {target}."
+    if rel == "flag_symbol":
+        target = str(val).replace("_", " ") if val else "that symbol"
+        return f"The country's flag features {target}." if answer else f"The country's flag does not feature {target}."
+
+    # Major rivers
+    if rel == "major_rivers":
+        target = val or "that river"
+        return f"The {target} flows through the country." if answer else f"The {target} does not flow through the country."
+
     # Languages
-    if rel == "languages":
+    if rel in ("languages", "official_language"):
         target = val or "that language"
         return f"{target} is an official/co-official language of the country." if answer else f"{target} is not an official language of the country."
 

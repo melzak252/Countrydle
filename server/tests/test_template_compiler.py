@@ -360,3 +360,87 @@ def test_polish_small_adjective_does_not_match_mali():
     entity = compile_entity_question("Mali?")
     assert entity is not None
     assert entity[0]["right"]["value"] == "Mali"
+
+
+def test_fallback_clarification_prefers_spoiler_free_restatement():
+    from countrydle.utils import _select_clarification
+    from schemas.countrydle import QuestionEnhanced
+
+    # Report #39: Georgia + "Is the dominant language in this country English?" -> must NOT leak "Georgian"
+    q_lang = QuestionEnhanced(
+        original_question="czy jezyk dominujacy w tym kraju to angielski",
+        question="Is the dominant language in this country English?",
+        valid=True,
+        explanation=None,
+    )
+    clar = _select_clarification(
+        "The dominant language spoken in this country is Georgian.",
+        {"Georgia"},
+        q_lang,
+        False,
+    )
+    assert clar is not None
+    assert "georgian" not in clar.lower()
+    assert "not" in clar.lower()
+
+    # Unasked Caucasus leak on "is it in asia minor?"
+    q_reg = QuestionEnhanced(
+        original_question="is it in asia minor?",
+        question="Is the country in Asia Minor?",
+        valid=True,
+        explanation=None,
+    )
+    clar_reg = _select_clarification(
+        "The country is located in the Caucasus region, not Asia Minor.",
+        {"Georgia"},
+        q_reg,
+        False,
+    )
+    assert clar_reg == "The country is not in Asia Minor."
+
+
+def test_local_kb_flag_and_name_clarifications_are_grammatical():
+    from countrydle.local_answering import execute_local_plan
+
+    flag_plan = {"operator": "contains", "left": {"entity": "target_country", "relation": "flag_color"}, "right": {"value": "red"}}
+    ans_flag = execute_local_plan(flag_plan, "Georgia", "Does the country's flag contain red?")
+    assert ans_flag is not None
+    assert ans_flag.clarification == "The country's flag contains red."
+
+    word_plan = {"operator": "word_count_equals", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": 1}}
+    ans_word = execute_local_plan(word_plan, "Philippines", "Is its name just one word?")
+    assert ans_word is not None
+    assert ans_word.clarification == "The country name has exactly 1 word."
+
+    char_plan = {"operator": "char_count_greater_than", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": 5}}
+    ans_char = execute_local_plan(char_plan, "Philippines", "Does it have more than 5 letters?")
+    assert ans_char is not None
+    assert ans_char.clarification == "The country name has more than 5 letters."
+
+
+def test_border_count_templates_and_facts_for_uae_and_philippines():
+    from countrydle.local_answering import execute_local_plan
+
+    # Report #40: UAE has 2 land neighbors (Saudi Arabia, Oman), NOT 3
+    compiled_pl = compile_template_plan("czy ten kraj ma 3 sasiadow lądowych", english_only=False)
+    assert compiled_pl is not None
+    ans_uae = execute_local_plan(compiled_pl[0], "United Arab Emirates", compiled_pl[1])
+    assert ans_uae is not None
+    assert ans_uae.answer is False
+    assert ans_uae.clarification == "The country does not border exactly 3 countries."
+
+    # Philippines has 0 land borders (not > 1)
+    compiled_en = compile_template_plan("does it border more than 1 country", english_only=False)
+    assert compiled_en is not None
+    ans_ph = execute_local_plan(compiled_en[0], "Philippines", compiled_en[1])
+    assert ans_ph is not None
+    assert ans_ph.answer is False
+    assert ans_ph.clarification == "The country does not border more than 1 country."
+
+    # Ecuador has 2 land borders (not > 2), and clarification must not reveal "exactly 2"
+    compiled_ec = compile_template_plan("Does it border more than two countries", english_only=False)
+    assert compiled_ec is not None
+    ans_ec = execute_local_plan(compiled_ec[0], "Ecuador", compiled_ec[1])
+    assert ans_ec is not None
+    assert ans_ec.answer is False
+    assert ans_ec.clarification == "The country does not border more than 2 countries."
