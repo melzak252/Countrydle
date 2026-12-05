@@ -22,6 +22,8 @@ function RegisterPageContent() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [verificationSentTo, setVerificationSentTo] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const { login } = useAuthStore();
   const navigate = useNavigate();
 
@@ -31,13 +33,31 @@ function RegisterPageContent() {
     setError(null);
 
     try {
-      await authService.register({ username, email, password });
-      toast.success('Registration successful. Please login.');
-      navigate('/login');
+      const res = await authService.register({ username, email, password });
+      if (res?.requires_verification) {
+        setVerificationSentTo(email);
+        toast.success('Account created! Please check your email to verify your account.');
+      } else {
+        toast.success('Registration successful. Please login.');
+        navigate('/login');
+      }
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Registration failed.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!verificationSentTo) return;
+    setResending(true);
+    try {
+      await authService.resendVerification(verificationSentTo);
+      toast.success('Verification email sent. Please check your inbox and spam folder.');
+    } catch {
+      toast.error('Could not resend verification email right now. Please try again.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -66,6 +86,32 @@ function RegisterPageContent() {
           <p className="mt-4 text-base leading-7 text-app-text-secondary">Save your progress, build your streak, and join the leaderboard.</p>
         </header>
         
+        {verificationSentTo ? (
+          <div className="rounded-sm border border-app-border bg-app-surface p-6 text-app-text">
+            <h2 className="font-serif text-2xl text-app-text">Check your inbox</h2>
+            <p className="mt-3 text-sm leading-6 text-app-text-secondary">
+              We sent a verification link to <span className="font-medium text-app-text">{verificationSentTo}</span>.
+              Please verify your email address before logging in.
+            </p>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center rounded-sm bg-app-accent px-4 py-2.5 text-sm font-semibold text-app-canvas transition-colors hover:bg-app-accent-hover"
+              >
+                Go to Login
+              </Link>
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending}
+                className="inline-flex items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-4 py-2.5 text-sm font-medium text-app-text transition-colors hover:bg-app-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resending ? <><Loader2 aria-hidden="true" className="animate-spin" size={16} /><span>Sending…</span></> : 'Resend verification email'}
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {error && (
           <div role="alert" className="mb-5 rounded-sm border border-red-300 bg-red-50 p-4 text-sm leading-6 text-red-800">
             {error}
@@ -159,6 +205,8 @@ function RegisterPageContent() {
           {' '}and{' '}
           <Link to="/privacy-policy" className="underline underline-offset-4 transition-colors hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus">Privacy Policy</Link>.
         </p>
+        </>
+        )}
 
         <p className="mt-7 border-t border-app-border pt-6 text-center text-sm text-app-text-secondary">
           Already have an account?{' '}

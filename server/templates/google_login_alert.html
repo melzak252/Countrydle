@@ -3,57 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Google Account Login Alert</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
-            padding: 20px;
-        }
-        .container {
-            max-width: 600px;
-            background-color: #ffffff;
-            padding: 20px;
-            margin: 0 auto;
-            border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-        }
-        h2 {
-            text-align: center;
-            color: #333333;
-        }
-        p {
-            font-size: 16px;
-            color: #555555;
-            text-align: center;
-        }
-        .button {
-            display: inline-block;
-            padding: 10px 20px;
-            margin-top: 20px;
-            background-color: #4CAF50;
-            color: white;
-            text-align: center;
-            text-decoration: none;
-            border-radius: 5px;
-        }
-        .footer {
-            margin-top: 30px;
-            font-size: 12px;
-            color: #777777;
-            text-align: center;
-        }
-    </style>
+    <title>Welcome to Countrydle!</title>
 </head>
-<body>
-    <div class="container">
-        <h2>Google Account Login Detected</h2>
-        <p>Hello {{ username }},</p>
-        <p>We noticed that someone has logged into your account using your Google credentials. If this was you, no action is needed.</p>
-        <a class="button" href="https://countrydle.online/">Go to website</a>
-        <div class="footer">
-            <p>If this wasn't you, please contact our support team (<b>melzacki.jakub@gmail.com</b>) immediately to secure your account.</p>
-        </div>
+<body style="font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px; color: #222222;">
+    <div style="max-width: 600px; background-color: #ffffff; padding: 28px; margin: 0 auto; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);">
+        <h2 style="text-align: center; color: #111827; margin-top: 0;">Welcome to Countrydle!</h2>
+        <p style="font-size: 16px; line-height: 1.6;">Hi {{ username }},</p>
+        <p style="font-size: 16px; line-height: 1.6;">
+            Your Countrydle account has been registered successfully with Google. Your email is already verified, so you can jump straight into today's daily challenges, build your streak, and join the leaderboard.
+        </p>
+        <p style="text-align: center; margin: 28px 0;">
+            <a href="{{ app_url | default('https://countrydle.online') }}/game" style="display: inline-block; background-color: #10b981; color: #ffffff; font-weight: bold; padding: 12px 24px; text-decoration: none; border-radius: 6px;">
+                Start Playing
+            </a>
+        </p>
+        <p style="font-size: 13px; line-height: 1.6; color: #666666; margin-top: 24px;">
+            If you did not sign up for Countrydle, please contact our support team.
+        </p>
+        <p style="font-size: 14px; color: #333333; margin-bottom: 0;">
+            Happy exploring,<br><strong>The Countrydle Team</strong>
+        </p>
     </div>
 </body>
 </html>

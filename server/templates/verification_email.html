@@ -3,18 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Email Verification</title>
+    <title>Verify Your Countrydle Email</title>
 </head>
-<body style="font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px;">
-    <div style="max-width: 600px; background-color: #fff; padding: 20px; margin: auto; border-radius: 10px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);">
-        <h2 style="text-align: center; color: #333;">Verify Your Email Address</h2>
-        <p>Dear {{ username }},</p>
-        <p>Thank you for registering with us! Please verify your email address by clicking the link below:</p>
-        <p style="text-align: center;">
-            <a href="{{ verification_url }}" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Verify Email</a>
+<body style="font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px; color: #222222;">
+    <div style="max-width: 600px; background-color: #ffffff; padding: 28px; margin: 0 auto; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);">
+        <h2 style="text-align: center; color: #111827; margin-top: 0;">Verify Your Email Address</h2>
+        <p style="font-size: 16px; line-height: 1.6;">Hi {{ username }},</p>
+        <p style="font-size: 16px; line-height: 1.6;">
+            Thanks for creating a Countrydle account! Please confirm your email address by clicking the button below:
         </p>
-        <p>If you did not create this account, please ignore this email.</p>
-        <p>Thank you,<br>Jakub Melzacki</p>
+        <p style="text-align: center; margin: 28px 0;">
+            <a href="{{ verification_url }}" style="display: inline-block; background-color: #10b981; color: #ffffff; font-weight: bold; padding: 12px 24px; text-decoration: none; border-radius: 6px;">
+                Verify Email
+            </a>
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #555555;">
+            This verification link expires in 24 hours. If the button does not work, copy and paste this link into your browser:
+        </p>
+        <p style="font-size: 13px; word-break: break-all; color: #059669;">
+            {{ verification_url }}
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #666666; margin-top: 24px;">
+            If you did not create this account, you can safely ignore this email.
+        </p>
+        <p style="font-size: 14px; color: #333333; margin-bottom: 0;">
+            Happy exploring,<br><strong>The Countrydle Team</strong>
+        </p>
     </div>
 </body>
 </html>

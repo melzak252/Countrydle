@@ -21,6 +21,8 @@ function LoginPageContent() {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
   const { login } = useAuthStore();
   const navigate = useNavigate();
@@ -41,6 +43,7 @@ function LoginPageContent() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setNeedsVerification(false);
 
     try {
       const formData = new FormData();
@@ -52,9 +55,24 @@ function LoginPageContent() {
       login(user);
       navigate('/game');
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed. Please check your credentials.');
+      const detail = err.response?.data?.detail || 'Login failed. Please check your credentials.';
+      setError(detail);
+      setNeedsVerification(err.response?.status === 403 || /not verified/i.test(detail));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!username.trim()) return;
+    setResending(true);
+    try {
+      await authService.resendVerification(username.trim());
+      toast.success('If your account is unverified, a new verification email has been sent.');
+    } catch {
+      toast.error('Could not resend verification email right now. Please try again.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -86,7 +104,17 @@ function LoginPageContent() {
         
         {error && (
           <div role="alert" className="mb-5 rounded-sm border border-red-300 bg-red-50 p-4 text-sm leading-6 text-red-800">
-            {error}
+            <p>{error}</p>
+            {needsVerification && (
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending}
+                className="mt-3 inline-flex items-center gap-2 rounded-sm border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-900 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resending ? <><Loader2 aria-hidden="true" className="animate-spin" size={14} /><span>Sending…</span></> : 'Resend verification email'}
+              </button>
+            )}
           </div>
         )}
 

@@ -62,17 +62,19 @@ async def async_client():
 
 
 def make_test_user(
-    username: str = "pytest_user",
+    username: str | None = "pytest_user",
     email: str = "pytest@example.com",
     user_id: int = 1,
+    verified: bool = True,
+    hashed_password: str | None = "test-hash",
 ):
     return SimpleNamespace(
         id=user_id,
         username=username,
         email=email,
-        hashed_password="test-hash",
+        hashed_password=hashed_password,
         is_admin=False,
-        verified=True,
+        verified=verified,
     )
 
 
@@ -109,8 +111,8 @@ def mock_common_database_repositories(monkeypatch, request):
         if hasattr(module, "get_guest_question_history"):
             monkeypatch.setattr(module, "get_guest_question_history", AsyncMock(return_value=(None, [])))
 
-    async def register_user(self, user):
-        return make_test_user(username=user.username, email=user.email)
+    async def register_user(self, user, *, verified: bool = False):
+        return make_test_user(username=user.username, email=user.email, verified=verified)
 
     async def get_user(self, username):
         return make_test_user(username=username, email=f"{username}@example.com")
@@ -195,6 +197,7 @@ def mock_common_database_repositories(monkeypatch, request):
     monkeypatch.setattr("db.repositories.wojewodztwo.WojewodztwoRepository.get", get_wojewodztwo)
 
     monkeypatch.setattr("db.repositories.user.UserRepository.register_user", register_user)
+    monkeypatch.setattr("users.utils.send_email_safe", AsyncMock(return_value=True))
     monkeypatch.setattr("db.repositories.user.UserRepository.get_user", get_user)
     monkeypatch.setattr("db.repositories.user.UserRepository.get_by_email", get_by_email)
     monkeypatch.setattr("db.repositories.user.UserRepository.verify_password", staticmethod(lambda *_: True))

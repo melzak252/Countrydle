@@ -82,7 +82,7 @@ async def change_username(
     )
     if not up_user.verified:
 
-        await send_verification_email(user, background_tasks)
+        await send_verification_email(up_user, background_tasks)
         clear_access_cookie(response, request)
         return {
             "email_sent": True,

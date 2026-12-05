@@ -8,6 +8,7 @@ import time
 import traceback
 
 from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from fastapi.templating import Jinja2Templates
 from fastapi_mail import MessageSchema
 from utils.google import verify_google_token
@@ -36,7 +37,7 @@ from map_quiz import router as map_quiz_router
 from db import get_db
 
 from db.repositories.user import UserRepository
-from schemas.user import GoogleSignIn, UserCreate, UserDisplay
+from schemas.user import GoogleSignIn, ResendVerificationRequest, UserCreate, UserDisplay
 from fastapi import (
     BackgroundTasks,
     Depends,
@@ -52,8 +53,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from users import router as users_router
+from users import utils as auth_utils
 from users.utils import (
     clear_access_cookie,
+    send_google_registration_email,
     set_access_cookie,
     send_verification_email,
     verify_email_token,
@@ -188,7 +191,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": "An unexpected error occurred. Please try again."},
     )
 
-templates = Jinja2Templates(directory="templates")
+templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 
 app.mount("/static", StaticFiles(directory="templates"), name="static")
 
@@ -331,16 +334,20 @@ async def login(
 ):
     user = await UserRepository(session).get_user(form_data.username)
 
-    if not user or not UserRepository.verify_password(
-        form_data.password, user.hashed_password
+    if (
+        not user
+        or not user.hashed_password
+        or not UserRepository.verify_password(
+            form_data.password, user.hashed_password
+        )
     ):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
-    # if not user.verified:
-    #     raise HTTPException(
-    #         status_code=400,
-    #         detail="User's email is not verified! Verify your email before login!",
-    #     )
+    if auth_utils.REQUIRE_EMAIL_VERIFICATION and not user.verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your email is not verified yet. Please check your inbox or resend the verification email.",
+        )
 
     set_access_cookie(response, request, user.email, remember_me=remember_me)
 
@@ -361,14 +368,10 @@ async def google_signin(
 
     if not user:
         user = await UserRepository(session).register_by_google(token_info)
-        message = MessageSchema(
-            subject="Verify Your Email",
-            recipients=[user.email],  # List of recipients
-            subtype="html",
-            template_body={"username": user.username},
-        )
-        background_tasks.add_task(
-            fm_noreply.send_message, message, template_name="google_login_alert.html"
+        await send_google_registration_email(
+            user,
+            background_tasks,
+            display_name=token_info.get("given_name") or token_info.get("name"),
         )
 
     set_access_cookie(response, request, user.email, remember_me=credential.remember_me)
@@ -388,9 +391,40 @@ async def register(
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db),
 ):
-    new_user = await UserRepository(session).register_user(user=user)
-    # await send_verification_email(new_user, background_tasks)
-    return {"message": "User registered successfully!", "ok": True}
+    require_verification = auth_utils.REQUIRE_EMAIL_VERIFICATION
+    new_user = await UserRepository(session).register_user(
+        user=user, verified=not require_verification
+    )
+    if require_verification:
+        await send_verification_email(new_user, background_tasks)
+        return {
+            "message": "Account created! Please check your email to verify your account before logging in.",
+            "ok": True,
+            "requires_verification": True,
+        }
+    return {
+        "message": "User registered successfully!",
+        "ok": True,
+        "requires_verification": False,
+    }
+
+
+@app.post("/resend-verification")
+async def resend_verification(
+    payload: ResendVerificationRequest,
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_db),
+):
+    identifier = payload.identifier.strip()
+    if identifier:
+        user = await UserRepository(session).get_by_username_or_email(identifier)
+        if user and user.hashed_password and not user.verified:
+            await send_verification_email(user, background_tasks)
+
+    return {
+        "ok": True,
+        "message": "If an unverified account matches that username or email, a new verification email has been sent.",
+    }
 
 
 @app.get("/verify-email")
@@ -400,9 +434,9 @@ async def verify_email(
     email = verify_email_token(token)
     user = await UserRepository(session).verify_user_email(email)
     return templates.TemplateResponse(
-        "verified_email.html",
-        {
-            "request": request,
-            "username": user.username,
+        request=request,
+        name="verified_email.html",
+        context={
+            "username": user.username or "Explorer",
         },
     )

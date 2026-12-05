@@ -10,6 +10,9 @@ from db.models.countrydle import CountrydleState
 from db.models.user import UserPoints
 
 
+EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
 class UserRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -53,6 +56,17 @@ class UserRepository:
         )
         return result.scalars().first()
 
+    async def get_by_username_or_email(self, identifier: str) -> User | None:
+        cleaned = identifier.strip()
+        if not cleaned:
+            return None
+        result = await self.session.execute(
+            select(User).where(
+                or_(User.username == cleaned, User.email == cleaned)
+            )
+        )
+        return result.scalars().first()
+
     async def get_user_points(self, uid) -> UserPoints | None:
         result = await self.session.execute(
             select(UserPoints).where(UserPoints.user_id == uid)
@@ -60,16 +74,13 @@ class UserRepository:
 
         return result.scalars().first()
 
-    async def register_user(self, user: UserCreate) -> User:
-        if re.fullmatch(r"^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$", user.username):
+    async def register_user(self, user: UserCreate, *, verified: bool = False) -> User:
+        if EMAIL_REGEX.fullmatch(user.username):
             raise HTTPException(
                 status_code=400, detail="Username cannot be an email address!"
             )
 
-        if not re.fullmatch(
-            r"^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$", user.email
-        ):
-
+        if not EMAIL_REGEX.fullmatch(user.email):
             raise HTTPException(
                 status_code=400, detail="Email is not valid email address!"
             )
@@ -92,7 +103,10 @@ class UserRepository:
 
         hashed_password = User.hash_password(user.password)
         new_user = User(
-            username=user.username, email=user.email, hashed_password=hashed_password, verified=True
+            username=user.username,
+            email=user.email,
+            hashed_password=hashed_password,
+            verified=verified,
         )
         self.session.add(new_user)
         await self.session.commit()
@@ -115,12 +129,15 @@ class UserRepository:
         return new_user
 
 
-    async def verify_user_email(self, email: str):
+    async def verify_user_email(self, email: str) -> User:
         result = await self.session.execute(select(User).where(User.email == email))
-
-        user = result.scalar_one()
-        user.verified = True
-        await self.session.commit()
+        user = result.scalars().first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        if not user.verified:
+            user.verified = True
+            await self.session.commit()
+            await self.session.refresh(user)
 
         return user
 
@@ -169,9 +186,7 @@ class UserRepository:
         ):
             raise HTTPException(status_code=400, detail="Email already taken!")
 
-        if not re.fullmatch(
-            r"^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$", user_update.email
-        ):
+        if not EMAIL_REGEX.fullmatch(user_update.email):
             raise HTTPException(
                 status_code=400, detail="Email is not valid email address!"
             )

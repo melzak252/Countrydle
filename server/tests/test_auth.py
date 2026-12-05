@@ -214,3 +214,188 @@ async def test_get_me_protected(auth_client):
     data = response.json()
     assert data["username"] == "pytest_user"
 
+
+@pytest.mark.anyio
+async def test_register_sends_verification_email_and_creates_unverified_user(async_client, monkeypatch):
+    captured_register = {}
+    sent_emails = []
+
+    async def fake_register_user(self, user, *, verified: bool = False):
+        captured_register["verified"] = verified
+        return SimpleNamespace(
+            id=42,
+            username=user.username,
+            email=user.email,
+            hashed_password="hash",
+            is_admin=False,
+            verified=verified,
+        )
+
+    async def fake_send_email(mail_client, message, *, template_name=None):
+        sent_emails.append((message, template_name))
+        return True
+
+    monkeypatch.setattr("db.repositories.user.UserRepository.register_user", fake_register_user)
+    monkeypatch.setattr("users.utils.send_email_safe", fake_send_email)
+
+    response = await async_client.post(
+        "/register",
+        json={"username": "new_explorer", "email": "explorer@example.online", "password": "Password123!"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is True
+    assert body["requires_verification"] is True
+    assert captured_register["verified"] is False
+    assert len(sent_emails) == 1
+    message, template_name = sent_emails[0]
+    assert template_name == "verification_email.html"
+    assert message.subject == "Verify your Countrydle email"
+    assert "/api/verify-email?token=" in message.template_body["verification_url"]
+
+
+@pytest.mark.anyio
+async def test_login_blocks_unverified_password_user_and_google_only_password_attempt(async_client, monkeypatch):
+    async def get_unverified(self, username):
+        return SimpleNamespace(
+            id=2,
+            username=username,
+            email=f"{username}@example.com",
+            hashed_password="hash",
+            is_admin=False,
+            verified=False,
+        )
+
+    monkeypatch.setattr("db.repositories.user.UserRepository.get_user", get_unverified)
+    resp = await async_client.post("/login", data={"username": "unverified_user", "password": "Password123!"})
+    assert resp.status_code == 403
+    assert "not verified" in resp.json()["detail"].lower()
+
+    async def get_google_only(self, username):
+        return SimpleNamespace(
+            id=3,
+            username=username,
+            email=f"{username}@example.com",
+            hashed_password=None,
+            is_admin=False,
+            verified=True,
+        )
+
+    monkeypatch.setattr("db.repositories.user.UserRepository.get_user", get_google_only)
+    resp_google = await async_client.post("/login", data={"username": "google_user", "password": "Password123!"})
+    assert resp_google.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_google_signin_new_user_is_auto_verified_and_receives_welcome_email(session_client, monkeypatch):
+    sent_emails = []
+
+    async def fake_get_by_email(self, email):
+        return None
+
+    async def fake_register_by_google(self, token_info):
+        return SimpleNamespace(
+            id=99,
+            username=None,
+            email=token_info["email"],
+            hashed_password=None,
+            is_admin=False,
+            verified=True,
+        )
+
+    async def fake_send_email(mail_client, message, *, template_name=None):
+        sent_emails.append((message, template_name))
+        return True
+
+    monkeypatch.setattr(
+        "app.verify_google_token",
+        lambda _: {"email": "newgoogle@example.com", "given_name": "Alex"},
+    )
+    monkeypatch.setattr("db.repositories.user.UserRepository.get_by_email", fake_get_by_email)
+    monkeypatch.setattr("db.repositories.user.UserRepository.register_by_google", fake_register_by_google)
+    monkeypatch.setattr("users.utils.send_email_safe", fake_send_email)
+
+    response = await session_client.post("/google-signin", json={"credential": "google-token"})
+    assert response.status_code == 200
+    assert "access_token" in response.cookies
+    assert len(sent_emails) == 1
+    message, template_name = sent_emails[0]
+    assert template_name == "google_login_alert.html"
+    assert message.subject == "Welcome to Countrydle!"
+    assert message.template_body["username"] == "Alex"
+
+
+@pytest.mark.anyio
+async def test_google_signin_existing_user_does_not_resend_welcome_email(session_client, monkeypatch):
+    sent_emails = []
+
+    async def fake_send_email(mail_client, message, *, template_name=None):
+        sent_emails.append((message, template_name))
+        return True
+
+    monkeypatch.setattr("app.verify_google_token", lambda _: {"email": "existing@example.com"})
+    monkeypatch.setattr("users.utils.send_email_safe", fake_send_email)
+
+    response = await session_client.post("/google-signin", json={"credential": "google-token"})
+    assert response.status_code == 200
+    assert sent_emails == []
+
+
+@pytest.mark.anyio
+async def test_verify_email_endpoint_and_resend_verification(async_client, monkeypatch):
+    sent_emails = []
+    verified_emails = []
+
+    async def fake_verify_user_email(self, email):
+        verified_emails.append(email)
+        return SimpleNamespace(username="new_explorer", email=email, verified=True)
+
+    async def fake_send_email(mail_client, message, *, template_name=None):
+        sent_emails.append((message, template_name))
+        return True
+
+    async def fake_get_by_identifier(self, identifier):
+        if identifier == "pending@example.com":
+            return SimpleNamespace(
+                id=10,
+                username="pending_user",
+                email="pending@example.com",
+                hashed_password="hash",
+                verified=False,
+            )
+        if identifier == "google@example.com":
+            return SimpleNamespace(
+                id=11,
+                username=None,
+                email="google@example.com",
+                hashed_password=None,
+                verified=True,
+            )
+        return None
+
+    monkeypatch.setattr("db.repositories.user.UserRepository.verify_user_email", fake_verify_user_email)
+    monkeypatch.setattr("db.repositories.user.UserRepository.get_by_username_or_email", fake_get_by_identifier)
+    monkeypatch.setattr("users.utils.send_email_safe", fake_send_email)
+
+    token = auth_utils.create_verification_token("pending@example.com")
+    ok_resp = await async_client.get(f"/verify-email?token={token}")
+    assert ok_resp.status_code == 200
+    assert "Email Verification Successful" in ok_resp.text
+    assert verified_emails == ["pending@example.com"]
+
+    bad_resp = await async_client.get("/verify-email?token=not-a-real-token")
+    assert bad_resp.status_code == 400
+
+    # Resend for unverified password user -> sends email
+    r1 = await async_client.post("/resend-verification", json={"identifier": "pending@example.com"})
+    assert r1.status_code == 200
+    assert len(sent_emails) == 1
+
+    # Resend for Google/verified user or unknown user -> returns 200 without sending
+    r2 = await async_client.post("/resend-verification", json={"identifier": "google@example.com"})
+    r3 = await async_client.post("/resend-verification", json={"identifier": "nobody@example.com"})
+    assert r2.status_code == 200
+    assert r3.status_code == 200
+    assert len(sent_emails) == 1
+
+

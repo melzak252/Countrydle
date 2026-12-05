@@ -69,3 +69,8 @@ class ChangePassword(BaseModel):
 class GoogleSignIn(BaseModel):
     credential: str
     remember_me: bool = False
+
+
+class ResendVerificationRequest(BaseModel):
+    identifier: str
+

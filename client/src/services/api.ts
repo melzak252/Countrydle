@@ -108,6 +108,10 @@ export const authService = {
     const response = await api.get(`/verify-email?token=${token}`);
     return response.data;
   },
+  resendVerification: async (identifier: string) => {
+    const response = await api.post('/resend-verification', { identifier });
+    return response.data;
+  },
   googleLogin: async (credential: string, rememberMe = false) => {
     const response = await api.post('/google-signin', { credential, remember_me: rememberMe });
     return response.data;

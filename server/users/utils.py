@@ -13,12 +13,18 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from jose.exceptions import ExpiredSignatureError
 from sqlalchemy.ext.asyncio import AsyncSession
-from utils.email import fm, fm_noreply
+from utils.email import APP_BASE_URL, fm, fm_noreply, send_email_safe
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 REMEMBER_ME_EXPIRE_DAYS = int(os.getenv("REMEMBER_ME_EXPIRE_DAYS", "90"))
+REQUIRE_EMAIL_VERIFICATION = os.getenv("REQUIRE_EMAIL_VERIFICATION", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 
@@ -76,8 +82,8 @@ def verify_access_token(token: str):
 
 
 def create_verification_token(email: str):
-    expiration = datetime.now() + timedelta(hours=24)  # Token valid for 24 hours
-    to_encode = {"email": email, "exp": expiration}
+    expiration = datetime.now(UTC) + timedelta(hours=24)  # Token valid for 24 hours
+    to_encode = {"email": email, "purpose": "email_verification", "exp": expiration}
     token = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return token
 
@@ -85,7 +91,13 @@ def create_verification_token(email: str):
 def verify_email_token(token: str):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload["email"]
+        email = payload.get("email")
+        purpose = payload.get("purpose")
+        if not email or (purpose is not None and purpose != "email_verification"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token"
+            )
+        return email
     except ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Token expired"
@@ -166,14 +178,46 @@ async def send_verification_email(
 ) -> None:
     token = create_verification_token(user.email)
 
-    verification_url = f"https://countrydle.online/api/verify-email?token={token}"
+    verification_url = f"{APP_BASE_URL}/api/verify-email?token={token}"
     message = MessageSchema(
-        subject="Verify Your Email",
-        recipients=[user.email],  # List of recipients
+        subject="Verify your Countrydle email",
+        recipients=[user.email],
         subtype="html",
-        template_body={"username": user.username, "verification_url": verification_url},
+        template_body={
+            "username": user.username or "Explorer",
+            "verification_url": verification_url,
+            "app_url": APP_BASE_URL,
+        },
     )
 
     background_tasks.add_task(
-        fm_noreply.send_message, message, template_name="verification_email.html"
+        send_email_safe,
+        fm_noreply,
+        message,
+        template_name="verification_email.html",
+    )
+
+
+async def send_google_registration_email(
+    user: User,
+    background_tasks: BackgroundTasks,
+    *,
+    display_name: str | None = None,
+) -> None:
+    greeting_name = (display_name or user.username or "Explorer").strip() or "Explorer"
+    message = MessageSchema(
+        subject="Welcome to Countrydle!",
+        recipients=[user.email],
+        subtype="html",
+        template_body={
+            "username": greeting_name,
+            "app_url": APP_BASE_URL,
+        },
+    )
+
+    background_tasks.add_task(
+        send_email_safe,
+        fm_noreply,
+        message,
+        template_name="google_login_alert.html",
     )
