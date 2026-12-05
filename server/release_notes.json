@@ -1,5 +1,5 @@
 {
-  "version": "2.1.9",
-  "title": "Religion Clarification Fix, Polish Adjective Fix & 2024 Data Notice",
-  "body": "- Fixed a clarification bug where Christianity umbrella questions answered Yes could display a contradictory No clarification, and prevented fallback clarifications from contradicting evaluated answers.\n- Fixed Polish size adjectives (such as \"małe\" / \"mały\") from falsely matching the country Mali in template parsing.\n- Added a clear notice in the game chat and FAQ noting that reference facts and articles are based on 2024 data."
+  "version": "2.1.10",
+  "title": "Spoiler-Free Clarifications, Border-Count Accuracy & Next Daily Fixes",
+  "body": "- Switched fallback clarifications to deterministic, spoiler-free restatements of the player's question so answers never leak unasked languages, regions, historical blocs, or exact border counts, and never contradict Yes/No polarity.\n- Routed English and Polish land-border count questions directly to the local knowledge base, fixing inaccurate fallback answers for island nations and countries like the UAE.\n- Added proper clarification templates for flag colors, flag symbols, official languages, major rivers, name letter/word counts, and letter ranges to eliminate awkward grammar.\n- Fixed Next Daily recommendations so completed Countrydle, US Statedle, and Wojewodztwodle games are properly marked as played, promoted Flag Shades into featured daily recommendations, and placed London Boroughs below County Coats of Arms."
 }
