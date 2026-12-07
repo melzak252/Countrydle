@@ -149,6 +149,8 @@ def build_clarification(config: LocalModeConfig, plan: QuestionPlan, answer: boo
         cmp_phrase = {"greater_than": "greater than", "less_than": "less than", "greater_than_or_equal": "at least", "less_than_or_equal": "at most", "equals": "equal to"}[op]
         return f"{subject}'s {label} is {cmp_phrase} {val}." if answer else f"{subject}'s {label} is not {cmp_phrase} {val}."
     if op == "exists":
+        if rel == "borders_country":
+            return f"{subject} borders another country." if answer else f"{subject} does not border another country."
         label = rel.replace("_", " ")
         return f"{subject} has {label}." if answer else f"{subject} does not have {label}."
     return None

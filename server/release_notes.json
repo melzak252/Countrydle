@@ -1,5 +1,5 @@
 {
-  "version": "2.1.10",
-  "title": "Spoiler-Free Clarifications, Border-Count Accuracy & Next Daily Fixes",
-  "body": "- Switched fallback clarifications to deterministic, spoiler-free restatements of the player's question so answers never leak unasked languages, regions, historical blocs, or exact border counts, and never contradict Yes/No polarity.\n- Routed English and Polish land-border count questions directly to the local knowledge base, fixing inaccurate fallback answers for island nations and countries like the UAE.\n- Added proper clarification templates for flag colors, flag symbols, official languages, major rivers, name letter/word counts, and letter ranges to eliminate awkward grammar.\n- Fixed Next Daily recommendations so completed Countrydle, US Statedle, and Wojewodztwodle games are properly marked as played, promoted Flag Shades into featured daily recommendations, and placed London Boroughs below County Coats of Arms."
+  "version": "2.1.11",
+  "title": "Clarification Polish, Palau Fact Fix & Soft English Tip",
+  "body": "- Fixed a missing Spanish Empire historical record for Palau, Federated States of Micronesia, and Marshall Islands.\n- Fixed multiple clarification edge cases: entirely-in-hemisphere phrasing for equator-crossing countries, non-contiguous starting letter lists (e.g. T, S, or M instead of a range), borders-any-country phrasing in Countrydle and US Statedle, compound OR wording, and fallback noun-phrase and polarity guards.\n- Added a gentle, once-per-game post-question tip on English-focused modes when a question appears to be in another language, without stacking on top of map-coloring or other notices.\n- Cleaned up prose em dashes across the interface."
 }

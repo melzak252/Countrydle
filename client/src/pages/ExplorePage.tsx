@@ -608,7 +608,7 @@ const playStyleMeta: Record<ExploreGroupId, { index: string; badge: string; titl
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">Unique mechanics</p>
             <h2 id="quick-start-heading" className="mt-1 font-serif text-2xl leading-tight text-app-text sm:text-3xl">Choose your style</h2>
-            <p className="mt-1 text-sm leading-5 text-app-text-secondary">Six distinct ways to play — no duplicates.</p>
+            <p className="mt-1 text-sm leading-5 text-app-text-secondary">Six distinct ways to play, with no duplicates.</p>
           </div>
           <span className="font-mono text-xs text-app-text-muted">{mechanicCards.length} unique styles</span>
         </header>
@@ -708,7 +708,7 @@ const playStyleMeta: Record<ExploreGroupId, { index: string; badge: string; titl
                             <span data-game-scope title={scope} className="mt-1 block break-words text-xs leading-4 text-app-text-muted">{scope}</span>
                             {game.path === '/powiaty' && (
                               <span className="mt-1.5 block text-[11px] font-medium leading-4 text-amber-800 dark:text-amber-300">
-                                In active development — expect bugs &amp; rough answers.
+                                In active development. Expect bugs &amp; rough answers.
                               </span>
                             )}
                           </span>

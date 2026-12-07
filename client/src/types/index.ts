@@ -131,6 +131,7 @@ export interface Question {
   fact_provenance?: FactProvenanceRecord[];
   report_token?: string | null;
   map_highlight?: MapHighlight | null;
+  language_notice?: string | null;
 }
 
 export type AnswerReportMode = 'countrydle' | 'us_statedle' | 'powiatdle' | 'wojewodztwodle' | 'countydle' | 'continental';

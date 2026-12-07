@@ -89,6 +89,14 @@ export default function QuestionChat({
 
   const messages = getConversationMessages(questions, notices);
 
+  // Show the soft post-question language tip at most once per game, and never
+  // stack it on top of a map-coloring note or an invalid-question explanation.
+  const languageNoticeQuestionId = questions.find((q) => {
+    if (!q.language_notice || !q.valid || q.answer === null) return false;
+    const hasMapNote = Boolean(q.map_highlight && !q.map_highlight.supported && q.map_highlight.note);
+    return !hasMapNote;
+  })?.id ?? null;
+
   return (
     <ol aria-label="Question conversation" className="space-y-4 py-1 select-text">
       {messages.map(message => {
@@ -167,6 +175,11 @@ export default function QuestionChat({
                 {question.valid && question.answer !== null && question.map_highlight && !question.map_highlight.supported && question.map_highlight.note && (
                   <p className="text-xs text-app-text-muted pt-0.5">
                     {question.map_highlight.note}
+                  </p>
+                )}
+                {question.id === languageNoticeQuestionId && question.language_notice && !showExplanation && (
+                  <p className="text-xs text-app-text-muted pt-0.5">
+                    {question.language_notice}
                   </p>
                 )}
                 {isGameOver && <FactProvenance records={question.fact_provenance} />}

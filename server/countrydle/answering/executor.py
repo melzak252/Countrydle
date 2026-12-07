@@ -84,6 +84,7 @@ def execute_local_plan(
                     clarification = f"The country was {rest}." if answer else f"The country was not {rest}."
                 elif re.match(r"^(?:is (?:the |this )?country|is it)\s+", cleaned_q, flags=re.IGNORECASE):
                     rest = re.sub(r"^(?:is (?:the |this )?country|is it)\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
+                    rest = re.sub(r"\b(or|and)\s+is\s+(?:the\s+country|this\s+country|it)\s+", r"\1 ", rest, flags=re.IGNORECASE)
                     clarification = f"The country is {rest}." if answer else f"The country is not {rest}."
                 elif re.match(r"^does (?:the |this )?country['\u2019]s\s+", cleaned_q, flags=re.IGNORECASE):
                     rest = re.sub(r"^does (?:the |this )?country['\u2019]s\s+", "", cleaned_q, flags=re.IGNORECASE).strip()

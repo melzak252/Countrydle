@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from typing import List, Optional, Union
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+from utils.language_detect import build_language_notice
 from db.models.continental import ContinentCode
 from schemas.country import CountryDisplay
 from schemas.countrydle import LeaderboardEntry, MapHighlight
@@ -73,6 +74,11 @@ class ContinentalQuestionDisplay(ReportableQuestion, PublicFactEvidence):
     map_highlight: Optional[MapHighlight] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def language_notice(self) -> Optional[str]:
+        return build_language_notice(self.original_question)
 
 
 class InvalidContinentalQuestionDisplay(ReportableQuestion, PublicFactEvidence):

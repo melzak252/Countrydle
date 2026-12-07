@@ -1,7 +1,8 @@
 from __future__ import annotations
 from datetime import datetime
 from typing import List, Union, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from utils.language_detect import build_language_notice
 
 from schemas.user import ProfileDisplay, UserDisplay
 from schemas.country import CountryCount, CountryDisplay, DayCountryDisplay
@@ -90,6 +91,11 @@ class QuestionDisplay(ReportableQuestion, PublicFactEvidence):
     auto_guess: GuessDisplay | None = None
     map_highlight: MapHighlight | None = None
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def language_notice(self) -> str | None:
+        return build_language_notice(self.original_question)
 
 
 class FullQuestionDisplay(QuestionDisplay):

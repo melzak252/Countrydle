@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from typing import List, Optional, Union
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
+from utils.language_detect import build_language_notice
 from schemas.user import UserDisplay
 from schemas.answer_report import ReportableQuestion
 from schemas.countrydle import MapHighlight
@@ -96,6 +97,11 @@ class USStateQuestionDisplay(ReportableQuestion):
     map_highlight: Optional[MapHighlight] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def language_notice(self) -> Optional[str]:
+        return build_language_notice(self.original_question)
 
 
 

@@ -204,3 +204,171 @@ async def test_live_fallback_binds_named_subject_but_keeps_named_references(
     )
     assert response.answer is expected
     assert "pakistan" not in response.explanation.casefold()
+
+
+def test_entirely_in_hemisphere_clarification_does_not_drop_qualifier():
+    from countrydle.answering.clarifications import generate_plan_clarification
+
+    plan = {
+        "operator": "and",
+        "conditions": [
+            {
+                "operator": "contains",
+                "left": {"entity": "target_country", "relation": "hemisphere"},
+                "right": {"value": "Northern"},
+            },
+            {
+                "operator": "not",
+                "condition": {
+                    "operator": "contains",
+                    "left": {"entity": "target_country", "relation": "hemisphere"},
+                    "right": {"value": "Southern"},
+                },
+            },
+        ],
+    }
+    assert (
+        generate_plan_clarification(plan, False)
+        == "The country is not entirely in the Northern Hemisphere."
+    )
+    assert (
+        generate_plan_clarification(plan, True)
+        == "The country is entirely in the Northern Hemisphere."
+    )
+
+
+def test_fallback_clarification_skips_full_clauses_starting_with_in():
+    from countrydle.utils import _build_fallback_clarification
+    from schemas.countrydle import QuestionEnhanced
+
+    full_clause = QuestionEnhanced(
+        original_question="In this country were elections in 2026",
+        question="In this country were elections in 2026",
+        valid=True,
+        explanation="",
+    )
+    assert _build_fallback_clarification(full_clause, False) is None
+
+    short_phrase = QuestionEnhanced(
+        original_question="in South America",
+        question="in South America",
+        valid=True,
+        explanation="",
+    )
+    assert _build_fallback_clarification(short_phrase, False) == "The country is not in South America."
+
+
+def test_us_state_borders_country_exists_clarification():
+    from local_kb.clarification import build_clarification
+    from local_kb_question import QuestionPlan
+    from us_statedle.utils import LOCAL_CONFIG
+
+    plan = QuestionPlan(
+        original_question="Does it border another country?",
+        valid=True,
+        supported=True,
+        improved_question="Does the US state border another country?",
+        explanation="",
+        plan={
+            "operator": "exists",
+            "left": {"entity": "target_state", "relation": "borders_country"},
+        },
+    )
+    assert build_clarification(LOCAL_CONFIG, plan, False) == "The US state does not border another country."
+    assert build_clarification(LOCAL_CONFIG, plan, True) == "The US state borders another country."
+
+
+def test_backend_language_notice_detection():
+    from utils.language_detect import build_language_notice
+
+    assert build_language_notice("Czy kraj leży w Europie?") is not None
+    assert build_language_notice("czy lezy w afryce") is not None
+    assert build_language_notice("azja") is not None
+    assert build_language_notice("Est-ce que ce pays est en Europe?") is not None
+    assert build_language_notice("Is it in Europe?") is None
+    assert build_language_notice("Is it Côte d'Ivoire?") is None
+    assert build_language_notice("is it in euroassia") is None
+
+
+def test_non_contiguous_starts_with_letters_do_not_render_as_range():
+    from countrydle.answering.clarifications import generate_plan_clarification
+
+    non_contiguous = {
+        "operator": "or",
+        "conditions": [
+            {"operator": "starts_with", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": "t"}},
+            {"operator": "starts_with", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": "s"}},
+            {"operator": "starts_with", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": "m"}},
+        ],
+    }
+    assert (
+        generate_plan_clarification(non_contiguous, False)
+        == "The country name does not start with T, S, or M."
+    )
+
+    contiguous = {
+        "operator": "or",
+        "conditions": [
+            {"operator": "starts_with", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": "a"}},
+            {"operator": "starts_with", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": "b"}},
+            {"operator": "starts_with", "left": {"entity": "target_country", "relation": "name"}, "right": {"value": "c"}},
+        ],
+    }
+    assert (
+        generate_plan_clarification(contiguous, False)
+        == "The country name does not start with a letter from A to C."
+    )
+
+
+def test_borders_country_exists_clarification_says_any_other_country():
+    from countrydle.answering.clarifications import generate_plan_clarification
+
+    plan = {
+        "operator": "exists",
+        "left": {"entity": "target_country", "relation": "borders_country"},
+    }
+    assert generate_plan_clarification(plan, False) == "The country does not border any other country."
+    assert generate_plan_clarification(plan, True) == "The country borders another country."
+
+
+def test_fallback_clarification_avoids_garbled_noun_splits_and_polarity_contradictions():
+    from countrydle.utils import _build_fallback_clarification, _select_clarification
+    from schemas.countrydle import QuestionEnhanced
+
+    for q_text in (
+        "Is English commonly spoken in this country?",
+        "Is the population of the country black?",
+        "Are the main people of this country Caucasian?",
+        "Is the country's area smaller than the area of the Samoan Islands?",
+    ):
+        q = QuestionEnhanced(original_question=q_text, question=q_text, valid=True, explanation="")
+        assert _build_fallback_clarification(q, False) is None
+
+    # Polarity guard: positive LLM clarification on a False answer must be dropped
+    q_pol = QuestionEnhanced(
+        original_question="Czy mówi się tam w języku pokrewnym do hiszpańskiego?",
+        question="Is the official language spoken in the country related to Spanish?",
+        valid=True,
+        explanation="",
+    )
+    assert (
+        _select_clarification(
+            "Official language spoken in the country is related to Spanish.",
+            {"Palau"},
+            q_pol,
+            False,
+        )
+        is None
+    )
+    assert (
+        _select_clarification(
+            "The official language spoken in the country is not related to Spanish.",
+            {"Palau"},
+            q_pol,
+            False,
+        )
+        == "The official language spoken in the country is not related to Spanish."
+    )
+
+
+

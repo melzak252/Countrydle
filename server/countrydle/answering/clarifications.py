@@ -35,7 +35,50 @@ def generate_plan_clarification(
     if op in ("or", "any", "and", "all"):
         args = [a for a in (plan.get("conditions") or plan.get("args") or []) if isinstance(a, dict)]
         if args:
-            arg_rels = {a.get("left", {}).get("relation") for a in args if isinstance(a.get("left"), dict)}
+            # Check for "entirely in <H> Hemisphere": AND(contains(hemisphere, H), NOT(contains(hemisphere, opposite(H))))
+            if op in ("and", "all") and len(args) == 2:
+                _OPPOSITE_HEMISPHERE = {
+                    "Northern": "Southern",
+                    "Southern": "Northern",
+                    "Eastern": "Western",
+                    "Western": "Eastern",
+                }
+                pos_hem = None
+                neg_hem = None
+                for a in args:
+                    if (
+                        a.get("operator") == "contains"
+                        and isinstance(a.get("left"), dict)
+                        and a["left"].get("relation") == "hemisphere"
+                        and isinstance(a.get("right"), dict)
+                        and a["right"].get("value") in _OPPOSITE_HEMISPHERE
+                    ):
+                        pos_hem = a["right"]["value"]
+                    elif a.get("operator") == "not":
+                        inner = a.get("condition") or (
+                            a.get("args") and isinstance(a["args"][0], dict) and a["args"][0]
+                        )
+                        if (
+                            isinstance(inner, dict)
+                            and inner.get("operator") == "contains"
+                            and isinstance(inner.get("left"), dict)
+                            and inner["left"].get("relation") == "hemisphere"
+                            and isinstance(inner.get("right"), dict)
+                            and inner["right"].get("value") in _OPPOSITE_HEMISPHERE
+                        ):
+                            neg_hem = inner["right"]["value"]
+                if pos_hem and neg_hem and _OPPOSITE_HEMISPHERE.get(pos_hem) == neg_hem:
+                    return (
+                        f"The country is entirely in the {pos_hem} Hemisphere."
+                        if answer
+                        else f"The country is not entirely in the {pos_hem} Hemisphere."
+                    )
+
+            all_simple_leaves = all(
+                isinstance(a.get("left"), dict) and a.get("operator") not in ("not", "and", "or", "any", "all")
+                for a in args
+            )
+            arg_rels = {a.get("left", {}).get("relation") for a in args if isinstance(a.get("left"), dict)} if all_simple_leaves else set()
             arg_vals = [
                 str(a.get("right", {}).get("value") or a.get("right", {}).get("entity") or "")
                 for a in args
@@ -59,13 +102,19 @@ def generate_plan_clarification(
                     return "The country has direct coastline access to the sea." if answer else "The country is landlocked."
             if arg_rels == {"name"} and op in ("or", "any") and all(a.get("operator") == "starts_with" for a in args) and arg_vals:
                 letters = [v.strip().upper() for v in arg_vals if len(v.strip()) == 1]
-                if len(letters) == len(arg_vals) and len(letters) >= 3:
+                is_contiguous_range = (
+                    len(letters) == len(arg_vals)
+                    and len(letters) >= 3
+                    and all(ord(letters[i + 1]) == ord(letters[i]) + 1 for i in range(len(letters) - 1))
+                )
+                if is_contiguous_range:
                     return (
                         f"The country name starts with a letter from {letters[0]} to {letters[-1]}."
                         if answer
                         else f"The country name does not start with a letter from {letters[0]} to {letters[-1]}."
                     )
-                joined = ", ".join(arg_vals[:-1]) + f", or {arg_vals[-1]}" if len(arg_vals) > 1 else arg_vals[0]
+                display_vals = [v.strip().upper() if len(v.strip()) == 1 else v for v in arg_vals]
+                joined = ", ".join(display_vals[:-1]) + f", or {display_vals[-1]}" if len(display_vals) > 1 else display_vals[0]
                 return (
                     f"The country name starts with {joined}."
                     if answer
@@ -135,6 +184,12 @@ def generate_plan_clarification(
 
     # Borders
     if rel == "borders_country":
+        if op == "exists":
+            return (
+                "The country borders another country."
+                if answer
+                else "The country does not border any other country."
+            )
         if op in ("equals", "greater_than", "greater_than_or_equal", "less_than", "less_than_or_equal") and isinstance(val, (int, float)):
             n = int(val) if float(val).is_integer() else val
             unit = "country" if n == 1 else "countries"

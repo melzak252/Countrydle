@@ -243,7 +243,7 @@ HISTORICAL_UNIONS = {
     ],
     "Spanish Empire": [
         "ESP", "MEX", "ARG", "COL", "PER", "CHL", "VEN", "ECU", "GTM", "CUB", "BOL", "DOM",
-        "HND", "PRY", "SLV", "NIC", "CRI", "PAN", "URY", "GNQ", "PHL"
+        "HND", "PRY", "SLV", "NIC", "CRI", "PAN", "URY", "GNQ", "PHL", "PLW", "FSM", "MHL"
     ],
     "French Empire": [
         "FRA", "DZA", "MAR", "TUN", "SEN", "MLI", "GIN", "CIV", "BFA", "NER", "BEN", "TGO",

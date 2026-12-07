@@ -286,19 +286,18 @@ def _build_fallback_clarification(question: QuestionEnhanced, answer: bool | Non
         verb = m.group(1).lower()
         rest = m.group(3).strip()
         return f"There {verb} {rest}." if answer else f"There {verb} not {rest}."
-    m = re.match(r"^(is|are|was|were)\s+(.+?)\s+(located\s+here|located\s+in\s+(?:this|the)\s+country|in\s+(?:this|the)\s+country|here)$", raw, flags=re.IGNORECASE)
+    m = re.match(r"^(is|are|was|were)\s+(.+?)\s+(located\s+here|located\s+in\s+(?:this|the)\s+country)$", raw, flags=re.IGNORECASE)
     if m:
         verb = m.group(1).lower()
         thing = m.group(2).strip()
         neg = f"{verb} not"
         return f"{thing[0].upper() + thing[1:]} {verb} located in the country." if answer else f"{thing[0].upper() + thing[1:]} {neg} located in the country."
-    m = re.match(r"^(is|are|was|were)\s+(the\s+.+?)\s+([a-z0-9\"'“”].+)$", raw, flags=re.IGNORECASE)
-    if m:
-        verb = m.group(1).lower()
-        subject = m.group(2).strip()
-        predicate = m.group(3).strip()
-        return f"{subject[0].upper() + subject[1:]} {verb} {predicate}." if answer else f"{subject[0].upper() + subject[1:]} {verb} not {predicate}."
-    if re.match(r"^(?:in|on|near|north of|south of|east of|west of|part of)\b", raw, flags=re.IGNORECASE):
+    if (
+        re.match(r"^(?:in|on|near|north of|south of|east of|west of|part of)\b", raw, flags=re.IGNORECASE)
+        and not re.match(r"^in\s+(?:this|the)\s+country\b", raw, flags=re.IGNORECASE)
+        and len(raw.split()) <= 5
+        and not re.search(r"\b(?:is|are|was|were|has|have|had|did|does|do)\b", raw, flags=re.IGNORECASE)
+    ):
         return f"The country is {raw}." if answer else f"The country is not {raw}."
     return None
 
@@ -356,6 +355,13 @@ def _is_leaky_clarification(
     return False
 
 
+_NEGATION_WORD_RE = re.compile(
+    r"\b(?:not|no|never|none|neither|nor|without|lack|lacks|lacking|cannot|can't|doesn't|don't|didn't|"
+    r"isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|won't|wouldn't|false|unlike|outside|other than|landlocked|unrelated)\b",
+    re.IGNORECASE,
+)
+
+
 def _select_clarification(
     raw_clarification: str | None,
     target_names: set[str],
@@ -370,9 +376,12 @@ def _select_clarification(
         return fallback_clar
     if _is_leaky_clarification(raw_clarification, target_names, question):
         return None
-    return _normalize_clarification_prefix(
+    cleaned = _normalize_clarification_prefix(
         sanitize_explanation_for_player(raw_clarification, target_names, "the country")
     )
+    if answer is False and cleaned and not _NEGATION_WORD_RE.search(cleaned):
+        return None
+    return cleaned
 
 
 def answer_question_for_entity(
