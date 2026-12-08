@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "title": "Editorial Geography Guides & Content Quality Improvements",
   "body": "- Added a new Geography & Deduction Guides library (/guides) with six in-depth essays covering binary-split world strategy, geography edge cases, Polish powiat heraldry, US hydrography, vexillology, and deterministic question verification.\n- Enriched the homepage and About page with editorial overview and content standards.\n- Eliminated repetitive boilerplate across all nine mode deduction guides.\n- Gated unreviewed and short template-assembled daily blog recaps out of sitemap.xml and search indexing (noindex + X-Robots-Tag), cleaned up internal recap notes, and replaced broken prerendered map errors with accessible static summaries.\n- Fixed island-country border filtering and duplicate continent/subregion labels in recap deduction analysis, and tightened robots.txt and public HTML caching headers."
 }
