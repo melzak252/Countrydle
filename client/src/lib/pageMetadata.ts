@@ -14,6 +14,12 @@ export interface PageMetadataInput {
     authorName?: string;
     reviewedBy?: string;
   };
+  editorialGuide?: {
+    publishedAt: string;
+    updatedAt?: string;
+    authorName: string;
+    category: string;
+  };
 }
 
 export function isPrerenderCapture(): boolean {

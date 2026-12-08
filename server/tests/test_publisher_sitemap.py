@@ -45,20 +45,41 @@ def publisher_connection():
         engine.dispose()
 
 
-def insert_recap(connection, post_date, slug, created_at, updated_at):
+SUBSTANTIVE_MARKDOWN = (
+    "The completed puzzle's deduction analysis explores physical geography, maritime coastlines, "
+    "continental membership, and neighboring international borders across the playable country catalog. "
+    "Players typically partition candidates by hemisphere, continent, or ocean access before narrowing down "
+    "with specific neighboring country checks, river systems, and population bounds. "
+    "This reviewed recap preserves community question logs, common misguesses, and verified catalog comparisons "
+    "to help players refine binary-split strategies on future daily challenges across Countrydle and its regional modes, "
+    "while keeping historical game telemetry separate from verified geography facts."
+)
+
+
+def insert_recap(
+    connection,
+    post_date,
+    slug,
+    created_at,
+    updated_at,
+    *,
+    reviewed=True,
+    summary="A recap of a completed daily puzzle.",
+    content_markdown=SUBSTANTIVE_MARKDOWN,
+):
     connection.execute(DailyBlogPost.__table__.insert(), {
         "date": post_date,
         "slug": slug,
         "country_id": 1,
         "title": "Daily deduction recap",
         "subtitle": "Geography analysis",
-        "summary": "A recap of a completed daily puzzle.",
+        "summary": summary,
         "fun_facts": [],
-        "content_markdown": "The completed puzzle's deduction analysis.",
+        "content_markdown": content_markdown,
         "created_at": created_at,
         "updated_at": updated_at,
-        "reviewed_by_id": 1,
-        "reviewed_at": updated_at,
+        "reviewed_by_id": 1 if reviewed else None,
+        "reviewed_at": updated_at if reviewed else None,
     })
 
 
@@ -147,3 +168,37 @@ async def test_sitemap_lastmod_tracks_real_editorial_changes_without_changing_pu
     assert datetime.fromisoformat(first[url]) == created_at.replace(tzinfo=timezone.utc)
     assert datetime.fromisoformat(second[url]) == edited_at.replace(tzinfo=timezone.utc)
     assert first[url] != second[url]
+
+
+@pytest.mark.anyio
+async def test_sitemap_excludes_unreviewed_short_and_fallback_recaps(
+    monkeypatch, publisher_connection,
+):
+    freeze_utc_clock(monkeypatch, datetime(2026, 10, 9, 0, 0, tzinfo=timezone.utc))
+    ts = datetime(2026, 10, 8, 12, 0)
+    insert_recap(publisher_connection, date(2026, 10, 5), "2026-10-05-valid", ts, ts)
+    insert_recap(publisher_connection, date(2026, 10, 6), "2026-10-06-unreviewed", ts, ts, reviewed=False)
+    insert_recap(
+        publisher_connection, date(2026, 10, 7), "2026-10-07-fallback", ts, ts,
+        summary="Yesterday's Countrydle mystery country was Poland.",
+    )
+    insert_recap(
+        publisher_connection, date(2026, 10, 8), "2026-10-08-short", ts, ts,
+        content_markdown="Short stub.",
+    )
+
+    previous_override = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = lambda: SitemapSession(publisher_connection)
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            articles = sitemap_articles(await client.get("/sitemap.xml"))
+    finally:
+        if previous_override is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous_override
+
+    assert "https://countrydle.online/blog/2026-10-05-valid" in articles
+    assert "https://countrydle.online/blog/2026-10-06-unreviewed" not in articles
+    assert "https://countrydle.online/blog/2026-10-07-fallback" not in articles
+    assert "https://countrydle.online/blog/2026-10-08-short" not in articles

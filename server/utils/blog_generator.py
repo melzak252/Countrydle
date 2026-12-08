@@ -19,8 +19,8 @@ from db.models.countrydle import CountrydleDay, CountrydleQuestion
 
 logger = logging.getLogger(__name__)
 
-PRIMARY_MODEL = os.getenv("BLOG_GENERATOR_MODEL", "gemini-2.5-flash-lite")
-FALLBACK_MODEL = os.getenv("BLOG_FALLBACK_MODEL", "gemini-2.5-flash")
+PRIMARY_MODEL = os.getenv("BLOG_GENERATOR_MODEL", "gemini-2.5-flash")
+FALLBACK_MODEL = os.getenv("BLOG_FALLBACK_MODEL", "gemini-2.5-flash-lite")
 _CITATION_NEEDED = re.compile(r"\[\s*citation\s*needed\s*\]", re.IGNORECASE)
 
 

@@ -7,6 +7,8 @@ export default function Footer() {
   
   
   const links = [
+    { path: '/guides', label: 'Guides' },
+    { path: '/about', label: 'About' },
     { path: '/privacy-policy', label: 'Privacy' },
     { path: '/cookie-policy', label: 'Cookies' },
     { path: '/terms', label: 'Terms of use' },

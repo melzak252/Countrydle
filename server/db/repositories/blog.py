@@ -14,6 +14,19 @@ def public_post_conditions(today: date):
     )
 
 
+def indexable_post_conditions(today: date):
+    """Recaps eligible for search indexing and sitemap inclusion."""
+    return (
+        DailyBlogPost.date < today,
+        DailyBlogPost.reviewed_by_id.is_not(None),
+        DailyBlogPost.reviewed_at.is_not(None),
+        ~func.coalesce(DailyBlogPost.summary, "").startswith(
+            "Yesterday's Countrydle mystery country was"
+        ),
+        func.length(func.coalesce(DailyBlogPost.content_markdown, "")) >= 600,
+    )
+
+
 class BlogRepository:
     def __init__(self, session: AsyncSession):
         self.session = session

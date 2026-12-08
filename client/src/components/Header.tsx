@@ -46,9 +46,10 @@ export default function Header() {
   const skipMenuFocusRef = useRef(false);
 
   const exploreItems = [
-    { path: '/archive', name: t('header.archive', 'Archive'), icon: Archive },
+    { path: '/guides', name: 'Geography Essays', icon: BookOpen },
+    { path: '/explore', name: 'Mode Guides', icon: BookOpen },
     { path: '/how-it-works', name: t('header.howItWorks', 'How Questions Work'), icon: Cpu },
-    { path: '/explore', name: 'Geography Guides', icon: BookOpen },
+    { path: '/archive', name: t('header.archive', 'Archive'), icon: Archive },
     { path: '/patch-notes', name: t('header.patchNotes', 'Patch notes'), icon: Sparkles },
     ...(showAccount && user?.is_admin ? [{ path: '/admin', name: 'Admin Dashboard', icon: ShieldCheck }] : []),
   ];

@@ -149,6 +149,17 @@ export default function AboutPage() {
         </div>
       </section>
 
+      <section aria-labelledby="about-editorial" className="grid gap-5 border-b border-app-border py-8 md:grid-cols-[1fr_2fr] md:gap-12 md:py-10">
+        <div>
+          <h2 id="about-editorial" className="text-xl font-semibold text-app-text">Editorial &amp; Content Standards</h2>
+          <p className="mt-3 text-sm leading-6 text-app-text-muted">Long-form human guides vs. automated post-game match recaps</p>
+        </div>
+        <div className="space-y-4 text-base leading-7">
+          <p>Countrydle separates long-form editorial articles from automated daily match recaps. Our <Link to="/guides" className="text-app-accent underline underline-offset-4">Geography &amp; Deduction Guides</Link> are authored, fact-checked against our underlying SQLite datasets and official external registries (CIA World Factbook, US Census Bureau, Polish TERYT/GUS, and heraldic records), and maintained as permanent reference essays.</p>
+          <p>Past-day puzzle recaps in the journal summarize logged community questions, solve rates, and catalog traits from completed rounds. Unreviewed or template-assembled recaps are kept excluded from search engine sitemaps and marked <code className="font-mono text-sm">noindex</code> so search visitors and readers only encounter substantive, reviewed geography writing.</p>
+        </div>
+      </section>
+
       <section aria-labelledby="about-privacy" className="grid gap-5 py-8 md:grid-cols-[1fr_2fr] md:gap-12 md:py-10">
         <h2 id="about-privacy" className="text-xl font-semibold text-app-text">{t('about.privacyTitle', 'Player Privacy & Open Access')}</h2>
         <div>

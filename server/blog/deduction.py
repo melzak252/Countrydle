@@ -56,6 +56,7 @@ class CatalogCountry:
     #                "unknown" (no water records in catalog; not assumed landlocked)
     marine_status: str
     is_eligible: bool
+    is_island: bool = False
 
 
 def _resolve_facts_db(source: Optional[Union[str, Path, sqlite3.Connection]] = None) -> Optional[sqlite3.Connection]:
@@ -80,8 +81,11 @@ def _load_catalog(conn: sqlite3.Connection) -> Dict[int, CatalogCountry]:
     conn.row_factory = sqlite3.Row
 
     # 1. Base country rows
+    country_cols = {r[1] for r in conn.execute("PRAGMA table_info(countries)").fetchall()}
+    has_is_island = "is_island" in country_cols
+    island_select = ", is_island" if has_is_island else ""
     country_rows = conn.execute(
-        "SELECT id, app_country_name, official_name, cca2, cca3, region, subregion, capital, population, area_km2 "
+        f"SELECT id, app_country_name, official_name, cca2, cca3, region, subregion, capital, population, area_km2{island_select} "
         "FROM countries"
     ).fetchall()
     if not country_rows:
@@ -133,6 +137,7 @@ def _load_catalog(conn: sqlite3.Connection) -> Dict[int, CatalogCountry]:
             marine_status = "unknown"
 
         eligible = is_country_eligible(cname, "countrydle")
+        is_island = bool(r["is_island"]) if has_is_island and r["is_island"] is not None else False
 
         catalog[cid] = CatalogCountry(
             id=cid,
@@ -151,6 +156,7 @@ def _load_catalog(conn: sqlite3.Connection) -> Dict[int, CatalogCountry]:
             water_bodies=waters,
             marine_status=marine_status,
             is_eligible=eligible,
+            is_island=is_island,
         )
 
     return catalog
@@ -282,7 +288,8 @@ def compute_candidate_funnel(
         for neighbor in sorted(target.borders):
             cand_pool = {
                 cid: c for cid, c in current_pool.items()
-                if any(canonical_country_name(b) == canonical_country_name(neighbor) for b in c.borders) or not c.borders
+                if any(canonical_country_name(b) == canonical_country_name(neighbor) for b in c.borders)
+                or (not c.borders and not c.is_island)
             }
             if 0 < len(cand_pool) < len(current_pool) and target.id in cand_pool:
                 if not best_narrowed or len(cand_pool) < len(best_narrowed):
@@ -386,10 +393,15 @@ def compute_wrong_guess_comparisons(
         if t_cont and g_cont and t_cont == g_cont:
             shared_traits.append(f"Both situated in {t_cont}")
 
-        # Check overlapping subregions
+        # Check overlapping subregions (excluding the broad continent already listed)
+        shared_continent_keys = {
+            c.casefold()
+            for c in (set(target.continents).intersection(set(guess_rec.continents)) if target else set())
+        }
         common_subs = set(target.subregions).intersection(set(guess_rec.subregions)) if target else set()
-        if common_subs:
-            shared_traits.append(f"Both located within {sorted(common_subs)[0]}")
+        specific_subs = [s for s in sorted(common_subs) if s.casefold() not in shared_continent_keys]
+        if specific_subs:
+            shared_traits.append(f"Both located within {specific_subs[0]}")
 
         # 2. Maritime access
         if target:

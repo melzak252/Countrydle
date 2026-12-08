@@ -263,6 +263,65 @@ export default function HomePage() {
           </span>
         </Link>
       </div>
+
+      {/* Editorial Overview & Geography Guides */}
+      <section aria-labelledby="editorial-overview-heading" className="space-y-6 border-t border-app-border pt-10">
+        <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr]">
+          <div className="space-y-4">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">Why Countrydle Works Differently</p>
+            <h2 id="editorial-overview-heading" className="font-serif text-2xl font-semibold tracking-tight text-app-text">
+              Deductive geography backed by structured facts, not click-and-hope guessing
+            </h2>
+            <p className="text-sm leading-6 text-app-text-secondary">
+              Most daily map games ask you to click a country and follow hot-or-cold distance circles until you stumble on the answer. Countrydle turns the puzzle into a structured geography conversation: you ask yes-or-no questions in English or Polish about continents, marine coastlines, shared international borders, major rivers, driving sides, flag emblems, or population thresholds, and the engine checks your question deterministically against local SQLite geography catalogs before falling back to retrieved article passages when a topic falls outside fixed tables.
+            </p>
+            <p className="text-sm leading-6 text-app-text-secondary">
+              Beyond the worldwide 195-country daily puzzle, the platform includes dedicated atlases for Europe, Asia, Africa, and the Americas; all 50 US states with Census regions and watershed boundaries; Poland’s 16 voivodeships and 380 counties (including vehicle registration prefixes and verified municipal coats of arms); and English counties and London boroughs. Every game mode stays free to play in your browser with local guest progress, optional accounts for daily streaks, and live turn-based friend duels.
+            </p>
+            <div className="flex flex-wrap gap-4 pt-1 text-xs font-semibold">
+              <Link to="/guides" className="text-app-accent underline underline-offset-4 hover:text-app-accent-hover">
+                Browse all Geography Guides &rarr;
+              </Link>
+              <Link to="/how-it-works" className="text-app-accent underline underline-offset-4 hover:text-app-accent-hover">
+                How question verification works &rarr;
+              </Link>
+              <Link to="/about" className="text-app-accent underline underline-offset-4 hover:text-app-accent-hover">
+                About &amp; data sources &rarr;
+              </Link>
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-sm border border-app-border bg-app-surface p-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">Featured Strategy Essays</p>
+            <ul className="divide-y divide-app-border/60 text-sm">
+              <li className="pb-3">
+                <Link to="/guides/optimal-binary-split-world-geography" className="font-serif font-semibold text-app-text hover:text-app-accent">
+                  Information Theory in World Geography: Partitioning 195 Countries in 10 Questions
+                </Link>
+                <p className="mt-1 text-xs leading-5 text-app-text-secondary">
+                  Which opening splits actually bisect the catalog and how to treat your 3 guesses as distance triangulation.
+                </p>
+              </li>
+              <li className="py-3">
+                <Link to="/guides/tricky-geography-edge-cases" className="font-serif font-semibold text-app-text hover:text-app-accent">
+                  Landlocked Seas, Transcontinental Borders &amp; Enclaves
+                </Link>
+                <p className="mt-1 text-xs leading-5 text-app-text-secondary">
+                  Why Caspian littoral states remain landlocked, why France borders Brazil, and how split islands behave.
+                </p>
+              </li>
+              <li className="pt-3">
+                <Link to="/guides/polish-powiat-heraldry-guide" className="font-serif font-semibold text-app-text hover:text-app-accent">
+                  Reading Polish Powiat Coats of Arms &amp; Regional Traditions
+                </Link>
+                <p className="mt-1 text-xs leading-5 text-app-text-secondary">
+                  Decode Silesian eagles, Pomeranian griffins, and 2- vs. 3-letter registration prefixes across 380 counties.
+                </p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

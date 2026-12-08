@@ -232,14 +232,14 @@ async def dynamic_sitemap(session: AsyncSession = Depends(get_db)):
     from xml.sax.saxutils import escape
 
     from db.models.blog import DailyBlogPost
-    from db.repositories.blog import public_post_conditions
+    from db.repositories.blog import indexable_post_conditions
     from sqlalchemy import desc, select
 
     posts = []
     try:
         res = await session.execute(
             select(DailyBlogPost.slug, DailyBlogPost.updated_at, DailyBlogPost.created_at)
-            .where(*public_post_conditions(_publisher_datetime.now(timezone.utc).date()))
+            .where(*indexable_post_conditions(_publisher_datetime.now(timezone.utc).date()))
             .order_by(desc(DailyBlogPost.date))
         )
         posts = res.all()
@@ -258,6 +258,13 @@ async def dynamic_sitemap(session: AsyncSession = Depends(get_db)):
         "<url><loc>https://countrydle.online/explore/modes/us-states</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>",
         "<url><loc>https://countrydle.online/explore/modes/wojewodztwa</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>",
         "<url><loc>https://countrydle.online/explore/modes/powiaty</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>",
+        "<url><loc>https://countrydle.online/guides</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>",
+        "<url><loc>https://countrydle.online/guides/optimal-binary-split-world-geography</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
+        "<url><loc>https://countrydle.online/guides/tricky-geography-edge-cases</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
+        "<url><loc>https://countrydle.online/guides/polish-powiat-heraldry-guide</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
+        "<url><loc>https://countrydle.online/guides/us-state-deduction-hydrology-and-borders</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
+        "<url><loc>https://countrydle.online/guides/vexillology-proportions-and-color-families</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
+        "<url><loc>https://countrydle.online/guides/deterministic-geography-verification</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
         "<url><loc>https://countrydle.online/blog</loc><changefreq>daily</changefreq><priority>0.9</priority></url>",
         "<url><loc>https://countrydle.online/how-it-works</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",
         "<url><loc>https://countrydle.online/about</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>",

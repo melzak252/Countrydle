@@ -1,11 +1,15 @@
 User-agent: Mediapartners-Google
 Allow: /
 
-User-agent: Googlebot
-Allow: /
-
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+Disallow: /setup-profile
+Disallow: /verify-email
+Disallow: /duel/
+Disallow: /profile/
 
 Sitemap: https://countrydle.online/sitemap.xml

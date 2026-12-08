@@ -55,6 +55,8 @@ const BlogPostPage = lazy(() => import('./pages/BlogPostPage'));
 const PatchNotesPage = lazy(() => import('./pages/PatchNotesPage'));
 const ExplorePage = lazy(() => import('./pages/ExplorePage'));
 const ModeGuidePage = lazy(() => import('./pages/ModeGuidePage'));
+const GuidesListPage = lazy(() => import('./pages/GuidesListPage'));
+const GuideArticlePage = lazy(() => import('./pages/GuideArticlePage'));
 
 function App() {
   const { user, setUser, isAuthenticated, isLoading: authLoading } = useAuthStore();
@@ -212,6 +214,8 @@ function App() {
           <Route path="faq" element={<FAQPage />} />
           <Route path="explore" element={<ExplorePage />} />
           <Route path="explore/modes/:modeId" element={<ModeGuidePage />} />
+          <Route path="guides" element={<GuidesListPage />} />
+          <Route path="guides/:slug" element={<GuideArticlePage />} />
           <Route path="blog" element={<BlogListPage />} />
           <Route path="blog/:slug" element={<BlogPostPage />} />
           <Route path="admin" element={authLoading ? <p role="status">Loading account…</p> : user?.is_admin ? <AdminDashboard /> : <Navigate to="/" replace />} />

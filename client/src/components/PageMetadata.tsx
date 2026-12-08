@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { gameCatalog } from '../lib/gameCatalog';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 import { regionalSymbolGames, regionalSymbolLabels, regionalSymbolNouns, regionalSymbolPath } from '../services/api';
+import { getEditorialGuide } from '../data/editorialGuides';
 import { usePageMetadataOverride, type PageMetadataInput } from '../lib/pageMetadata';
 
 const ORIGIN = 'https://countrydle.online';
@@ -31,6 +32,11 @@ const publicPages: Record<string, RouteMetadata> = {
   '/explore': {
     title: 'Explore Countrydle: Geography Games & Maps',
     description: 'Compare Countrydle’s daily geography modes and explore practical deduction guides for countries, flags, continents, US states and Polish regions.',
+    pageType: 'CollectionPage',
+  },
+  '/guides': {
+    title: 'Geography & Deduction Guides | Countrydle',
+    description: 'In-depth essays on information-theoretic country deduction, geography edge cases, Polish county heraldry, US hydrography, flag taxonomy, and deterministic verification.',
     pageType: 'CollectionPage',
   },
   '/blog': {
@@ -159,6 +165,28 @@ function routeMetadata(path: string, search = ''): RouteMetadata {
       canonicalPath: `/explore/modes/${normalizedId}`,
     };
   }
+  if (path.startsWith('/guides/')) {
+    const guideSlug = path.slice('/guides/'.length);
+    const guide = getEditorialGuide(guideSlug);
+    if (guide) {
+      return {
+        title: `${guide.title} | Countrydle`,
+        description: guide.description,
+        canonicalPath: `/guides/${guide.slug}`,
+        editorialGuide: {
+          publishedAt: guide.publishedDate,
+          updatedAt: guide.updatedDate,
+          authorName: guide.author,
+          category: guide.category,
+        },
+      };
+    }
+    return {
+      title: 'Guide Not Found | Countrydle',
+      description: 'The requested Countrydle geography guide does not exist.',
+      noindex: true,
+    };
+  }
   const utility = utilityPages[path];
   if (utility) return {
     title: `${utility[0]} | Countrydle`,
@@ -205,6 +233,20 @@ function structuredData(metadata: RouteMetadata, path: string, url: string) {
     description: metadata.description,
     isPartOf: { '@type': 'WebSite', name: 'Countrydle', url: `${ORIGIN}/` },
   };
+  if (metadata.editorialGuide) {
+    const guide = metadata.editorialGuide;
+    return {
+      ...page,
+      '@type': 'Article',
+      headline: metadata.title,
+      articleSection: guide.category,
+      mainEntityOfPage: url,
+      datePublished: guide.publishedAt,
+      dateModified: guide.updatedAt ?? guide.publishedAt,
+      publisher: { '@type': 'Organization', name: 'Countrydle', url: `${ORIGIN}/about` },
+      author: { '@type': 'Person', name: guide.authorName, url: `${ORIGIN}/about` },
+    };
+  }
   if (metadata.article) {
     const article = metadata.article;
     return {
@@ -261,6 +303,11 @@ export default function PageMetadata() {
   const url = `${ORIGIN}${canonicalPath}`;
   const schema = JSON.stringify(structuredData(metadata, path, url));
 
+  const isArticleSchema = Boolean(metadata.article || metadata.editorialGuide);
+  const publishedTime = metadata.article?.publishedAt ?? metadata.editorialGuide?.publishedAt ?? null;
+  const modifiedTime = metadata.article?.updatedAt ?? metadata.article?.publishedAt ?? metadata.editorialGuide?.updatedAt ?? metadata.editorialGuide?.publishedAt ?? null;
+  const authorName = metadata.article?.authorName ?? metadata.editorialGuide?.authorName ?? 'Jakub Melzacki';
+
   useLayoutEffect(() => {
     document.title = metadata.title;
     setMeta('name', 'description', metadata.description);
@@ -268,17 +315,17 @@ export default function PageMetadata() {
     setMeta('property', 'og:title', metadata.title);
     setMeta('property', 'og:description', metadata.description);
     setMeta('property', 'og:url', url);
-    setMeta('property', 'og:type', metadata.article ? 'article' : 'website');
+    setMeta('property', 'og:type', isArticleSchema ? 'article' : 'website');
     setMeta('property', 'og:site_name', 'Countrydle');
     setMeta('property', 'og:image', IMAGE);
-    setMeta('property', 'article:published_time', metadata.article?.publishedAt || null);
-    setMeta('property', 'article:modified_time', metadata.article?.updatedAt ?? metadata.article?.publishedAt ?? null);
+    setMeta('property', 'article:published_time', publishedTime);
+    setMeta('property', 'article:modified_time', modifiedTime);
     setMeta('name', 'twitter:card', 'summary');
     setMeta('name', 'twitter:title', metadata.title);
     setMeta('name', 'twitter:description', metadata.description);
     setMeta('name', 'twitter:image', IMAGE);
     // The shell's author described its operator, not every article's author.
-    setMeta('name', 'author', metadata.article?.authorName ?? 'Jakub Melzacki');
+    setMeta('name', 'author', authorName);
     const canonicals = document.head.querySelectorAll<HTMLLinkElement>('link[rel="canonical"]');
     const canonical = canonicals[0] ?? document.createElement('link');
     canonical.rel = 'canonical';
@@ -295,7 +342,7 @@ export default function PageMetadata() {
       script.textContent = schema.replace(/</g, '\\u003c');
       if (!script.parentElement) document.head.appendChild(script);
     }
-  }, [metadata.title, metadata.description, metadata.noindex, metadata.article, path, url, schema]);
+  }, [metadata.title, metadata.description, metadata.noindex, isArticleSchema, publishedTime, modifiedTime, authorName, path, url, schema]);
 
   return null;
 }

@@ -141,16 +141,51 @@ class ArtifactFixture(ArtifactSetup, unittest.TestCase):
             self.assertEqual(request("/")[0], 200)
             self.assertEqual(request("/healthz")[0], 200)
 
-    def test_withdrawn_article_disappears_after_public_metadata_refresh(self):
+    def test_unreviewed_and_fallback_articles_emit_noindex_headers_and_caching(self):
+        self.posts = {
+            "one": post("one", 1, reviewed=False),
+            "two": post("two", 2, reviewed=True),
+            "three": {**post("three", 3, reviewed=True), "summary": "Yesterday's Countrydle mystery country was Poland."},
+        }
         self.release()
         self.refresh()
-        rows = [post("one", reviewed=False), post("two", 2)]
-        with patch.object(runtime, "fetch_bytes", return_value=json.dumps({"posts": rows, "total": 2}).encode()):
+        with self.http() as request:
+            status, headers, _body = request("/blog/one")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("X-Robots-Tag"), "noindex, follow")
+            self.assertEqual(headers.get("Cache-Control"), "public, max-age=300, must-revalidate")
+
+            status, headers, _body = request("/blog/three")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("X-Robots-Tag"), "noindex, follow")
+
+            status, headers, _body = request("/blog/two")
+            self.assertEqual(status, 200)
+            self.assertIsNone(headers.get("X-Robots-Tag"))
+            self.assertEqual(headers.get("Cache-Control"), "public, max-age=300, must-revalidate")
+
+            status, headers, _body = request("/guides")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("Cache-Control"), "public, max-age=300, must-revalidate")
+
+            status, headers, _body = request("/guides/optimal-binary-split-world-geography")
+            self.assertEqual(status, 200)
+
+            status, headers, _body = request("/healthz")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+            status, headers, _body = request("/blog/missing")
+            self.assertEqual(status, 404)
+            self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+        # When removed from metadata, route becomes 404
+        rows = [post("two", 2)]
+        with patch.object(runtime, "fetch_bytes", return_value=json.dumps({"posts": rows, "total": 1}).encode()):
             runtime.refresh_blog(self.state, "http://fixture-api")
         with self.http() as request:
             self.assertEqual(request("/blog/one")[0], 404)
             self.assertEqual(request("/blog/2020-01-02")[0], 404)
-            self.assertEqual(request("/blog")[0], 503)
             self.assertEqual(request("/")[0], 200)
 
 
@@ -434,11 +469,11 @@ class MetadataFixtures(unittest.TestCase):
             actual = runtime.published_posts("http://fixture-api")
         self.assertEqual(set(actual), {"one"})
 
-    def test_unreviewed_rows_and_missing_review_status_are_not_captured(self):
+    def test_past_rows_including_unreviewed_are_captured_for_in_app_viewing(self):
         rows = [post("one"), post("two", 2, reviewed=False), {**post("three", 3), "editorial_status": None}]
         with patch.object(runtime, "fetch_bytes", return_value=json.dumps({"posts": rows, "total": 3}).encode()):
             actual = runtime.published_posts("http://fixture-api")
-        self.assertEqual(set(actual), {"one"})
+        self.assertEqual(set(actual), {"one", "two", "three"})
 
     def test_failed_mandatory_index_does_not_become_empty_success(self):
         with patch.object(runtime, "fetch_bytes", return_value=b'{"posts": [], "total": 4}'):

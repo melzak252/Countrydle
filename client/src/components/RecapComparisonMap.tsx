@@ -9,6 +9,7 @@ import { createMapRenderer } from '../lib/mapRenderer';
 import { MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
 import MapCartographicTexture from './MapCartographicTexture';
 import { EARTH_MAP_BOUNDS } from '../lib/mapBounds';
+import { isPrerenderCapture } from '../lib/pageMetadata';
 
 interface RecapComparisonMapProps {
   targetName: string;
@@ -44,7 +45,8 @@ export default function RecapComparisonMap({
   wrongGuesses,
   className = '',
 }: RecapComparisonMapProps) {
-  const { data: geoJsonData, error: mapError, retry } = useMapData('/countries_50m.geojson');
+  const capture = isPrerenderCapture();
+  const { data: geoJsonData, error: mapError, retry } = useMapData('/countries_50m.geojson', !capture);
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
@@ -143,6 +145,30 @@ export default function RecapComparisonMap({
     }
   }, [map, geoJsonData, targetName, wrongGuesses]);
 
+
+  if (capture) {
+    const guessList = wrongGuesses.length > 0
+      ? wrongGuesses.map((wg) => `${wg.guess} (${wg.count})`).join(', ')
+      : 'None recorded';
+    return (
+      <figure className={`space-y-2 ${className}`}>
+        <div className="rounded-lg border border-app-border/20 bg-app-surface-muted/40 p-4 text-sm text-app-text-secondary space-y-1.5">
+          <p className="font-semibold text-app-text">
+            Geographic Comparison Summary: {targetName}
+          </p>
+          <p>
+            <span className="font-medium text-app-text">Target solution:</span> {targetName}
+          </p>
+          <p>
+            <span className="font-medium text-app-text">Common misguesses:</span> {guessList}
+          </p>
+        </div>
+        <figcaption className="text-xs text-app-text-muted px-1">
+          Interactive comparison map loads in browser.
+        </figcaption>
+      </figure>
+    );
+  }
 
   return (
     <div className={`space-y-2 ${className}`}>

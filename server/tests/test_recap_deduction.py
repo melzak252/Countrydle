@@ -417,3 +417,50 @@ def test_mixed_border_aliases_are_canonicalized_and_not_falsely_distinguished(tm
     assert cze_cmp.guess_facts.get("capital") == "Prague"
     assert not any("unknown entity" in d.lower() for d in cze_cmp.differences)
 
+
+def test_confirmed_island_excluded_from_border_neighbor_and_continent_not_duplicated(tmp_path):
+    """Island countries with empty borders must not be retained as border candidates,
+    and broad continents must not repeat in subregion traits."""
+    db_path = tmp_path / "island_border_facts.sqlite"
+    conn = sqlite3.connect(db_path)
+    conn.executescript("""
+        CREATE TABLE countries (
+            id INTEGER PRIMARY KEY, app_country_name TEXT UNIQUE NOT NULL, official_name TEXT,
+            cca2 TEXT, cca3 TEXT, region TEXT, subregion TEXT, capital TEXT,
+            population INTEGER, area_km2 REAL, is_island INTEGER DEFAULT 0
+        );
+        CREATE TABLE country_continents (id INTEGER PRIMARY KEY, country_id INTEGER, continent TEXT);
+        CREATE TABLE country_borders (id INTEGER PRIMARY KEY, country_id INTEGER, border_country_name TEXT);
+        CREATE TABLE country_water_access (id INTEGER PRIMARY KEY, country_id INTEGER, water_body TEXT);
+        CREATE TABLE country_subregions (id INTEGER PRIMARY KEY, country_id INTEGER, subregion_name TEXT);
+    """)
+    conn.executemany("INSERT INTO countries VALUES (?,?,?,?,?,?,?,?,?,?,?)", [
+        (1, "Benin", "Republic of Benin", "BJ", "BEN", "Africa", "Western Africa", "Porto-Novo", 13000000, 112622.0, 0),
+        (2, "Ghana", "Republic of Ghana", "GH", "GHA", "Africa", "Western Africa", "Accra", 32000000, 238533.0, 0),
+        (3, "Cape Verde", "Cabo Verde", "CV", "CPV", "Africa", "Western Africa", "Praia", 550000, 4033.0, 1),
+    ])
+    for cid in (1, 2, 3):
+        conn.execute("INSERT INTO country_continents VALUES (?,?,?)", (cid, cid, "Africa"))
+        conn.execute("INSERT INTO country_water_access VALUES (?,?,?)", (cid, cid, "Atlantic Ocean"))
+        conn.execute("INSERT INTO country_subregions VALUES (?,?,?)", (cid, cid, "Western Africa"))
+    conn.executemany("INSERT INTO country_borders VALUES (?,?,?)", [
+        (1, 1, "Nigeria"),
+        (2, 2, "Togo"),
+    ])
+    conn.commit()
+    conn.close()
+
+    from blog.deduction import compute_candidate_funnel, compute_wrong_guess_comparisons
+
+    funnel = compute_candidate_funnel(db_path, "Benin")
+    border_step = next(s for s in funnel if "Shares land border with Nigeria" in s.criterion)
+    assert border_step.remaining_count == 1
+    assert "Cape Verde" not in border_step.sample_candidates
+
+    comparisons = compute_wrong_guess_comparisons(db_path, "Benin", [WrongGuessStat(guess="Ghana", count=3)])
+    assert len(comparisons) == 1
+    traits = comparisons[0].shared_traits
+    assert "Both situated in Africa" in traits
+    assert "Both located within Africa" not in traits
+    assert any("West" in t and "Africa" in t for t in traits)
+

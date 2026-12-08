@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
+import { EDITORIAL_GUIDE_SLUGS } from './data/editorialGuides';
 
 type ConsentState = 'unknown' | 'granted' | 'denied';
 export type PrivacySettingsState = 'idle' | 'opening' | 'unavailable';
@@ -43,7 +44,7 @@ try {
   // An invalid or absent inventory configuration cannot authorize serving.
 }
 const configured = import.meta.env.VITE_ADSENSE_ENABLED === 'true' && Boolean(publisher) && Object.keys(placements).length > 0;
-const publicRoutes: Record<string, true> = { '/': true, '/about': true, '/how-it-works': true, '/faq': true };
+const publicRoutes: Record<string, true> = { '/': true, '/about': true, '/how-it-works': true, '/faq': true, '/guides': true };
 const guideModes: Record<string, true> = { countrydle: true, flagdle: true, europe: true, asia: true, africa: true, americas: true, 'us-states': true, us_statedle: true, wojewodztwa: true, powiaty: true };
 const routePath = (path: string) => path === '/' ? path : path.replace(/\/$/, '');
 const pageKey = () => window.location.pathname + window.location.search;
@@ -52,7 +53,11 @@ function requiresLoadedContent(path: string) {
 }
 function isPublicRoute(pathname: string) {
   const path = routePath(pathname);
-  return Object.hasOwn(publicRoutes, path) || (path.startsWith('/explore/modes/') && Object.hasOwn(guideModes, path.slice('/explore/modes/'.length)));
+  return (
+    Object.hasOwn(publicRoutes, path)
+    || (path.startsWith('/explore/modes/') && Object.hasOwn(guideModes, path.slice('/explore/modes/'.length)))
+    || (path.startsWith('/guides/') && EDITORIAL_GUIDE_SLUGS.has(path.slice('/guides/'.length)))
+  );
 }
 
 let editorialPage = '';

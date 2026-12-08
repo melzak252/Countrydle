@@ -28,6 +28,13 @@ ROUTES = (
     "/explore/modes/wojewodztwa", "/explore/modes/powiaty",
     "/explore/modes/flagdle", "/explore/modes/europe",
     "/explore/modes/asia", "/explore/modes/africa", "/explore/modes/americas",
+    "/guides",
+    "/guides/optimal-binary-split-world-geography",
+    "/guides/tricky-geography-edge-cases",
+    "/guides/polish-powiat-heraldry-guide",
+    "/guides/us-state-deduction-hydrology-and-borders",
+    "/guides/vexillology-proportions-and-color-families",
+    "/guides/deterministic-geography-verification",
     "/privacy-policy", "/terms", "/cookie-policy", "/contact",
 )
 STATIC_ROUTES = tuple(route for route in ROUTES if route != "/explore")
@@ -422,11 +429,11 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
     def do_HEAD(self):
         self.do_GET()
 
-    def respond(self, status, payload, content_type="text/html; charset=utf-8", headers=None):
+    def respond(self, status, payload, content_type="text/html; charset=utf-8", headers=None, cache_control="no-store"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache_control)
         if status == 503:
             self.send_header("X-Robots-Tag", "noindex, nofollow")
             self.send_header("Retry-After", "60")
@@ -462,6 +469,7 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
                 self.redirect(GUIDE_ALIASES[route])
                 return
             publisher = route in ROUTES or route == "/blog" or route.startswith("/blog/")
+            response_headers = None
             if publisher:
                 if route.startswith("/blog/"):
                     identifier = route.removeprefix("/blog/")
@@ -488,6 +496,13 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
                     if slug != identifier:
                         self.redirect("/blog/" + slug)
                         return
+                    post_meta = state.posts.get(slug) or {}
+                    summary_text = post_meta.get("summary") or ""
+                    if (
+                        post_meta.get("editorial_status") != "reviewed"
+                        or summary_text.startswith("Yesterday's Countrydle mystery country was")
+                    ):
+                        response_headers = {"X-Robots-Tag": "noindex, follow"}
                 status = state.route_status(route)
                 if status != 200:
                     self.respond(status, UNAVAILABLE)
@@ -531,9 +546,21 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
                     except OSError:
                         self.respond(503, UNAVAILABLE)
                         return
-                    self.respond(200, payload, content_type)
+                    self.respond(
+            200,
+            payload,
+            content_type,
+            headers=response_headers,
+            cache_control="public, max-age=300, must-revalidate",
+        )
                     return
-        self.respond(200, payload, content_type)
+        self.respond(
+            200,
+            payload,
+            content_type,
+            headers=response_headers,
+            cache_control="public, max-age=300, must-revalidate",
+        )
 
 
 def main():

@@ -9,6 +9,8 @@ interface ModeData {
   questions: string;
   guesses: number;
   description: string;
+  strategyIntro: string;
+  exampleIntro: string;
   tips: string[];
   example: { title: string; steps: string[]; lesson: string };
   reference: {
@@ -16,6 +18,13 @@ interface ModeData {
     paragraphs: string[];
     keyFacts: { label: string; detail: string }[];
   };
+  deepDive?: {
+    heading: string;
+    paragraphs: string[];
+    showConventionsLink?: boolean;
+  };
+  scoringNote: string;
+  sourceNote: string;
 }
 
 const CONTINENTAL_MODES: Record<string, ModeData> = {
@@ -26,6 +35,8 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
     questions: '8',
     guesses: 3,
     description: 'Deduce a hidden European country using geographic subregions, coastal sea basins, shared international borders, and physical landforms. The 44-entry game pool excludes Kazakhstan, Azerbaijan, Georgia and Israel; inclusion is a game eligibility convention, not a statement about diplomatic recognition.',
+    strategyIntro: 'Because Europedle trims the candidate pool to 44 countries and gives you 8 questions, broad continental queries are wasted turns. Start immediately with subregions or sea basins.',
+    exampleIntro: 'The Kosovo walkthrough below demonstrates how Europedle combines landlocked status with neighboring-country checks.',
     tips: [
       'Begin by isolating the European subregion (Nordic, Western, Central, Eastern, Southern/Mediterranean, or Balkan) rather than asking whether the country is in Europe.',
       'Use marginal sea access (Baltic Sea, North Sea, Mediterranean Sea, Adriatic Sea, or Black Sea) or landlocked status to partition candidates rapidly.',
@@ -56,6 +67,16 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
         { label: 'Key Mountain Dividers', detail: 'Alps (highest peak Mont Blanc 4,808 m), Carpathians, Pyrenees, Apennines, Urals' },
       ],
     },
+    deepDive: {
+      heading: 'European Microstates, Transcontinental Borders & Sea Basins',
+      paragraphs: [
+        'Microstates and enclaves frequently trip up late-game European deductions: Andorra, Monaco, San Marino, Liechtenstein, Vatican City, and Malta all remain valid 8-question targets. Testing population thresholds (under one million) or specific two-neighbor pairs—such as France and Spain for Andorra, or Austria and Switzerland for Liechtenstein—isolates them cleanly.',
+        'Europedle retains Russia and Turkey in its 44-country European pool because significant parts of their territory lie west of the Bosporus or Ural divide, while excluding Caucasus and Central Asian states.',
+      ],
+      showConventionsLink: true,
+    },
+    scoringNote: 'Europedle scores up to 3,300 points across its 8-question, 3-guess budget: 500 base win points, up to 1,500 for saving questions, up to 500 for first-guess accuracy, up to 300 for solving within five minutes, and up to 500 for consecutive daily Europedle streaks.',
+    sourceNote: 'Europedle evaluates answers against Countrydle’s structured European records compiled from REST Countries, CIA World Factbook profiles, and curated territorial border tables.',
   },
   asia: {
     name: 'Asiadle: Asia',
@@ -64,6 +85,8 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
     questions: '8',
     guesses: 3,
     description: 'Find a hidden Asian nation across the Earth’s largest continent using regional divisions, mountain barriers, river drainage basins, and maritime interfaces. The candidate pool includes 48 countries spanning from the Levant and Arabian Peninsula to the Japanese archipelago and maritime Southeast Asia.',
+    strategyIntro: 'Asiadle spans 48 countries across five distinct geographic realms. Partition West, Central, South, East, or Southeast Asia within your first two questions before testing coastlines or neighbors.',
+    exampleIntro: 'This Azerbaijan scenario highlights why Caspian littoral states count as landlocked in Asiadle.',
     tips: [
       'Partition the continent early by querying one of the 5 UN geographic realms: West Asia/Middle East, Central Asia, South Asia, East Asia, or Southeast Asia.',
       'Distinguish true oceanic coastlines (Indian, Pacific, or Arctic Oceans) from endorheic inland lake shores like the Caspian Sea.',
@@ -94,6 +117,16 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
         { label: 'Double Landlocked', detail: 'Uzbekistan is one of only two doubly landlocked countries worldwide (surrounded exclusively by landlocked states)' },
       ],
     },
+    deepDive: {
+      heading: 'Caucasus Overlap, Arabian Peninsulas & Maritime Southeast Asia',
+      paragraphs: [
+        'Asiadle includes Armenia, Azerbaijan, Georgia, Kazakhstan, Russia, and Turkey while excluding Egypt (assigned solely to Africadle) and Israel. Checking Red Sea, Persian Gulf, or South China Sea access rapidly divides West Asian peninsular nations from East and Southeast Asian states.',
+        'For island puzzles in the Indian or Pacific basins, asking whether a country shares a land border separates split-island states like Indonesia, Brunei, and East Timor from fully sea-bounded archipelagos like the Philippines, Japan, and Sri Lanka.',
+      ],
+      showConventionsLink: true,
+    },
+    scoringNote: 'Asiadle allocates 8 questions and 3 guesses with a maximum score of 3,300 points: 500 base points, up to 1,500 for remaining questions, up to 500 for guess precision, up to 300 for time under 5 minutes, and up to 500 for consecutive Asiadle win streaks.',
+    sourceNote: 'Asiadle draws on local SQLite country tables built from REST Countries, CIA World Factbook profiles, and curated Asian hydrography and border records.',
   },
   africa: {
     name: 'Africadle: Africa',
@@ -102,6 +135,8 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
     questions: '8',
     guesses: 3,
     description: 'Identify a sovereign African nation from an all-inclusive 54-country continental pool using bioclimatic zones, the Great Rift Valley, oceanic and inland seas, and international land boundaries.',
+    strategyIntro: 'With 54 countries and 8 questions, Africadle rewards clean geographic splits: separate the 16 landlocked states from coastal nations or divide North, West, Central, East, and Southern Africa early.',
+    exampleIntro: 'Egypt shows how combining two named sea basins pinpoints a North African target.',
     tips: [
       'Query the UN African subregions (North Africa/Maghreb, West Africa, Central/Middle Africa, East Africa, or Southern Africa) as your initial deductive filter.',
       'Take advantage of the Equator: seven African nations cross 0° latitude, allowing players to separate equatorial states from northern desert or southern plateau realms.',
@@ -132,6 +167,16 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
         { label: 'Enclaves & Kingdoms', detail: 'Lesotho (enclaved inside South Africa), Eswatini (bordered by South Africa and Mozambique)' },
       ],
     },
+    deepDive: {
+      heading: 'Hemisphere Bisection, Enclaves & Island Polities in Africa',
+      paragraphs: [
+        'Because the Equator and Prime Meridian both pass through Africa, hemisphere checks carry unusual diagnostic power. Only a handful of West African countries—such as Ghana, Togo, Burkina Faso, and Mali—lie west of 0° longitude while remaining north of 0° latitude, whereas Southern African plateaus lie entirely south of the Equator.',
+        'Island states (Cabo Verde, Comoros, Madagascar, Mauritius, São Tomé and Príncipe, Seychelles) and enclaved or two-neighbor kingdoms (Lesotho inside South Africa; Gambia surrounded by Senegal) can be confirmed quickly with neighbor-count or island predicates.',
+      ],
+      showConventionsLink: true,
+    },
+    scoringNote: 'Africadle awards up to 3,300 points on a successful solve within 8 questions and 3 guesses: 500 base points, up to 1,500 question-efficiency points, up to 500 guess-efficiency points, up to 300 speed points, and up to 500 streak points.',
+    sourceNote: 'Africadle relies on Countrydle’s structured African catalog combining REST Countries metadata, CIA World Factbook profiles, and verified river and border tables.',
   },
   americas: {
     name: 'Americadle: The Americas',
@@ -140,6 +185,8 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
     questions: '8',
     guesses: 3,
     description: 'Deduce a sovereign nation across the Western Hemisphere, spanning North America, Central America, the Caribbean island archipelagos, and South America in a unified 35-country pool.',
+    strategyIntro: 'Americadle merges North and South America into a 35-country pool. Because the Caribbean islands alone account for 13 candidates, checking island status or Southern Hemisphere placement cuts the board quickly.',
+    exampleIntro: 'Brazil illustrates how hemisphere and neighbor-border tests resolve South American candidates.',
     tips: [
       'Specify North America versus South America early; an unqualified question about "America" covers both continents.',
       'Use the Central American isthmus (7 countries) or Caribbean island status (13 sovereign island states) to narrow geographic scope quickly.',
@@ -170,6 +217,16 @@ const CONTINENTAL_MODES: Record<string, ModeData> = {
         { label: 'Island Archipelagos', detail: '13 sovereign island states in the Caribbean Sea and Atlantic Ocean' },
       ],
     },
+    deepDive: {
+      heading: 'Dual-Coastline Isthmus States & French Guiana Borders',
+      paragraphs: [
+        'A classic Americadle surprise involves the Guianas: in accordance with territorial mapping conventions, French Guiana is treated as part of France, meaning both Brazil and Suriname share a catalog border with France. Meanwhile, Haiti and the Dominican Republic share Hispaniola despite being island countries.',
+        'Language queries work unusually well across the Americas: separating English-speaking Caribbean nations, Portuguese-speaking Brazil, Dutch-speaking Suriname, and French-speaking Haiti from Spanish-speaking states trims candidate lists fast.',
+      ],
+      showConventionsLink: true,
+    },
+    scoringNote: 'Americadle allows 8 questions and 3 guesses per daily puzzle, paying out up to 3,300 points from a 500-point win base plus question, guess, speed, and Americadle streak bonuses.',
+    sourceNote: 'Americadle answers draw on Countrydle’s structured country database built from REST Countries, CIA World Factbook profiles, and Western Hemisphere border mappings.',
   },
 };
 
@@ -181,6 +238,8 @@ const MODES: Record<string, ModeData> = {
     questions: '10',
     guesses: 3,
     description: 'Deduce a hidden country from the game catalog using factual yes/no questions about continents, borders, coastlines, and physical geography. The playable catalog is a game convention, not a list of universally recognized states.',
+    strategyIntro: 'Starting with 195 countries and 10 yes/no questions, strong openers bisect the globe by hemisphere, continent, or marine coastline before testing borders or numeric thresholds.',
+    exampleIntro: 'This practice walkthrough with Poland shows how three independent geographic checks narrow the global catalog.',
     tips: [
       'Bisect the globe early by querying continent clusters or hemisphere coordinates relative to the Equator (0° lat) and Prime Meridian (0° long).',
       'Distinguish open marine coastlines from landlocked status: a country on an inland sea can still be landlocked.',
@@ -212,6 +271,8 @@ const MODES: Record<string, ModeData> = {
         { label: 'Transcontinental States', detail: 'Turkey, Russia, Egypt, Kazakhstan, Azerbaijan, Georgia, Panama' },
       ],
     },
+    scoringNote: 'Worldwide Countrydle allows 10 questions and 3 guesses, awarding up to 3,300 points: 500 for solving, up to 1,500 exponentially scaled for unused questions, up to 500 for first-guess accuracy, up to 300 for solving inside 5 minutes, and +50 per consecutive daily win up to 500. Running out of questions leaves remaining guesses playable.',
+    sourceNote: 'Countrydle combines deterministic SQLite tables (sourced from REST Countries, CIA World Factbook profiles via factbook.json, and curated additions) with an AI fallback for rare questions outside local coverage.',
   },
   flagdle: {
     name: 'Flagdle: Daily Flag Reveal',
@@ -220,6 +281,8 @@ const MODES: Record<string, ModeData> = {
     questions: 'Unlimited helper questions',
     guesses: 12,
     description: 'Identify a secret national flag as it is progressively revealed across a 12-tile grid (3 rows × 4 columns). Each guess unmasks another tile, while optional helper questions provide color and symbol clues without spending guess attempts.',
+    strategyIntro: 'Flagdle gives you 12 tile-revealing guesses plus unlimited helper questions—so inspect revealed proportions and ask about hidden colors or emblems before committing risky early guesses.',
+    exampleIntro: 'Kosovo illustrates how color and symbol helper questions confirm unmasked flag tiles.',
     tips: [
       'Examine the geometric layout of unmasked tiles: horizontal tricolors, vertical tricolors, Nordic crosses, and saltires provide immediate structural clues.',
       'Ask helper questions about primary heraldic tinctures (red, white, blue, yellow, green, black) to deduce colors hidden under unrevealed tiles.',
@@ -250,6 +313,16 @@ const MODES: Record<string, ModeData> = {
         { label: 'Common Emblem Motifs', detail: 'Five-pointed stars, Islamic crescents, radiant suns, coats of arms, national fauna' },
       ],
     },
+    deepDive: {
+      heading: 'Lookalike Flag Traps & Tile-Unmasking Order',
+      paragraphs: [
+        'Near-identical tricolors—such as Romania vs. Chad, Ireland vs. Ivory Coast, Mali vs. Guinea, or Indonesia vs. Monaco—make blind guessing hazardous until corner and hoist tiles open up. Helper questions about continent or flag symbols break ties immediately without burning a tile attempt.',
+        'When the center tile remains covered, check whether the visible horizontal stripe order matches Pan-Arab or Pan-African patterns, or try the companion Flag Shades mode to practice reading luminance proportions without color.',
+      ],
+      showConventionsLink: true,
+    },
+    scoringNote: 'Flagdle uses 12 guesses with unlimited optional helper questions. Its win score combines +500 base points, a guess bonus from +1,500 on the first guess to +50 on the twelfth, up to +300 speed points over 3 minutes, and up to +500 streak points, with no question-efficiency penalty.',
+    sourceNote: 'Flagdle matches the same 195-country playable pool as Countrydle, pairing vector SVG flag assets with SQLite color, symbol, and geographic metadata.',
   },
   ...CONTINENTAL_MODES,
   'us-states': {
@@ -259,6 +332,8 @@ const MODES: Record<string, ModeData> = {
     questions: '8',
     guesses: 3,
     description: 'Find a hidden United States state using official US Census Bureau regional taxonomies, interstate land boundaries, coastal and Great Lakes water bodies, and statehood admission history.',
+    strategyIntro: 'Fifty states divide cleanly in 8 questions when you combine the 4 US Census regions with Great Lakes, ocean, or Mississippi-basin hydrography.',
+    exampleIntro: 'Florida demonstrates how pairing two coastal water queries isolates a peninsula state.',
     tips: [
       'Begin by querying the 4 official US Census Bureau regions: Northeast, Midwest, South, or West.',
       'Distinguish marine oceanic coastlines (Atlantic, Pacific, Gulf of Mexico) from freshwater Great Lakes shorelines (Lake Superior, Michigan, Huron, Erie, Ontario).',
@@ -289,6 +364,8 @@ const MODES: Record<string, ModeData> = {
         { label: 'Border Extremes', detail: 'Tennessee and Missouri (8 neighbors each); Maine (1 neighbor: NH); Alaska & Hawaii (0 land neighbors)' },
       ],
     },
+    scoringNote: 'US Statedle carries a +200 difficulty bonus on top of the standard 3,300-point daily formula (for up to 3,500 points total across 8 questions and 3 guesses).',
+    sourceNote: 'US Statedle evaluates questions against a dedicated 50-state SQLite fact catalog built from US Census regional tables, statehood records, and hydrographic classifications.',
   },
   wojewodztwa: {
     name: 'Województwodle: 16 Voivodeships',
@@ -297,6 +374,8 @@ const MODES: Record<string, ModeData> = {
     questions: '5',
     guesses: 2,
     description: 'Identify one of Poland’s 16 first-tier administrative regions (województwa) within a tight budget of 5 questions and 2 guesses. Navigate historical Polish provinces, Baltic Sea maritime access, foreign borders, and major river basins.',
+    strategyIntro: 'With just 16 voivodeships, 5 questions, and 2 guesses, every turn counts—test Baltic coastline, foreign borders, or major rivers before risking one of your two guesses.',
+    exampleIntro: 'Zachodniopomorskie shows how two sharp geographical filters isolate a single voivodeship.',
     tips: [
       'Test Baltic Sea maritime access early: only Pomorskie and Zachodniopomorskie have open Baltic coastlines.',
       'Check for foreign international borders: 12 voivodeships border foreign states, while 4 (Mazowieckie, Łódzkie, Wielkopolskie, Świętokrzyskie) are entirely interior.',
@@ -327,6 +406,8 @@ const MODES: Record<string, ModeData> = {
         { label: 'Mountain ranges', detail: 'The Carpathians include the Tatras and Beskids; the Sudetes include the Karkonosze.' },
       ],
     },
+    scoringNote: 'Województwodle gives 5 questions and 2 guesses with a maximum score of 3,300 points; solving in two or three questions maximizes the exponential efficiency bonus.',
+    sourceNote: 'Województwodle uses a Polish regional SQLite fact base covering all 16 voivodeships, their seats, rivers, neighboring regions, and international borders.',
   },
   powiaty: {
     name: 'Powiatdle: 380 Counties',
@@ -335,6 +416,8 @@ const MODES: Record<string, ModeData> = {
     questions: '15',
     guesses: 3,
     description: 'The ultimate Polish geography challenge. Deduce one of Poland’s 380 second-tier administrative units (powiaty) using parent voivodeships, city-county status, vehicle registration codes, highway transit corridors, and river networks.',
+    strategyIntro: 'Three hundred eighty Polish counties require systematic narrowing across 15 questions: lock in the parent voivodeship first, separate city counties from land counties, then check license plate letters or transport corridors.',
+    exampleIntro: 'Kraków versus powiat krakowski shows why administrative status and plate prefixes matter in Powiatdle.',
     tips: [
       'Isolate the parent voivodeship immediately: this single step narrows the search space from 380 down to an average of 24 candidates.',
       'Determine administrative status: ask whether the target is a city with county rights (miasto na prawach powiatu, 66 units) or a land county (powiat ziemski, 314 units).',
@@ -365,6 +448,8 @@ const MODES: Record<string, ModeData> = {
         { label: 'Area extremes', detail: 'Powiat białostocki is the largest (2,985 km²); Świętochłowice is the smallest city county (13.3 km²).' },
       ],
     },
+    scoringNote: 'Powiatdle awards a +500 difficulty bonus over the base daily curve—up to 3,800 points total across 15 questions and 3 guesses, recognizing the 380-county candidate pool.',
+    sourceNote: 'Powiatdle answers use a 380-county SQLite knowledge base covering Polish administrative divisions, vehicle registration prefixes, highways, and river basins.',
   },
 };
 
@@ -383,7 +468,7 @@ export default function ModeGuidePage() {
     );
   }
 
-  const isCountryMode = normalizedId === 'countrydle' || normalizedId === 'flagdle' || (normalizedId !== undefined && normalizedId in CONTINENTAL_MODES);
+  const isCountrydle = normalizedId === 'countrydle';
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 bg-app-canvas py-5 text-app-text md:space-y-10 md:py-10">
@@ -438,9 +523,7 @@ export default function ModeGuidePage() {
           <Compass size={22} aria-hidden="true" />
           Questions that make useful distinctions
         </h2>
-        <p className="text-base leading-7">
-          Choose a question for the candidates you actually have left. A balanced yes/no split can be useful, but neither answer is guaranteed to eliminate half the pool; overlapping categories and missing facts matter. Prefer explicit predicates to vague terms such as nearby or large.
-        </p>
+        <p className="text-base leading-7">{mode.strategyIntro}</p>
         <ol className="list-decimal space-y-4 pl-6 marker:text-app-accent">
           {mode.tips.map((tip) => (
             <li key={tip} className="pl-2 text-base leading-7">{tip}</li>
@@ -451,7 +534,7 @@ export default function ModeGuidePage() {
       {/* Worked Example */}
       <section aria-labelledby="mode-example" className="space-y-4 rounded-sm border border-app-border bg-app-surface p-5 sm:p-6">
         <h2 id="mode-example" className="font-serif text-2xl text-app-text">Worked example: {mode.example.title}</h2>
-        <p className="text-sm leading-6 text-app-text-secondary">Illustrative examples explain current fact and eligibility logic. They are not today’s hidden target, measured player results or recorded provider responses.</p>
+        <p className="text-sm leading-6 text-app-text-secondary">{mode.exampleIntro}</p>
         <ol className="list-decimal space-y-3 pl-6 marker:text-app-accent">
           {mode.example.steps.map((step) => (
             <li key={step} className="pl-2 text-base leading-7">{step}</li>
@@ -493,8 +576,8 @@ export default function ModeGuidePage() {
         </section>
       )}
 
-      {/* Conventions for Country Modes */}
-      {isCountryMode && (
+      {/* Mode-Specific Deep Dive or Canonical Country Conventions */}
+      {isCountrydle ? (
         <section aria-labelledby="country-conventions" className="space-y-5 border-t border-app-border pt-8">
           <h2 id="country-conventions" className="font-serif text-2xl text-app-text">Catalog, continent and disputed-region conventions</h2>
           <p className="text-base leading-7">
@@ -513,35 +596,35 @@ export default function ModeGuidePage() {
             Country water access can include inland seas, but landlocked status uses marine access and excludes the Caspian, Aral and Dead Seas. Named direct coastlines are distinct from access through connected seas; only configured parent-water relationships are expanded, not every connection in the world’s oceans. River drainage is not coastal access.
           </p>
         </section>
-      )}
+      ) : mode.deepDive ? (
+        <section aria-labelledby="mode-deep-dive" className="space-y-5 border-t border-app-border pt-8">
+          <h2 id="mode-deep-dive" className="font-serif text-2xl text-app-text">{mode.deepDive.heading}</h2>
+          {mode.deepDive.paragraphs.map((paragraph, idx) => (
+            <p key={idx} className="text-base leading-7">{paragraph}</p>
+          ))}
+          {mode.deepDive.showConventionsLink && (
+            <p className="text-sm text-app-text-secondary">
+              Full worldwide catalog and border conventions are documented in the{' '}
+              <Link to="/explore/modes/countrydle#country-conventions" className="text-app-accent underline underline-offset-4">
+                Countrydle catalog rules
+              </Link>.
+            </p>
+          )}
+        </section>
+      ) : null}
 
       {/* Budgets & Scoring */}
       <section aria-labelledby="mode-scoring" className="space-y-4 border-t border-app-border pt-8">
         <h2 id="mode-scoring" className="font-serif text-2xl text-app-text">Budgets and scoring</h2>
-        <p className="text-base leading-7">
-          {normalizedId === 'flagdle'
-            ? 'Flagdle uses 12 guesses with unlimited optional helper questions. Its win score combines +500 base points, a guess bonus from +1,500 on the first guess to +50 on the twelfth, up to +300 speed points over 3 minutes, and up to +500 streak points. It has no question-efficiency bonus.'
-            : 'Question-based daily wins use +500 base points, up to +1,500 for question efficiency, up to +500 for guess efficiency, up to +300 for speed over 5 minutes, and +50 per consecutive day solved in that mode up to +500. US Statedle adds +200 and Powiatdle adds +500. Guest scores are previews; saved account results determine streak bonuses. Running out of questions does not end the game while guesses remain.'}
-        </p>
-        <p className="text-base leading-7">
-          Friend duels use a separate turn-based format. Players answer each other’s questions; there is no total question or guess cap, but each action takes a turn, timers apply, and the final reply after a starting-player solve permits a guess or pass, not another question.
-        </p>
+        <p className="text-base leading-7">{mode.scoringNote}</p>
       </section>
 
       {/* Sources & Editorial Limits */}
       <section aria-labelledby="mode-sources" className="space-y-4 border-t border-app-border pt-8">
         <h2 id="mode-sources" className="font-serif text-2xl text-app-text">Sources, limits and corrections</h2>
+        <p className="text-base leading-7">{mode.sourceNote}</p>
         <p className="text-base leading-7">
-          {isCountryMode
-            ? 'Country facts combine REST Countries, CIA World Factbook profiles distributed through factbook.json, and curated additions. Some facts are extracted from Wikipedia text using AI.'
-            : 'Regional facts use local article text and infoboxes, geographic classification tables, static lists and manual corrections. They are not exclusively direct official-statistics feeds.'}{' '}
-          Map boundary assets and Natural Earth-derived globe data are separate from the answer tables.
-        </p>
-        <p className="text-base leading-7">
-          Supported templates and local facts reduce dependence on AI-generated answers, but data and interpretation can be wrong or outdated. Questions outside local coverage may use retrieved article text or general knowledge through AI fallback. An explanation is not proof of human verification.
-        </p>
-        <p className="text-base leading-7">
-          Read the <Link to="/about" className="text-app-accent underline underline-offset-4">source inventory</Link>, <Link to="/how-it-works" className="text-app-accent underline underline-offset-4">answer-engine explanation</Link> and <Link to="/faq" className="text-app-accent underline underline-offset-4">FAQ</Link>. To request a correction, <Link to="/contact" className="text-app-accent underline underline-offset-4">contact us</Link> with the mode, date, exact question, answer, explanation and supporting source. Avoid posting today’s target publicly.
+          Further details are in the <Link to="/about" className="text-app-accent underline underline-offset-4">about &amp; sources page</Link>, <Link to="/how-it-works" className="text-app-accent underline underline-offset-4">answer-engine overview</Link>, <Link to="/guides" className="text-app-accent underline underline-offset-4">long-form geography guides</Link>, and <Link to="/faq" className="text-app-accent underline underline-offset-4">FAQ</Link>. Report data issues via <Link to="/contact" className="text-app-accent underline underline-offset-4">contact</Link>.
         </p>
       </section>
 

@@ -61,6 +61,25 @@ function cleanBorderList(bordersStr?: string | number): string {
 
 
 
+const FALLBACK_SUMMARY_PREFIX = "Yesterday's Countrydle mystery country was";
+
+function isIndexableRecap(post: BlogPost | null): boolean {
+  if (!post) return false;
+  const reviewed = post.editorial_status === 'reviewed' && Boolean(post.reviewed_at) && Boolean(post.reviewer_name);
+  const bodyLength = post.content_markdown?.trim().length ?? 0;
+  const isFallbackSummary = (post.summary || '').startsWith(FALLBACK_SUMMARY_PREFIX);
+  return reviewed && bodyLength >= 600 && !isFallbackSummary;
+}
+
+function isInternalEditorialDebugNote(note: string | null | undefined): boolean {
+  if (!note) return false;
+  return (
+    note.includes('No human editorial review was recorded during generation') ||
+    note.includes('Automatically assembled template recap') ||
+    note.includes('No external source pages were fetched')
+  );
+}
+
 export default function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
   const [fetchedPost, setPost] = useState<BlogPost | null>(null);
@@ -103,8 +122,8 @@ export default function BlogPostPage() {
 
   const loadedPost = !loading && !error && loadedSlug === slug ? fetchedPost : null;
   const quizNeedsRepair = loadedPost?.deduction_masterclass?.quiz?.status === 'needs-editorial-repair';
-  const reviewed = loadedPost?.editorial_status === 'reviewed' && !!loadedPost?.reviewed_at && !!loadedPost?.reviewer_name;
-  const eligibleForAds = reviewed && !quizNeedsRepair;
+  const indexableRecap = isIndexableRecap(loadedPost);
+  const eligibleForAds = indexableRecap && !quizNeedsRepair;
   useEffect(() => {
     setPageEditorialEligibility(eligibleForAds);
     return () => setPageEditorialEligibility(false);
@@ -113,6 +132,7 @@ export default function BlogPostPage() {
     title: `${loadedPost.title} (${loadedPost.country_name}, ${loadedPost.date}) | Countrydle`,
     description: `Past-day recap for ${loadedPost.country_name} (${loadedPost.date}). ${loadedPost.summary || loadedPost.subtitle || 'Country-specific geography and deduction analysis.'}`,
     canonicalPath: `/blog/${encodeURIComponent(loadedPost.slug || loadedPost.date)}`,
+    noindex: !indexableRecap,
     article: {
       countryName: loadedPost.country_name,
       puzzleDate: loadedPost.date,
@@ -817,12 +837,16 @@ export function BlogArticle({ post, eligibleForAds = false, preview = false }: {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="font-semibold text-app-text">
-              {post.ai_assisted ? 'AI-assisted recap' : 'Countrydle recap'}
+              {reviewed ? 'Editorial geography recap' : 'Countrydle match recap'}
             </p>
             <p className="text-xs leading-5 text-app-text-muted">
-              {reviewed ? `Publication approved by ${post.reviewer_name} on ${post.reviewed_at}.` : 'No publication approval recorded.'}
+              {reviewed && post.reviewed_at
+                ? `Reviewed by ${post.reviewer_name} on ${formatBlogDate(post.reviewed_at.slice(0, 10))}.`
+                : "Daily match recap generated from verified game logs and Countrydle's local fact catalog."}
             </p>
-            {post.editorial_note && <p className="text-xs leading-5 text-app-text-muted">{post.editorial_note}</p>}
+            {post.editorial_note && !isInternalEditorialDebugNote(post.editorial_note) && (
+              <p className="text-xs leading-5 text-app-text-muted">{post.editorial_note}</p>
+            )}
           </div>
           <Link
             to="/about"
