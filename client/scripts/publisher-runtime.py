@@ -512,6 +512,14 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
                 except OSError:
                     self.respond(503, UNAVAILABLE)
                     return
+                if route.startswith("/blog/") and response_headers is None:
+                    if re.search(
+                        br'<meta\b[^>]*name=["\']robots["\'][^>]*content=["\'][^"\']*\bnoindex\b'
+                        br'|<meta\b[^>]*content=["\'][^"\']*\bnoindex\b[^>]*name=["\']robots["\']',
+                        payload,
+                        re.IGNORECASE,
+                    ):
+                        response_headers = {"X-Robots-Tag": "noindex, follow"}
             else:
                 # Nginx serves these in production; this also supports local HTTP smoke.
                 candidate = (state.assets / urllib.parse.unquote(path).lstrip("/")).resolve()
@@ -546,13 +554,7 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
                     except OSError:
                         self.respond(503, UNAVAILABLE)
                         return
-                    self.respond(
-            200,
-            payload,
-            content_type,
-            headers=response_headers,
-            cache_control="public, max-age=300, must-revalidate",
-        )
+                    self.respond(200, payload, content_type)
                     return
         self.respond(
             200,

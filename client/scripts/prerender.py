@@ -36,6 +36,36 @@ def configuration():
     return backend, public, timeout
 
 
+def capture_state_is_valid(route, state, posts):
+    valid = bool(
+        state.get("path") == route
+        and state.get("heading")
+        and len(state.get("text", "")) >= 160
+        and state.get("content", 0) >= 2
+        and state.get("title")
+        and state.get("description")
+        and state.get("canonical")
+    )
+    canonical_path = urllib.parse.urlsplit(state.get("canonical", "")).path or "/"
+    metadata = canonical_path == route and state.get("canonical") == state.get("ogUrl")
+    robots = state.get("robots", "")
+    empty_blog = route == "/blog" and not posts
+    indexable = bool(state.get("schema")) and "index" in robots and "noindex" not in robots
+    intentional_blog_noindex = route.startswith("/blog/") and "noindex" in robots and not state.get("schema")
+    robots_ok = ("noindex" in robots) if empty_blog else (indexable or intentional_blog_noindex)
+    valid = valid and metadata and robots_ok
+    if route == "/explore" or route.startswith("/blog"):
+        valid = valid and bool(state.get("ready"))
+        if route == "/blog":
+            valid = valid and (empty_blog or any(link == "/blog/" + slug for link in state.get("links", []) for slug in posts))
+        elif route.startswith("/blog/"):
+            post_meta = posts[route.removeprefix("/blog/")]
+            heading = state.get("heading", "")
+            country_name = post_meta.get("country_name") or ""
+            valid = valid and (post_meta["title"] in heading or (bool(country_name) and country_name in heading))
+    return valid
+
+
 def atomic_write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".publisher-", delete=False) as temporary:
@@ -317,19 +347,7 @@ class Browser:
                 state = result.get("result", {}).get("value", {})
                 if state.get("error") or server.failures:
                     raise runtime.PublisherError(f"Mandatory content failed while capturing {route}")
-                valid = state.get("path") == route and state.get("heading") and len(state.get("text", "")) >= 160 and state.get("content", 0) >= 2 and state.get("title") and state.get("description") and state.get("canonical")
-                canonical_path = urllib.parse.urlsplit(state.get("canonical", "")).path or "/"
-                metadata = canonical_path == route and state.get("canonical") == state.get("ogUrl")
-                empty_blog = route == "/blog" and not server.posts
-                indexable = state.get("schema") and "index" in state.get("robots", "") and "noindex" not in state.get("robots", "")
-                valid = valid and metadata and (("noindex" in state.get("robots", "")) if empty_blog else indexable)
-                if route == "/explore" or route.startswith("/blog"):
-                    valid = valid and state.get("ready")
-                    if route == "/blog":
-                        valid = valid and (empty_blog or any(link == "/blog/" + slug for link in state.get("links", []) for slug in server.posts))
-                    elif route.startswith("/blog/"):
-                        post_meta = server.posts[route.removeprefix("/blog/")]
-                        valid = valid and (post_meta["title"] in state.get("heading", "") or post_meta.get("country_name", "") in state.get("heading", ""))
+                valid = capture_state_is_valid(route, state, server.posts)
                 signature = json.dumps(state, sort_keys=True)
                 if valid and signature == previous:
                     if stable_since is not None and time.monotonic() - stable_since >= 0.5:

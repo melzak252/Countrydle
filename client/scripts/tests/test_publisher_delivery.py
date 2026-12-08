@@ -27,6 +27,7 @@ def load(name, filename):
 
 runtime = load("publisher-runtime", "publisher-runtime.py")
 sys.modules["publisher-runtime"] = runtime
+prerender = load("prerender_test", "prerender.py")
 capture = load("publisher_capture_test", "publisher-capture.py")
 HTML = '<!doctype html><html><head><title>Fixture factual page</title></head><body><main><h1>Fixture factual page</h1><p>' + ('Recorded geographical fixture facts. ' * 12) + '</p></main></body></html>'
 
@@ -187,6 +188,81 @@ class ArtifactFixture(ArtifactSetup, unittest.TestCase):
             self.assertEqual(request("/blog/one")[0], 404)
             self.assertEqual(request("/blog/2020-01-02")[0], 404)
             self.assertEqual(request("/")[0], 200)
+
+
+    def test_reviewed_short_blog_html_noindex_meta_emits_x_robots_tag(self):
+        self.posts = {"two": post("two", 2, reviewed=True)}
+        release = self.release()
+        noindex_html = HTML.replace(
+            "<head>",
+            '<head><meta name="robots" content="noindex, follow">',
+        )
+        runtime.output_file(release, "/blog/two").write_text(noindex_html)
+        manifest = json.loads((release / runtime.MANIFEST).read_text())
+        manifest["routes"]["/blog/two"]["sha256"] = hashlib.sha256(noindex_html.encode()).hexdigest()
+        (release / runtime.MANIFEST).write_text(json.dumps(manifest))
+        self.state.current = None
+        self.state.manifest = None
+        self.refresh()
+        with self.http() as request:
+            status, headers, _body = request("/blog/two")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("X-Robots-Tag"), "noindex, follow")
+
+    def test_prerender_accepts_intentional_noindex_blog_post_only(self):
+        posts = {"one": {**post("one", 1, reviewed=False), "country_name": "Benin"}}
+        base = {
+            "path": "/blog/one",
+            "heading": "one recap",
+            "text": "Recorded geographical fixture facts. " * 6,
+            "content": 4,
+            "title": "one | Countrydle",
+            "description": "Past-day recap",
+            "canonical": "https://countrydle.online/blog/one",
+            "ogUrl": "https://countrydle.online/blog/one",
+            "ready": True,
+        }
+        self.assertTrue(
+            prerender.capture_state_is_valid(
+                "/blog/one",
+                {**base, "robots": "noindex, follow", "schema": False},
+                posts,
+            )
+        )
+        self.assertFalse(
+            prerender.capture_state_is_valid(
+                "/blog/one",
+                {**base, "robots": "noindex, follow", "schema": False, "ready": False},
+                posts,
+            )
+        )
+        self.assertTrue(
+            prerender.capture_state_is_valid(
+                "/blog/one",
+                {**base, "robots": "index, follow", "schema": True},
+                posts,
+            )
+        )
+        guides_state = {
+            **base,
+            "path": "/guides",
+            "canonical": "https://countrydle.online/guides",
+            "ogUrl": "https://countrydle.online/guides",
+        }
+        self.assertFalse(
+            prerender.capture_state_is_valid(
+                "/guides",
+                {**guides_state, "robots": "noindex, follow", "schema": False},
+                posts,
+            )
+        )
+        self.assertTrue(
+            prerender.capture_state_is_valid(
+                "/guides",
+                {**guides_state, "robots": "index, follow", "schema": True},
+                posts,
+            )
+        )
 
 
     def test_all_metadata_changes_invalidate_not_only_update_timestamp(self):
