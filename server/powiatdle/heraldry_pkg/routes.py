@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import asyncio
+import os
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -12,7 +14,13 @@ from db import get_db
 from db.models.user import User
 from powiatdle import flag_catalog, heraldry_daily
 from powiatdle.heraldry_pkg.asset_routes import register_asset_routes
-from powiatdle.heraldry_pkg.assets import asset_url, reconstruct_guesses, source_attribution
+from powiatdle.heraldry_pkg.assets import (
+    asset_url,
+    get_daily_herb_preview,
+    is_daily_herb_preview_cached,
+    reconstruct_guesses,
+    source_attribution,
+)
 from powiatdle.heraldry_pkg.catalog import (
     bearing_between,
     distance_between,
@@ -48,6 +56,24 @@ router = APIRouter(prefix="/heraldry", tags=["powiat-heraldry"])
 router.include_router(quiz_router)
 flag_router = APIRouter(prefix="/flags", tags=["powiat-flags"])
 regional_router = APIRouter(prefix="/regional-symbols/{scope}/{mode}", tags=["regional-symbols"])
+
+
+def _warm_preview_quietly(target_id: int, target_name: str) -> None:
+    try:
+        facade_attr("get_daily_herb_preview", get_daily_herb_preview)(target_id, target_name)
+    except Exception:
+        pass
+
+
+def _schedule_coat_preview_warm(target_id: int, target_name: str, mode: str, scope: str) -> None:
+    if os.environ.get("PYTEST_CURRENT_TEST") or scope != "county" or mode != "coat":
+        return
+    try:
+        if is_daily_herb_preview_cached(target_id):
+            return
+        asyncio.create_task(asyncio.to_thread(_warm_preview_quietly, target_id, target_name))
+    except Exception:
+        pass
 
 
 @router.get("/counties", response_model=List[PowiatHeraldryItem])
@@ -177,6 +203,7 @@ async def get_challenge(
                     )
                     source_attr = source_attribution(mode, target, scope)
 
+                _schedule_coat_preview_warm(target["id"], target["name"], mode, scope)
                 return PowiatHeraldryChallenge(
                     seed=effective_seed,
                     is_daily=is_daily,
@@ -207,6 +234,7 @@ async def get_challenge(
         "guesses": [],
     }
     fresh_token = encrypt_session_token(fresh_payload)
+    _schedule_coat_preview_warm(target_id, target_county["name"], mode, scope)
 
     return PowiatHeraldryChallenge(
         seed=effective_seed,

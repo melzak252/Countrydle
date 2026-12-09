@@ -118,6 +118,19 @@ async def purge_old_fallback_answers():
         await session.commit()
 
 
+async def prewarm_daily_heraldry():
+    import asyncio
+    import os
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    try:
+        from powiatdle.heraldry import prewarm_daily_heraldry_assets
+        summary = await asyncio.to_thread(prewarm_daily_heraldry_assets, days_ahead=7)
+        logging.info("Heraldry daily prewarm complete: %s", summary)
+    except Exception as e:
+        logging.error(f"Error prewarming daily heraldry assets: {e}", exc_info=True)
+
+
 scheduler = AsyncIOScheduler()
 scheduler.add_job(generate_day_countries, CronTrigger(hour=0, minute=0))
 scheduler.add_job(check_streaks, CronTrigger(hour=0, minute=0))
@@ -125,3 +138,4 @@ scheduler.add_job(generate_yesterday_blog_post, CronTrigger(hour=0, minute=5))
 scheduler.add_job(run_generate_continental_days, CronTrigger(hour=0, minute=0))
 scheduler.add_job(generate_day_flags, CronTrigger(hour=0, minute=0))
 scheduler.add_job(purge_old_fallback_answers, CronTrigger(hour=0, minute=10, timezone="UTC"))
+scheduler.add_job(prewarm_daily_heraldry, CronTrigger(hour=0, minute=5, timezone="UTC"))

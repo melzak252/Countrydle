@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -12,10 +13,26 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
+import httpx
+
 from powiatdle.heraldry_pkg.catalog import clean_html
 from powiatdle.heraldry_pkg.schemas import facade_attr
 
 USER_AGENT = "CountrydleHeraldryBot/1.0 (https://countrydle.com; heraldry@countrydle.com)"
+_HTTP_CLIENT_LOCK = threading.Lock()
+_HTTP_CLIENT: httpx.Client | None = None
+
+
+def _get_http_client() -> httpx.Client:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None:
+        with _HTTP_CLIENT_LOCK:
+            if _HTTP_CLIENT is None:
+                _HTTP_CLIENT = httpx.Client(
+                    follow_redirects=True,
+                    limits=httpx.Limits(max_connections=16, max_keepalive_connections=8),
+                )
+    return _HTTP_CLIENT
 
 
 def _svg_absolute_length(value: str) -> Optional[float]:
@@ -137,27 +154,22 @@ def fetch_url(
     max_redirects: int = 5,
     timeout: float = 15.0,
 ) -> bytes:
-    current_url = url
-    for _ in range(max_redirects):
-        req = urllib.request.Request(current_url, headers={"User-Agent": user_agent})
-
-        class StopRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, req, fp, code, msg, headers, newurl):
-                return None
-
-        opener = urllib.request.build_opener(StopRedirect)
-        try:
-            with opener.open(req, timeout=timeout) as resp:
-                return resp.read()
-        except urllib.error.HTTPError as e:
-            if e.code in (301, 302, 303, 307, 308):
-                location = e.headers.get("Location")
-                if not location:
-                    raise
-                current_url = urllib.parse.urljoin(current_url, location)
-                continue
-            raise
-    raise RuntimeError("Too many redirects")
+    client = _get_http_client()
+    try:
+        response = client.get(
+            url,
+            headers={"User-Agent": user_agent},
+            timeout=timeout,
+            follow_redirects=max_redirects > 0,
+        )
+        if len(response.history) > max_redirects:
+            raise RuntimeError("Too many redirects")
+        response.raise_for_status()
+        return response.content
+    except httpx.TooManyRedirects as exc:
+        raise RuntimeError("Too many redirects") from exc
+    except httpx.HTTPError as exc:
+        raise OSError(f"HTTP fetch failed for {url}: {exc}") from exc
 
 
 def _extract_wiki_fallback_coat_filename(wiki_title: str, page: dict) -> Optional[str]:

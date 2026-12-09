@@ -53,7 +53,7 @@ test('result dashboard shows three ordered next-game links between the divider a
 
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/flagdle',
-      '/flag-shades',
+      '/powiat-map-quiz',
       '/us-state-map-quiz',
     ]);
     expect(markup.indexOf('aria-label="Next daily games"')).toBeLessThan(
@@ -123,8 +123,8 @@ test('daily quiz and heraldry activity demotes played games, but opening a heral
       getNextDailyGames('/game', today, DAILY_MODE_POOL.length).map((item) => item.path);
 
     expect(recommendations().slice(0, 6)).toEqual([
-      '/flagdle', '/flag-shades', '/us-state-map-quiz',
-      '/powiat-map-quiz', '/herby-powiatow', '/map-quiz/england-counties',
+      '/flagdle', '/powiat-map-quiz', '/us-state-map-quiz',
+      '/herby-powiatow', '/flag-shades', '/map-quiz/england-counties',
     ]);
 
     // Unplayed London Boroughs stays below County Coats of Arms

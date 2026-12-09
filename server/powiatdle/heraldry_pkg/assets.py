@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
 import io
@@ -10,6 +11,7 @@ import json
 import logging
 import re
 import threading
+import time
 import urllib.parse
 from functools import lru_cache
 from pathlib import Path
@@ -20,9 +22,11 @@ from PIL import Image
 
 from powiatdle import flag_catalog
 from powiatdle.heraldry_pkg.catalog import (
+    get_all_counties,
     get_heraldry_filename,
     get_herb_cache_dir,
     heraldry_cache_path,
+    select_target,
 )
 from powiatdle.heraldry_pkg.schemas import (
     PowiatHeraldrySourceAttribution,
@@ -118,23 +122,50 @@ def cached_heraldry_source(path: Path, identity: tuple[int, int, int, int, int])
     return metadata.get("filename")
 
 
+@lru_cache(maxsize=64)
+def _read_preview_webp(path: Path, mtime_ns: int, size: int) -> bytes:
+    return path.read_bytes()
+
+
+def _resolve_preview_filename(powiat_id: int) -> tuple[Path, Optional[str]]:
+    root = facade_attr("get_herb_cache_dir", get_herb_cache_dir)()
+    cache_file = heraldry_cache_path(root, powiat_id)
+    try:
+        stat = cache_file.stat()
+        identity = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        filename = cached_heraldry_source(cache_file, identity)
+    except (OSError, ValueError, KeyError, TypeError):
+        filename = None
+    filename = filename or facade_attr("get_heraldry_filename", get_heraldry_filename)(powiat_id)
+    return root, filename if isinstance(filename, str) and filename else None
+
+
+def is_daily_herb_preview_cached(powiat_id: int) -> bool:
+    root, filename = _resolve_preview_filename(powiat_id)
+    if not filename:
+        return False
+    source_key = hashlib.sha256(filename.encode("utf-8")).hexdigest()[:16]
+    path = root / "thumbs" / f"daily_512_{powiat_id}_{source_key}.webp"
+    try:
+        stat = path.stat()
+        if stat.st_size < 20:
+            return False
+        data = _read_preview_webp(path, stat.st_mtime_ns, stat.st_size)
+        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    except OSError:
+        return False
+
+
 def get_daily_herb_preview(powiat_id: int, powiat_name: str) -> tuple[bytes, str]:
     """Cache a bounded rendition from the same source as the original and its credit."""
     with daily_preview_lock(powiat_id):
-        root = facade_attr("get_herb_cache_dir", get_herb_cache_dir)()
-        cache_file = heraldry_cache_path(root, powiat_id)
-        try:
-            stat = cache_file.stat()
-            identity = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
-            filename = cached_heraldry_source(cache_file, identity)
-        except (OSError, ValueError, KeyError, TypeError):
-            filename = None
-        filename = filename or facade_attr("get_heraldry_filename", get_heraldry_filename)(powiat_id)
-        if isinstance(filename, str) and filename:
+        root, filename = _resolve_preview_filename(powiat_id)
+        if filename:
             source_key = hashlib.sha256(filename.encode("utf-8")).hexdigest()[:16]
             path = root / "thumbs" / f"daily_512_{powiat_id}_{source_key}.webp"
             try:
-                data = path.read_bytes()
+                stat = path.stat()
+                data = _read_preview_webp(path, stat.st_mtime_ns, stat.st_size)
                 if len(data) >= 20 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
                     return data, "image/webp"
             except OSError:
@@ -154,6 +185,65 @@ def get_daily_herb_preview(powiat_id: int, powiat_name: str) -> tuple[bytes, str
             except (OSError, ValueError, RuntimeError) as exc:
                 logger.warning("Daily thumbnail unavailable for powiat %s: %s", powiat_id, exc)
         return facade_attr("get_or_fetch_herb_svg", get_or_fetch_herb_svg)(powiat_id, powiat_name), "image/svg+xml"
+
+
+def prewarm_daily_heraldry_assets(
+    days_ahead: int = 7,
+    include_svg: bool = True,
+    delay_seconds: float = 0.25,
+) -> dict[str, int]:
+    """Best-effort cache warm for upcoming daily coat previews and full SVGs."""
+    counts = {"checked": 0, "previews_warmed": 0, "svgs_warmed": 0, "errors": 0}
+    try:
+        counties = facade_attr("get_all_counties", get_all_counties)()
+    except Exception as exc:
+        logger.warning("Skipping heraldry prewarm; counties catalog unavailable: %s", exc)
+        counts["errors"] += 1
+        return counts
+    if not counties:
+        return counts
+
+    today = datetime.now(timezone.utc).date()
+    root = facade_attr("get_herb_cache_dir", get_herb_cache_dir)()
+    seen_ids: set[int] = set()
+    for offset in range(max(0, days_ahead) + 1):
+        day = today + timedelta(days=offset)
+        target = select_target(counties, f"daily-{day.isoformat()}", "coat")
+        cid = target["id"]
+        cname = target["name"]
+        if cid in seen_ids:
+            continue
+        seen_ids.add(cid)
+        counts["checked"] += 1
+
+        if not is_daily_herb_preview_cached(cid):
+            try:
+                facade_attr("get_daily_herb_preview", get_daily_herb_preview)(cid, cname)
+                counts["previews_warmed"] += 1
+            except Exception as exc:
+                counts["errors"] += 1
+                logger.warning("Prewarm preview failed for powiat %s (%s): %s", cid, cname, exc)
+            if delay_seconds > 0:
+                time.sleep(delay_seconds)
+
+        if include_svg:
+            cache_file = heraldry_cache_path(root, cid)
+            has_svg = False
+            try:
+                read_heraldry_cache(cache_file)
+                has_svg = True
+            except (OSError, ValueError, KeyError, TypeError):
+                has_svg = False
+            if not has_svg:
+                try:
+                    facade_attr("get_or_fetch_herb_svg", get_or_fetch_herb_svg)(cid, cname)
+                    counts["svgs_warmed"] += 1
+                except Exception as exc:
+                    counts["errors"] += 1
+                    logger.warning("Prewarm SVG failed for powiat %s (%s): %s", cid, cname, exc)
+                if delay_seconds > 0:
+                    time.sleep(delay_seconds)
+    return counts
 
 
 def get_source_attribution(

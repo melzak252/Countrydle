@@ -103,3 +103,64 @@ async def test_warm_preview_reuses_source_identity_and_invalidates_on_original_r
     heraldry.write_heraldry_cache(cache, svg, {'filename': 'Other.svg', 'attribution': {}})
     monkeypatch.setattr(heraldry, 'fetch_url', fetch)
     assert_color(await async_client.get('/powiatdle/heraldry/coat-asset', params={'token': token}), 2)
+
+
+def test_prewarm_daily_heraldry_assets_warms_upcoming_days_and_skips_cached(monkeypatch, tmp_path):
+    from powiatdle import heraldry
+    from powiatdle.heraldry_pkg import assets as heraldry_assets
+
+    heraldry_assets._read_preview_webp.cache_clear()
+    counties = [
+        {'id': 11, 'name': 'Powiat A'},
+        {'id': 12, 'name': 'Powiat B'},
+        {'id': 13, 'name': 'Powiat C'},
+    ]
+    fetched_thumbs = []
+    monkeypatch.setattr(heraldry, 'get_all_counties', lambda: counties)
+    monkeypatch.setattr(heraldry, 'get_herb_cache_dir', lambda: tmp_path)
+    monkeypatch.setattr(heraldry, 'get_heraldry_filename', lambda cid: f'Coat_{cid}.svg')
+
+    def fake_fetch(url):
+        fetched_thumbs.append(url)
+        if 'Coat_12.svg' in url:
+            raise OSError('transient upstream timeout')
+        return colored_png('green')
+
+    monkeypatch.setattr(heraldry, 'fetch_url', fake_fetch)
+    monkeypatch.setattr(
+        heraldry,
+        'resolve_and_fetch_heraldry',
+        lambda name, fn: (b'<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>', {'filename': fn, 'attribution': {'title': name}}),
+    )
+
+    first = heraldry.prewarm_daily_heraldry_assets(days_ahead=3, include_svg=True, delay_seconds=0)
+    assert first['checked'] >= 1
+    assert first['previews_warmed'] >= 1
+    assert first['svgs_warmed'] >= 1
+    assert first['errors'] == 0
+
+    calls_after_first = len(fetched_thumbs)
+    for county in counties:
+        if f'Coat_{county["id"]}.svg' in ''.join(fetched_thumbs) and county['id'] != 12:
+            assert heraldry.is_daily_herb_preview_cached(county['id']) is True
+
+    # Repeat run must hit disk/LRU cache for warmed previews and cached SVGs without re-fetching Coat_11/13.
+    second = heraldry.prewarm_daily_heraldry_assets(days_ahead=3, include_svg=True, delay_seconds=0)
+    non_failing_second_calls = [u for u in fetched_thumbs[calls_after_first:] if 'Coat_12.svg' not in u]
+    assert non_failing_second_calls == []
+    assert second['svgs_warmed'] == 0
+
+
+def test_fetch_url_maps_httpx_errors_to_oserror(monkeypatch):
+    import httpx
+    from powiatdle.heraldry_pkg import wikimedia
+
+    class FailingClient:
+        def get(self, url, **_kwargs):
+            req = httpx.Request('GET', url)
+            resp = httpx.Response(503, request=req)
+            raise httpx.HTTPStatusError('503 Service Unavailable', request=req, response=resp)
+
+    monkeypatch.setattr(wikimedia, '_get_http_client', lambda: FailingClient())
+    with pytest.raises(OSError):
+        wikimedia.fetch_url('https://commons.wikimedia.org/wiki/Special:FilePath/Test.svg')

@@ -211,6 +211,41 @@ function CountyHeraldryGame({ flags, scope }: { flags: boolean; scope?: Regional
     setZoomLevel(1);
   }, [resolvedCoatUrl]);
 
+  const applyChallengeState = useCallback(
+    (ch: PowiatHeraldryChallenge, targetMode: GameMode, preserveCoatUrl = false) => {
+      setChallenge((prev) => {
+        if (
+          preserveCoatUrl &&
+          prev &&
+          prev.seed === ch.seed &&
+          prev.date === ch.date &&
+          prev.coat_asset_url
+        ) {
+          return { ...ch, coat_asset_url: prev.coat_asset_url };
+        }
+        return ch;
+      });
+      if (targetMode === 'daily' && ch.date && ch.token) {
+        try {
+          localStorage.setItem(`${tokenPrefix}${ch.date}`, ch.token);
+        } catch {
+          // ignore
+        }
+      }
+      setGuesses(ch.guesses || []);
+      if (targetMode === 'daily' && !scope && !flags && ch.date && (ch.guesses?.length || ch.is_game_over)) {
+        recordDailyPlay('county_coats', ch.date);
+      }
+      setIsGameOver(Boolean(ch.is_game_over));
+      setWon(Boolean(ch.won));
+      setRegistrationPlates(ch.registration_plates || null);
+      setTargetPowiat(ch.target_powiat || null);
+      setAttribution(ch.source_attribution || null);
+      setShowResultsModal(Boolean(ch.is_game_over));
+    },
+    [tokenPrefix, scope, flags]
+  );
+
   // Load challenge
   const loadChallenge = useCallback(
     async (targetMode: GameMode, customSeed?: string) => {
@@ -223,47 +258,28 @@ function CountyHeraldryGame({ flags, scope }: { flags: boolean; scope?: Regional
       try {
         if (targetMode === 'daily') {
           const savedToken = getStoredDailyToken(tokenPrefix);
-          let ch = await service.getChallenge(
+          const ch = await service.getChallenge(
             savedToken ? { token: savedToken } : undefined
           );
           if (request !== challengeRequest.current) return;
+          applyChallengeState(ch, 'daily');
+          setIsLoading(false);
           if (isAuthenticated && ch.ranked) {
-            try { ch = await service.sync(); }
-            catch { toast.error('Could not sync your daily result to your account. Try reloading.'); }
-          }
-          if (request !== challengeRequest.current) return;
-          setChallenge(ch);
-          if (ch.date && ch.token) {
             try {
-              localStorage.setItem(`${tokenPrefix}${ch.date}`, ch.token);
+              const synced = await service.sync();
+              if (request !== challengeRequest.current) return;
+              applyChallengeState(synced, 'daily', true);
             } catch {
-              // ignore
+              if (request === challengeRequest.current) {
+                toast.error('Could not sync your daily result to your account. Try reloading.');
+              }
             }
-          }
-          setGuesses(ch.guesses || []);
-          if (!scope && !flags && ch.date && (ch.guesses?.length || ch.is_game_over)) {
-            recordDailyPlay('county_coats', ch.date);
-          }
-          setIsGameOver(Boolean(ch.is_game_over));
-          setWon(Boolean(ch.won));
-          setRegistrationPlates(ch.registration_plates || null);
-          setTargetPowiat(ch.target_powiat || null);
-          setAttribution(ch.source_attribution || null);
-          if (ch.is_game_over) {
-            setShowResultsModal(true);
           }
         } else {
           const seedParam = customSeed || `challenge-${Date.now()}`;
           const ch = await service.getChallenge({ seed: seedParam });
           if (request !== challengeRequest.current) return;
-          setChallenge(ch);
-          setGuesses([]);
-          setIsGameOver(false);
-          setWon(false);
-          setRegistrationPlates(null);
-          setTargetPowiat(null);
-          setAttribution(ch.source_attribution || null);
-          setShowResultsModal(false);
+          applyChallengeState(ch, 'challenge');
         }
       } catch (err) {
         if (request !== challengeRequest.current) return;
@@ -274,7 +290,7 @@ function CountyHeraldryGame({ flags, scope }: { flags: boolean; scope?: Regional
         if (request === challengeRequest.current) setIsLoading(false);
       }
     },
-    [isAuthenticated, service, tokenPrefix, flags, noun]
+    [isAuthenticated, service, tokenPrefix, flags, noun, applyChallengeState]
   );
 
   // Initial load
@@ -730,6 +746,8 @@ function CountyHeraldryGame({ flags, scope }: { flags: boolean; scope?: Regional
                     ? `${resolvedCoatUrl}${resolvedCoatUrl.includes('?') ? '&' : '?'}retry=${retryNonce}`
                     : resolvedCoatUrl
                 }
+                fetchPriority="high"
+                decoding="async"
                 alt={
                   targetPowiat
                     ? `${flags ? 'Flag' : 'Coat of arms'} of ${targetPowiat.name}`

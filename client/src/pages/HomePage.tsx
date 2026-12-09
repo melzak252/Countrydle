@@ -12,14 +12,20 @@ import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 
 const SpinningGlobe = lazy(() => import('../components/SpinningGlobe'));
 
-const FEATURED_EXTRA_GAMES: { path: string; name: string; geography: CatalogGeography }[] = [
-  { path: MAP_QUIZ_PATHS.powiaty, name: 'Powiat Map Quiz', geography: 'poland' },
-  { path: '/map-border-hop?mode=powiaty', name: 'Map Border Hop · Powiaty', geography: 'poland' },
-  { path: '/herby-powiatow', name: 'County Coats of Arms', geography: 'poland' },
-  { path: '/quiz-herbow', name: 'Coats of Arms Quiz', geography: 'poland' },
-];
+const primaryByPath = new Map(primaryGames.map((game) => [game.path, game]));
+const featuredGame = (path: string, name: string, geography: CatalogGeography) =>
+  primaryByPath.get(path) ?? { path, name, geography };
 
-const FEATURED_GAMES = [...primaryGames, ...FEATURED_EXTRA_GAMES];
+const FEATURED_GAMES = [
+  featuredGame('/game', 'Countrydle', 'worldwide'),
+  featuredGame('/flagdle', 'Flagdle', 'worldwide'),
+  featuredGame('/flag-shades', 'Flag Shades', 'worldwide'),
+  featuredGame(MAP_QUIZ_PATHS.powiaty, 'Powiat Map Quiz', 'poland'),
+  featuredGame(MAP_QUIZ_PATHS.us_states, 'US State Map Quiz', 'united-states'),
+  featuredGame('/herby-powiatow', 'County Coats of Arms', 'poland'),
+  featuredGame('/us-states', 'US Statedle', 'united-states'),
+  featuredGame('/quiz-herbow', 'Coats of Arms Quiz', 'poland'),
+];
 
 const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string }> = {
   '/game': { tag: '10 questions · 3 guesses', summary: 'Ask yes-or-no questions to uncover today’s secret country.', stripe: 'border-t-[#2a5942]' },
@@ -27,15 +33,16 @@ const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: str
   '/flag-shades': { tag: 'Grayscale challenge', summary: 'Recognize the flag from proportions and luminance alone.', stripe: 'border-t-[#355c7d]' },
   '/us-states': { tag: '8 questions · 3 guesses', summary: 'Deduce today’s hidden US state on the map.', stripe: 'border-t-[#9a6b2f]' },
   [MAP_QUIZ_PATHS.powiaty]: { tag: 'Daily · 10 powiats', summary: 'Click each named Polish county directly on the interactive map.', stripe: 'border-t-[#2a5942]' },
-  '/map-border-hop?mode=powiaty': { tag: 'Border chain', summary: 'Travel from county to county across Poland by typing neighboring powiats.', stripe: 'border-t-[#355c7d]' },
+  [MAP_QUIZ_PATHS.us_states]: { tag: 'Daily · 10 states', summary: 'Click each named US state directly on the interactive map.', stripe: 'border-t-[#355c7d]' },
   '/herby-powiatow': { tag: 'Daily heraldry', summary: 'Deduce today’s Polish county from its verified coat of arms.', stripe: 'border-t-[#9a6b2f]' },
   '/quiz-herbow': { tag: 'All 380 counties', summary: 'Identify every Polish county coat of arms in a full visual grid quiz.', stripe: 'border-t-[#a84436]' },
 };
 
 const QUICK_OTHER_MODES: { path: string; name: string; tag: string; geography: CatalogGeography }[] = [
+  { path: '/map-quiz/england-counties', name: 'English Counties Map Quiz', tag: 'Click English counties', geography: 'uk' },
+  { path: '/map-quiz/london-boroughs', name: 'London Boroughs Map Quiz', tag: 'Click London boroughs', geography: 'uk' },
+  { path: '/map-border-hop?mode=powiaty', name: 'Map Border Hop · Powiaty', tag: 'Polish county chains', geography: 'poland' },
   { path: '/wojewodztwa', name: 'Województwodle', tag: '16 Polish regions', geography: 'poland' },
-  { path: MAP_QUIZ_PATHS.us_states, name: 'US State Map Quiz', tag: 'Click US states', geography: 'united-states' },
-  { path: '/map-border-hop?mode=us_states', name: 'Map Border Hop · US', tag: 'US state chains', geography: 'united-states' },
   { path: '/border-hop', name: 'Border Hop', tag: 'Follow land borders', geography: 'worldwide' },
   { path: '/flagi-powiatow', name: 'County Flags', tag: 'Daily Polish flags', geography: 'poland' },
 ];
