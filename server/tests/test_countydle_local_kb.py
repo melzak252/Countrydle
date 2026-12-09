@@ -471,3 +471,31 @@ def test_countydle_local_kb_questions_en_and_pl(target_county, question, ast, ex
     assert result is not None
     assert result.answer is expected
     assert result.explanation
+
+
+@pytest.mark.parametrize(
+    ("target_county", "question", "expected"),
+    [
+        ("Kent", "is the area south england", True),
+        ("Cornwall", "is the area southern", True),
+        ("Lancashire", "is the area northern", True),
+        ("Lancashire", "is it northern", True),
+        ("Cumbria", "is it north", True),
+        ("Norfolk", "polnocna anglia", False),
+        ("Cumbria", "w polnocnej angli", True),
+        ("Warwickshire", "is this country located in central england", True),
+        ("Oxfordshire", "does the area end in shire", True),
+        ("Essex", "does the area end in shire", False),
+        ("South Yorkshire", "south yorkshire", True),
+        ("Essex", "essex", True),
+    ],
+)
+def test_countydle_production_rejected_questions_compile_and_execute(target_county, question, expected):
+    from local_kb_question import analyze_question
+
+    plan = analyze_question(question, LOCAL_CONFIG, use_cache=False)
+    assert plan.valid is True
+    assert plan.supported is True
+    result = execute_plan(LOCAL_CONFIG, target_county, plan)
+    assert result is not None
+    assert result.answer is expected

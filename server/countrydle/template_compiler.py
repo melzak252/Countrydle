@@ -627,9 +627,16 @@ def compile_template_plan(
     if re.fullmatch(r"(?:is (?:it|the country|this country) an island(?: country)?|is island)", q):
         return [_node("equals", "is_island", True)], "Is the country an island country?"
     if re.fullmatch(
-        r"(?:does (?:it|the country|this country) have (?:a )?coastline|has coast|has sea|is (?:it )?coastal)", q,
+        r"(?:does (?:it|the country|this country) have (?:a )?coastline|has coast|has sea|is (?:it )?coastal"
+        r"|(?:does (?:it|the country|this country) )?border(?:s)? with (?:a |the )?sea)",
+        q,
     ):
         return [_node("exists", "water_access")], "Does the country have a coastline?"
+    if re.fullmatch(
+        r"(?:does (?:it|the country|this country) )?border(?:s)? with (?:an |the )?ocean",
+        q,
+    ):
+        return [_node("contains", "water_access", "Ocean")], "Does the country have access to the ocean?"
     if re.fullmatch(r"is (?:it|the country|this country) land[- ]?locked", q):
         return [_node("exists", "marine_access"), {"operator": "not", "args": [0]}], "Is the country landlocked?"
     continent_of = re.fullmatch(

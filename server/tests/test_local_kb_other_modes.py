@@ -1046,3 +1046,25 @@ def test_wojewodztwo_warminsko_mazurskie_matches_english_or_query():
     assert result is not None
     assert result.answer is True
     assert "Warmińsko-Mazurskie" in result.explanation or "Warmian-Masurian" in result.explanation
+
+
+@pytest.mark.parametrize(
+    ("target_entity", "alias_label", "expected"),
+    [
+        ("Zachodniopomorskie", "northwestern Poland", True),
+        ("Małopolskie", "southern Poland", True),
+        ("Mazowieckie", "middle part of Poland", True),
+        ("Podlaskie", "northeastern Poland", True),
+        ("Lubelskie", "southeastern Poland", True),
+        ("Dolnośląskie", "southwestern Poland", True),
+        ("Pomorskie", "southern Poland", False),
+    ],
+)
+def test_voivodeship_english_directional_regional_labels(target_entity, alias_label, expected):
+    result = answer(
+        VOIVODESHIP_CONFIG,
+        target_entity,
+        contains(VOIVODESHIP_CONFIG, "regional_labels", alias_label),
+    )
+    assert result is not None
+    assert result.answer is expected

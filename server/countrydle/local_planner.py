@@ -30,7 +30,7 @@ APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent if (APP_DIR.parent / "data").exists() else APP_DIR.parents[1]
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 # Countrydle-only prompt/generation revision; shared contracts/modes keep PLANNER_VERSION.
-COUNTRYDLE_PROMPT_REVISION = "compact-v9-english-output-t1024"
+COUNTRYDLE_PROMPT_REVISION = "compact-v10-english-output-t1024"
 
 
 SUPPORTED_RELATIONS = [
@@ -121,6 +121,11 @@ subject refer to the hidden target. Descriptive fragments and conventional regio
 adjectives can be yes/no questions. The game supplies the target.
 A clear false or impossible proposition is still a valid yes/no question; never
 classify it as nonsense merely because its answer would be false.
+Never return route="clarify" when an unambiguous local interpretation exists (e.g.
+"Is it Nicaragua or anything south?" -> name == "Nicaragua" OR south_of(coordinates.latitude, Nicaragua.coordinates.latitude);
+"Does the letter in the name begin with K?" -> starts_with(name, "K")).
+A bare single country name or close misspelling (e.g. "Poland", "Brazi") is a valid
+identity question (target_country.name equals <literal>), preserving original spelling.
 
 Decide in this order:
 1. clarify + plan=null for unresolved relation/polarity/reference or criterion,

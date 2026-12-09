@@ -388,7 +388,7 @@ const createGameStore = (gameType: MapGameType) => {
             reportToken: question?.report_token ?? null,
           });
           set({ isLoading: false, pendingQuestion: null });
-          return false;
+          return true;
         }
         const { isGuest, dailyDate, gameState, questions, guesses, correctEntity, questionHighlights } = get();
         const nextHighlights = question.map_highlight

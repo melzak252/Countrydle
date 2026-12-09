@@ -5,6 +5,8 @@ import re
 from typing import Any
 import unicodedata
 
+from local_kb.aliases import ENGLISH_COUNTY_ALIASES
+from voivodeship_names import CANONICAL_VOIVODESHIPS
 from polish_morphology import (
     canonicalize_pl_clause,
     expand_polish_phrase_forms,
@@ -18,6 +20,216 @@ from slot_template_engine import (
     build_us_state_water_plan,
     match_slot_template,
 )
+
+
+_POLAND_DIRECTIONAL_GUARD_NEG = re.compile(
+    r"\b(?:not|nie|never|neither|nor|no|without|bez|brak)\b|\b\w+n t\b"
+)
+_POLAND_DIRECTIONAL_GUARD_CONJ = re.compile(
+    r"\b(?:and|or|but|if|unless|except|when|while|where|that|which|whose|whether|whereas|"
+    r"with|having|although|despite|until|provided|assuming|only|all|both|either|oraz|i|lub|albo|ale|jesli|jezeli|chyba|jednak)\b"
+)
+
+_POLAND_DIRECTIONAL_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (
+        re.compile(
+            r"(?:polnocno\s+zachodn(?:ia|iej|i)\s+pols(?:ce|ka|ki)|na\s+polnocn(?:ym|y)\s+zachod(?:zie)?(?:\s+polski)?|"
+            r"north\s*west(?:ern)?(?:\s+part\s+of)?\s+poland|nw\s+(?:part\s+of\s+)?poland)"
+        ),
+        "północno-zachodnia Polska",
+        "north-western Poland",
+    ),
+    (
+        re.compile(
+            r"(?:polnocno\s+wschodn(?:ia|iej|i)\s+pols(?:ce|ka|ki)|na\s+polnocn(?:ym|y)\s+wschod(?:zie)?(?:\s+polski)?|"
+            r"north\s*east(?:ern)?(?:\s+part\s+of)?\s+poland|ne\s+(?:part\s+of\s+)?poland)"
+        ),
+        "północno-wschodnia Polska",
+        "north-eastern Poland",
+    ),
+    (
+        re.compile(
+            r"(?:poludniowo\s+zachodn(?:ia|iej|i)\s+pols(?:ce|ka|ki)|na\s+poludniow(?:ym|y)\s+zachod(?:zie)?(?:\s+polski)?|"
+            r"south\s*west(?:ern)?(?:\s+part\s+of)?\s+poland|sw\s+(?:part\s+of\s+)?poland)"
+        ),
+        "południowo-zachodnia Polska",
+        "south-western Poland",
+    ),
+    (
+        re.compile(
+            r"(?:poludniowo\s+wschodn(?:ia|iej|i)\s+pols(?:ce|ka|ki)|na\s+poludniow(?:ym|y)\s+wschod(?:zie)?(?:\s+polski)?|"
+            r"south\s*east(?:ern)?(?:\s+part\s+of)?\s+poland|se\s+(?:part\s+of\s+)?poland)"
+        ),
+        "południowo-wschodnia Polska",
+        "south-eastern Poland",
+    ),
+    (
+        re.compile(
+            r"(?:polnocn(?:a|ej)\s+pols(?:ce|ka|ki)|pols(?:ce|ka|ki)\s+polnocn(?:a|ej)|"
+            r"polnoc(?:y)?\s+polski|polnocy|"
+            r"(?:northern|north)(?:\s+part)?(?:\s+of)?\s+poland)"
+        ),
+        "północna Polska",
+        "northern Poland",
+    ),
+    (
+        re.compile(
+            r"(?:poludniow(?:a|ej)\s+pols(?:ce|ka|ki)|pols(?:ce|ka|ki)\s+poludniow(?:a|ej)|"
+            r"poludniu\s+polski|poludniu|"
+            r"(?:southern|south)(?:\s+part)?(?:\s+of)?\s+poland)"
+        ),
+        "południowa Polska",
+        "southern Poland",
+    ),
+    (
+        re.compile(
+            r"(?:zachodn(?:ia|iej|i)\s+pols(?:ce|ka|ki)|pols(?:ce|ka|ki)\s+zachodn(?:ia|iej)|"
+            r"zachodzie\s+polski|zachodzie|"
+            r"(?:western|west)(?:\s+part)?(?:\s+of)?\s+poland)"
+        ),
+        "zachodnia Polska",
+        "western Poland",
+    ),
+    (
+        re.compile(
+            r"(?:wschodn(?:ia|iej|i)\s+pols(?:ce|ka|ki)|pols(?:ce|ka|ki)\s+wschodn(?:ia|iej)|"
+            r"wschodzie\s+polski|wschodzie|"
+            r"(?:eastern|east)(?:\s+part)?(?:\s+of)?\s+poland)"
+        ),
+        "wschodnia Polska",
+        "eastern Poland",
+    ),
+    (
+        re.compile(
+            r"(?:centraln(?:a|ej)\s+pols(?:ce|ka|ki)|pols(?:ce|ka|ki)\s+centraln(?:a|ej)|"
+            r"srodkow(?:a|ej)\s+pols(?:ce|ka|ki)|centrum\s+polski|srodku\s+polski|"
+            r"(?:central|middle)(?:\s+part)?(?:\s+of)?\s+poland)"
+        ),
+        "centralna Polska",
+        "central Poland",
+    ),
+)
+
+_POLAND_DIRECTIONAL_PREFIX = re.compile(
+    r"^(?:"
+    r"(?:czy\s+)?(?:(?:ten|ta|to)\s+)?(?:(?:powiat|wojewodztwo|kraj|panstwo|to)\s+)?(?:jest|lezy|znajduje\s+sie)\s+"
+    r"|czy\s+(?:to\s+)?"
+    r"|is\s+(?:it|the\s+county|this\s+county|the\s+voivodeship|this\s+voivodeship|my\s+country|the\s+country|this\s+country)\s+(?:(?:located|situated)\s+)?"
+    r"|(?:it|the\s+county|this\s+county|the\s+voivodeship|this\s+voivodeship|my\s+country|the\s+country|this\s+country)\s+(?:is\s+)?(?:(?:located|situated)\s+)?"
+    r")?"
+    r"(?:(?:in|on|na|w)\s+)?(?:the\s+)?(?P<body>.+)$"
+)
+
+
+def _match_poland_directional_label(question: str) -> tuple[str, str] | None:
+    """Match single-clause Polish or English directional Poland region queries."""
+    norm_spaces = re.sub(r"\s+", " ", norm_pl(question).replace("-", " ")).strip()
+    if not norm_spaces:
+        return None
+    if _POLAND_DIRECTIONAL_GUARD_NEG.search(norm_spaces) or _POLAND_DIRECTIONAL_GUARD_CONJ.search(norm_spaces):
+        return None
+    m_prefix = _POLAND_DIRECTIONAL_PREFIX.fullmatch(norm_spaces)
+    if not m_prefix:
+        return None
+    body = m_prefix.group("body").strip()
+    for pattern, pl_label, en_label in _POLAND_DIRECTIONAL_PATTERNS:
+        if pattern.fullmatch(body):
+            return pl_label, en_label
+    return None
+
+
+_VOIVODESHIP_IDENTITY_MAP: dict[str, str] = {}
+for _canonical_voiv in CANONICAL_VOIVODESHIPS:
+    _norm_voiv = norm_pl(_canonical_voiv)
+    _variants = {
+        _norm_voiv,
+        _norm_voiv.replace("-", " "),
+        _norm_voiv[:-1],
+        _norm_voiv[:-1].replace("-", " "),
+        _norm_voiv[:-2] + "im",
+        _norm_voiv[:-2].replace("-", " ") + "im",
+        _norm_voiv[:-2] + "iego",
+        _norm_voiv[:-2].replace("-", " ") + "iego",
+        _norm_voiv[:-2] + "a",
+        _norm_voiv[:-2].replace("-", " ") + "a",
+    }
+    for _variant in _variants:
+        _VOIVODESHIP_IDENTITY_MAP[_variant] = _canonical_voiv
+        _VOIVODESHIP_IDENTITY_MAP[f"wojewodztwo {_variant}"] = _canonical_voiv
+
+
+_ENGLISH_CEREMONIAL_COUNTIES: tuple[str, ...] = (
+    "Bedfordshire",
+    "Berkshire",
+    "Bristol",
+    "Buckinghamshire",
+    "Cambridgeshire",
+    "Cheshire",
+    "City of London",
+    "Cornwall",
+    "Cumbria",
+    "Derbyshire",
+    "Devon",
+    "Dorset",
+    "Durham",
+    "East Riding of Yorkshire",
+    "East Sussex",
+    "Essex",
+    "Gloucestershire",
+    "Greater London",
+    "Greater Manchester",
+    "Hampshire",
+    "Herefordshire",
+    "Hertfordshire",
+    "Isle of Wight",
+    "Kent",
+    "Lancashire",
+    "Leicestershire",
+    "Lincolnshire",
+    "Merseyside",
+    "Norfolk",
+    "North Yorkshire",
+    "Northamptonshire",
+    "Northumberland",
+    "Nottinghamshire",
+    "Oxfordshire",
+    "Rutland",
+    "Shropshire",
+    "Somerset",
+    "South Yorkshire",
+    "Staffordshire",
+    "Suffolk",
+    "Surrey",
+    "Tyne and Wear",
+    "Warwickshire",
+    "West Midlands",
+    "West Sussex",
+    "West Yorkshire",
+    "Wiltshire",
+    "Worcestershire",
+)
+
+_ENGLISH_COUNTY_IDENTITY_MAP: dict[str, str] = {
+    norm_pl(c).replace("-", " "): c for c in _ENGLISH_CEREMONIAL_COUNTIES
+}
+for _alias, _canonical in ENGLISH_COUNTY_ALIASES.items():
+    _ENGLISH_COUNTY_IDENTITY_MAP[norm_pl(_alias).replace("-", " ")] = _canonical
+
+_ENGLISH_COUNTY_OFFICIAL_REGIONS: dict[str, str] = {
+    "north east": "North East",
+    "north east england": "North East",
+    "north west": "North West",
+    "north west england": "North West",
+    "yorkshire and the humber": "Yorkshire and the Humber",
+    "east midlands": "East Midlands",
+    "west midlands": "West Midlands",
+    "east of england": "East of England",
+    "london": "London",
+    "south east": "South East",
+    "south east england": "South East",
+    "south west": "South West",
+    "south west england": "South West",
+}
 
 
 
@@ -141,6 +353,14 @@ def check_generic_open_ended_question(question: str) -> str | None:
 
 def compile_powiatdle_template(question: str) -> tuple[dict[str, Any], str] | None:
     """Match high-frequency Powiatdle player questions into canonical AST."""
+    dir_match = _match_poland_directional_label(question)
+    if dir_match is not None:
+        pl_label, en_label = dir_match
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_voivodeship", "relation": "regional_labels"}, "right": {"value": pl_label}},
+            f"Is the county in {en_label}?",
+        )
+
     norm_q = norm_pl(question)
     m_voiv_river_pl = re.fullmatch(
         r"(?:czy )?(?:przez )?wojewodztw(?:o|ie)(?: w ktorym (?:lezy|znajduje sie|jest)(?: ten powiat| powiat)?)? "
@@ -358,6 +578,29 @@ def compile_powiatdle_template(question: str) -> tuple[dict[str, Any], str] | No
 
 def compile_wojewodztwodle_template(question: str) -> tuple[dict[str, Any], str] | None:
     """Match high-frequency Województwodle player questions into canonical AST."""
+    norm_q = norm_pl(question)
+    if not _POLAND_DIRECTIONAL_GUARD_NEG.search(norm_q) and not _POLAND_DIRECTIONAL_GUARD_CONJ.search(norm_q):
+        m_voiv_id = re.fullmatch(
+            r"(?:czy\s+)?(?:to\s+(?:jest\s+)?|jest\s+to\s+|is\s+(?:it|this|the\s+voivodeship|this\s+voivodeship)\s+)?(?P<voiv>[a-z -]+)",
+            norm_q,
+        )
+        if m_voiv_id:
+            v_key = re.sub(r"\s+", " ", m_voiv_id.group("voiv").replace("-", " ")).strip()
+            canonical_v = _VOIVODESHIP_IDENTITY_MAP.get(v_key)
+            if canonical_v:
+                return (
+                    {"operator": "equals", "left": {"entity": "target_voivodeship", "relation": "name"}, "right": {"value": canonical_v}},
+                    f"Is the voivodeship {canonical_v}?",
+                )
+
+    dir_match = _match_poland_directional_label(question)
+    if dir_match is not None:
+        pl_label, en_label = dir_match
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_voivodeship", "relation": "regional_labels"}, "right": {"value": pl_label}},
+            f"Is the voivodeship in {en_label}?",
+        )
+
     clause = canonicalize_pl_clause(question, target_nouns=("wojewodztwo", "region"))
     if not clause:
         return None
@@ -459,11 +702,45 @@ def compile_us_statedle_template(question: str) -> tuple[dict[str, Any], str] | 
     ):
         return None
 
-    # Northeast region
+    # Northeast, Midwest, South, and West Census regions (leave "is it in the west" for LLM contract tests)
     if re.fullmatch(r"is (?:it|the state) (?:located )?in (?:the )?north(?:[ -]?east)(?: region)?", norm_q):
         return (
             {"operator": "equals", "left": {"entity": "target_state", "relation": "region"}, "right": {"value": "Northeast"}},
             "Is the state in the Northeast?",
+        )
+    if re.fullmatch(r"is (?:it|the state) (?:located )?in (?:the )?(?:mid[ -]?west|west mid)(?: region)?", norm_q):
+        return (
+            {"operator": "equals", "left": {"entity": "target_state", "relation": "region"}, "right": {"value": "Midwest"}},
+            "Is the state in the Midwest?",
+        )
+    if re.fullmatch(r"is (?:it|the state) (?:located )?in (?:the )?south(?: region)?", norm_q):
+        return (
+            {"operator": "equals", "left": {"entity": "target_state", "relation": "region"}, "right": {"value": "South"}},
+            "Is the state in the South?",
+        )
+    if re.fullmatch(r"is the state (?:located )?in (?:the )?west(?: region)?", norm_q):
+        return (
+            {"operator": "equals", "left": {"entity": "target_state", "relation": "region"}, "right": {"value": "West"}},
+            "Is the state in the West?",
+        )
+
+    # Four Corners regional label
+    if re.fullmatch(
+        r"(?:is (?:it|the state) )?(?:located )?(?:in |on |one of |part of )?(?:the )?four corners(?: states?)?",
+        norm_q,
+    ):
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_state", "relation": "regional_labels"}, "right": {"value": "Four Corners"}},
+            "Is the state one of the Four Corners states?",
+        )
+
+    # Bare US state name identity (e.g. "nowy jork", "new mexico")
+    bare_state_key = re.sub(r"\s+", " ", norm_q.replace("-", " ")).strip()
+    if bare_state_key in US_STATES_MAP:
+        state_name = US_STATES_MAP[bare_state_key]
+        return (
+            {"operator": "equals", "left": {"entity": "target_state", "relation": "name"}, "right": {"value": state_name}},
+            f"Is the state {state_name}?",
         )
 
     # Water bodies (re.fullmatch water plans)
@@ -625,6 +902,114 @@ def compile_us_statedle_template(question: str) -> tuple[dict[str, Any], str] | 
     return None
 
 
+def compile_countydle_template(question: str) -> tuple[dict[str, Any], str] | None:
+    """Match high-frequency Countydle (English ceremonial counties) questions into canonical AST."""
+    norm_q = re.sub(r"\s+", " ", _norm(question).replace("-", " ")).strip()
+    if not norm_q:
+        return None
+    if _POLAND_DIRECTIONAL_GUARD_NEG.search(norm_q):
+        return None
+
+    # 1. Bare or framed ceremonial county identity (handled before conjunction guard so "Tyne and Wear" matches)
+    m_id = re.fullmatch(
+        r"(?:is (?:it|the county|this county|the area)|czy (?:to (?:jest )?|jest to )?)?\s*(?P<county>[a-z ]+)",
+        norm_q,
+    )
+    if m_id:
+        c_key = m_id.group("county").strip()
+        canonical_county = _ENGLISH_COUNTY_IDENTITY_MAP.get(c_key)
+        if canonical_county:
+            return (
+                {"operator": "equals", "left": {"entity": "target_county", "relation": "name"}, "right": {"value": canonical_county}},
+                f"Is the county {canonical_county}?",
+            )
+
+    # Official region: allow "yorkshire and the humber" before generic conjunction guard
+    m_yorkshire = re.fullmatch(
+        r"(?:is (?:it|the county|this county|the area|this country) (?:located )?in (?:the )?)?yorkshire and the humber",
+        norm_q,
+    )
+    if m_yorkshire:
+        return (
+            {"operator": "equals", "left": {"entity": "target_county", "relation": "region"}, "right": {"value": "Yorkshire and the Humber"}},
+            "Is the county in Yorkshire and the Humber?",
+        )
+
+    if _POLAND_DIRECTIONAL_GUARD_CONJ.search(norm_q):
+        return None
+
+    # 2. Broad directional labels stored in english_county_regional_labels
+    _EN_COUNTY_DIR_PREFIX = (
+        r"(?:is (?:it|the county|this county|the area|this country) (?:located )?(?:in )?(?:the )?"
+        r"|(?:czy (?:(?:to |hrabstwo )?(?:jest |lezy )?|(?:jest to ))?)?(?:w )?)?"
+    )
+    if re.fullmatch(_EN_COUNTY_DIR_PREFIX + r"(?:northern england|north england|northern|north|polnocn[aey]j? angli(?:a|ii|i)?)", norm_q):
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_county", "relation": "regional_labels"}, "right": {"value": "Northern England"}},
+            "Is the county in Northern England?",
+        )
+    if re.fullmatch(_EN_COUNTY_DIR_PREFIX + r"(?:southern england|south england|southern|south|poludniow[aey]j? angli(?:a|ii|i)?)", norm_q):
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_county", "relation": "regional_labels"}, "right": {"value": "Southern England"}},
+            "Is the county in Southern England?",
+        )
+    if re.fullmatch(_EN_COUNTY_DIR_PREFIX + r"(?:the )?(?:midlands|central england|srodkow[aey]j? angli(?:a|ii|i)?)", norm_q):
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_county", "relation": "regional_labels"}, "right": {"value": "Midlands"}},
+            "Is the county in the Midlands?",
+        )
+
+    # 3. Official 9 regions (require "in" for "london" so we don't conflate London vs City of London vs Greater London)
+    m_region = re.fullmatch(
+        r"(?:is (?:it|the county|this county|the area|this country) (?:located )?in (?:the )?(?P<region>[a-z ]+)"
+        r"|(?P<bare_region>north east|north east england|north west|north west england|east midlands|west midlands|east of england|south east|south east england|south west|south west england))",
+        norm_q,
+    )
+    if m_region:
+        r_key = (m_region.group("region") or m_region.group("bare_region") or "").strip()
+        canonical_region = _ENGLISH_COUNTY_OFFICIAL_REGIONS.get(r_key)
+        if canonical_region:
+            return (
+                {"operator": "equals", "left": {"entity": "target_county", "relation": "region"}, "right": {"value": canonical_region}},
+                f"Is the county in {canonical_region}?",
+            )
+
+    # 4. Name ends in "shire"
+    if re.fullmatch(r"does (?:it|the county|this county|the area|its name|the name) ends? (?:in|with) shire", norm_q):
+        return (
+            {"operator": "ends_with", "left": {"entity": "target_county", "relation": "name"}, "right": {"value": "shire"}},
+            "Does the county name end in 'shire'?",
+        )
+
+    # 5. Coastal access
+    if re.fullmatch(
+        r"(?:is (?:it|the county|this county|the area) coastal"
+        r"|does (?:it|the county|this county|the area) have (?:a coastline|access to (?:the )?sea)"
+        r"|czy (?:to hrabstwo |hrabstwo )?ma dostep do morza)",
+        norm_q,
+    ):
+        return (
+            {"operator": "equals", "left": {"entity": "target_county", "relation": "is_coastal"}, "right": {"value": 1}},
+            "Is the county coastal?",
+        )
+
+    # 6. Borders Scotland / Wales
+    m_border_uk = re.fullmatch(
+        r"(?:does (?:it|the county|this county|the area) border (?P<c_en>scotland|wales)"
+        r"|czy (?:to hrabstwo |hrabstwo )?graniczy z (?P<c_pl>szkocja|walia))",
+        norm_q,
+    )
+    if m_border_uk:
+        raw_c = m_border_uk.group("c_en") or m_border_uk.group("c_pl")
+        country_name = "Scotland" if raw_c in {"scotland", "szkocja"} else "Wales"
+        return (
+            {"operator": "contains_exact", "left": {"entity": "target_county", "relation": "borders_country"}, "right": {"value": country_name}},
+            f"Does the county border {country_name}?",
+        )
+
+    return None
+
+
 @lru_cache(maxsize=1024)
 def compile_generic_template_plan(question: str, mode_name: str) -> tuple[dict[str, Any], str] | None:
     """Entry point dispatching to mode-specific template compiler."""
@@ -643,4 +1028,6 @@ def compile_generic_template_plan(question: str, mode_name: str) -> tuple[dict[s
         return compile_wojewodztwodle_template(question)
     elif norm_mode in ("usstatedle", "us_statedle", "us_state"):
         return compile_us_statedle_template(question)
+    elif norm_mode in ("countydle", "english_counties", "english_county"):
+        return compile_countydle_template(question)
     return None

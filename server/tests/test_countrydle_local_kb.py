@@ -1565,3 +1565,26 @@ def test_in_game_clarification_is_spoiler_free_and_differentiates_explanation():
     assert ans_border.answer is True
     assert ans_border.clarification == "The country borders Germany."
     assert "Poland" not in ans_border.clarification
+
+
+def test_long_country_two_edit_typos_and_border_with_sea_templates():
+    from countrydle.local_answering import execute_local_plan
+    from countrydle.local_planner import analyze_question_for_local_plan
+
+    marchell_plan = scalar_plan("equals", "name", "marchell islands")
+    assert local_answer(marchell_plan, "Marshall Islands").answer is True
+    assert local_answer(marchell_plan, "Poland").answer is False
+
+    soloman_plan = scalar_plan("equals", "name", "soloman islands")
+    assert local_answer(soloman_plan, "Solomon Islands").answer is True
+    assert local_answer(soloman_plan, "Poland").answer is False
+
+    sea_plan = analyze_question_for_local_plan("border with sea", use_cache=False)
+    assert sea_plan.valid is True and sea_plan.supported is True
+    assert execute_local_plan(sea_plan.plan, "Poland", sea_plan.improved_question).answer is True
+    assert execute_local_plan(sea_plan.plan, "Switzerland", sea_plan.improved_question).answer is False
+
+    ocean_plan = analyze_question_for_local_plan("does it border with ocean?", use_cache=False)
+    assert ocean_plan.valid is True and ocean_plan.supported is True
+    assert execute_local_plan(ocean_plan.plan, "Portugal", ocean_plan.improved_question).answer is True
+    assert execute_local_plan(ocean_plan.plan, "Poland", ocean_plan.improved_question).answer is False

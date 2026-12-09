@@ -101,9 +101,11 @@ LOCAL_CONFIG = LocalModeConfig(
         "(e.g. 'mazowieckie?', 'lubuskie', 'warmińsko mazurskie?'), are valid yes/no questions asking whether the target "
         "powiat lies in that voivodeship (relation voivodeship equals the canonical voivodeship name).\n"
         "- When a question asks about a property of the voivodeship that the target powiat lies in "
-        "(e.g. whether the voivodeship has the Vistula river, borders Germany, or has sea access), "
+        "(e.g. whether the voivodeship has the Vistula river, borders Germany, has sea access, or lies in northern/southern Poland), "
         "use entity 'target_voivodeship' with the corresponding relation (major_rivers, borders_country, "
-        "borders_voivodeship, water_access, is_coastal, mountain_ranges)."
+        "borders_voivodeship, water_access, is_coastal, mountain_ranges, regional_labels). "
+        "Broad Polish or English directional Poland questions (e.g. 'czy jest na południu Polski?', "
+        "'is it in southern Poland?') use contains_exact on target_voivodeship.regional_labels."
     ),
 )
 

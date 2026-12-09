@@ -54,9 +54,10 @@ LOCAL_CONFIG = LocalModeConfig(
         "Mazowieckie, Opolskie, Podkarpackie, Podlaskie, Pomorskie, Śląskie, "
         "Świętokrzyskie, Warmińsko-Mazurskie, Wielkopolskie, Zachodniopomorskie. "
         "Never translate them to English (like 'Warmian-Masurian' or 'Greater Poland') and never use city names (like Łódź, Kraków, Warszawa) for name or borders_voivodeship.\n"
-        "- For informal location labels such as 'zachodnia Polska', 'wschodnia Polska', "
-        "'północna Polska', 'południowa Polska', 'centralna Polska', 'nadmorska Polska', "
-        "or historical/common areas such as Śląsk, Małopolska, Pomorze, Mazury, Podlasie, "
+        "- Bare voivodeship names or phrases (e.g. 'pomorskie', 'to podkarpackie') are valid direct identity yes/no questions (equals(target_voivodeship.name, ...)). Phrases like 'my country' still refer to target_voivodeship.\n"
+        "- For informal location labels such as 'zachodnia Polska' / 'western Poland', 'wschodnia Polska' / 'eastern Poland', "
+        "'północna Polska' / 'northern Poland', 'południowa Polska' / 'southern Poland', 'centralna Polska' / 'central Poland' / 'middle part of Poland', "
+        "'north-western Poland', 'nadmorska Polska', or historical/common areas such as Śląsk, Małopolska, Pomorze, Mazury, Podlasie, "
         "prefer relation regional_labels. Use macroregion only for exact broad macroregion wording."
     ),
 )

@@ -180,3 +180,57 @@ def test_open_ended_clarification_is_english_for_both_input_languages(question):
     assert clarification is not None
     assert "yes/no" in clarification.lower()
     assert "question" in clarification.lower()
+
+
+def test_generic_templates_cover_recent_rejected_phrasings():
+    from countydle.utils import LOCAL_CONFIG as COUNTY_CONFIG
+    from local_kb_question import execute_plan
+
+    assert compile_generic_template_plan("Is it in the West?", "us_statedle") is None
+
+    for q, entity, exp in [
+        ("on the four corners", "New Mexico", True),
+        ("new mexico", "New Mexico", True),
+        ("nowy jork", "New York", True),
+        ("is the state in the west", "California", True),
+        ("is the state in the west mid", "Ohio", True),
+    ]:
+        plan = analyze_question(q, US_CONFIG, use_cache=False)
+        assert plan.valid is True and plan.supported is True
+        assert execute_plan(US_CONFIG, entity, plan).answer is exp
+
+    for q, entity, exp in [
+        ("pomorskie", "Pomorskie", True),
+        ("pomorski", "Pomorskie", True),
+        ("to podkarpackie", "Podkarpackie", True),
+        ("in the north-western part of poland", "Zachodniopomorskie", True),
+        ("in the middle part of poland", "Mazowieckie", True),
+        ("is my country in southern poland", "Małopolskie", True),
+        ("czy lezy na zachodzie", "Lubuskie", True),
+    ]:
+        plan = analyze_question(q, WOJ_CONFIG, use_cache=False)
+        assert plan.valid is True and plan.supported is True
+        assert execute_plan(WOJ_CONFIG, entity, plan).answer is exp
+
+    for q, entity, exp in [
+        ("czy jest na poludniu polski", "Powiat tczewski", False),
+        ("czy ten powiat jest na poludniu polski", "Powiat tarnowski", True),
+        ("is it in the southern poland", "Powiat tarnowski", True),
+        ("is it in the north part of poland", "Powiat gdański", True),
+    ]:
+        plan = analyze_question(q, POW_CONFIG, use_cache=False)
+        assert plan.valid is True and plan.supported is True
+        assert execute_plan(POW_CONFIG, entity, plan).answer is exp
+
+    for q, entity, exp in [
+        ("is the area south england", "Kent", True),
+        ("is it northern", "Lancashire", True),
+        ("w polnocnej angli", "Cumbria", True),
+        ("is this country located in central england", "Warwickshire", True),
+        ("does the area end in shire", "Oxfordshire", True),
+        ("south yorkshire", "South Yorkshire", True),
+        ("essex", "Essex", True),
+    ]:
+        plan = analyze_question(q, COUNTY_CONFIG, use_cache=False)
+        assert plan.valid is True and plan.supported is True
+        assert execute_plan(COUNTY_CONFIG, entity, plan).answer is exp

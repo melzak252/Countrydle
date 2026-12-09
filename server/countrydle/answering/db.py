@@ -170,6 +170,35 @@ def _one_edit_apart(left: str, right: str) -> bool:
     return abs(len(left) - len(right)) == 1
 
 
+def _edit_distance_at_most_two(left: str, right: str) -> bool:
+    """Damerau-Levenshtein distance <= 2 for longer country names."""
+    n, m = len(left), len(right)
+    if abs(n - m) > 2:
+        return False
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        dp[i][0] = i
+    for j in range(m + 1):
+        dp[0][j] = j
+    for i in range(1, n + 1):
+        row_cur = dp[i]
+        row_prev = dp[i - 1]
+        a = left[i - 1]
+        for j in range(1, m + 1):
+            b = right[j - 1]
+            best = min(
+                row_prev[j] + 1,
+                row_cur[j - 1] + 1,
+                row_prev[j - 1] + (0 if a == b else 1),
+            )
+            if i > 1 and j > 1 and a == right[j - 2] and left[i - 2] == b:
+                trans = dp[i - 2][j - 2] + 1
+                if trans < best:
+                    best = trans
+            row_cur[j] = best
+    return dp[n][m] <= 2
+
+
 def find_country(conn: sqlite3.Connection, name: str) -> sqlite3.Row | None:
     if not isinstance(name, str) or name in {"target_country", "item"}:
         return None
@@ -201,6 +230,10 @@ def find_country(conn: sqlite3.Connection, name: str) -> sqlite3.Row | None:
         if len(wanted) >= 5:
             for key, countries in candidates.items():
                 if len(key) >= 5 and _one_edit_apart(wanted, key):
+                    matches.update(countries)
+        if not matches and len(wanted) >= 10:
+            for key, countries in candidates.items():
+                if len(key) >= 10 and _edit_distance_at_most_two(wanted, key):
                     matches.update(countries)
     return country_rows[next(iter(matches))] if len(matches) == 1 else None
 
