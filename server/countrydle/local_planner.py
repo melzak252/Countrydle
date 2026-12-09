@@ -30,7 +30,7 @@ APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent if (APP_DIR.parent / "data").exists() else APP_DIR.parents[1]
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 # Countrydle-only prompt/generation revision; shared contracts/modes keep PLANNER_VERSION.
-COUNTRYDLE_PROMPT_REVISION = "compact-v10-english-output-t1024"
+COUNTRYDLE_PROMPT_REVISION = "compact-v11-english-output-t1024"
 
 
 SUPPORTED_RELATIONS = [
@@ -191,6 +191,8 @@ Semantic mapping:
   Northern; south/below means Southern; crossing/on means both, joined with AND.
   East/west of Greenwich means contains Eastern/Western; crossing/on means both.
   "Entirely" in one hemisphere means contains that hemisphere AND NOT its opposite.
+  Majority/mostly/primarily in one hemisphere (territorial proportion) is NOT locally
+  supported: route fallback, never clarify and never substitute 'entirely' or plain presence.
   Never use scalar coordinates for equator/prime-meridian sides or crossings. A bare
   compass direction needs a reference; "north/south part of Earth/world/planet" gives
   the global hemisphere frame. "Not the prime meridian" lacks a relation; "not on it"
@@ -411,6 +413,57 @@ def _validate_country_plan(plan: dict, question: str) -> None:
         raise ValueError("A hidden-country subject must depend on the hidden target")
 
 
+_MAJORITY_HEMI_OPEN_ENDED = re.compile(
+    r"\b(?:what|which|how much|how many|where|when|who|why|"
+    r"ktora|ktory|ktore|jaka|jaki|jakie|ile|gdzie|kiedy|dlaczego)\b"
+)
+_MAJORITY_HEMI_QUALIFIER = re.compile(
+    r"\b(?:majority|mostly|primarily|predominantly|mainly|for the most part|most of|"
+    r"w wiekszosci|w przewazajacej|glownie)\b"
+)
+_MAJORITY_HEMI_WORD = re.compile(
+    r"\b(?:hemi[a-z]{3,}|polkul[a-z]*)\b"
+)
+_MAJORITY_HEMI_COMPLEX = re.compile(
+    r"\b(?:not|nie|never|neither|nor|no|without|bez|"
+    r"and|or|but|if|unless|except|oraz|i|lub|albo|ale)\b|\b\w+n['\u2019]t\b"
+)
+_MAJORITY_HEMI_DIRECTIONS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("Northern", re.compile(r"\b(?:north|northern|northen|norh|polnocn[a-z]*)\b")),
+    ("Southern", re.compile(r"\b(?:south|southern|southen|poludniow[a-z]*)\b")),
+    ("Eastern", re.compile(r"\b(?:east|eastern|wschodni[a-z]*)\b")),
+    ("Western", re.compile(r"\b(?:west|western|zachodni[a-z]*)\b")),
+)
+
+
+def _match_majority_hemisphere_fallback(question: str) -> QuestionPlan | None:
+    """Route territorial-majority hemisphere questions directly to fallback."""
+    if not isinstance(question, str):
+        return None
+    q = " ".join(_norm(question).split()).rstrip(" ?!.")
+    if not q or _MAJORITY_HEMI_OPEN_ENDED.search(q):
+        return None
+    if not _MAJORITY_HEMI_QUALIFIER.search(q) or not _MAJORITY_HEMI_WORD.search(q):
+        return None
+    matched_dirs = [label for label, pat in _MAJORITY_HEMI_DIRECTIONS if pat.search(q)]
+    if not matched_dirs:
+        return None
+    improved = (
+        f"Is the majority of the country's territory in the {matched_dirs[0]} Hemisphere?"
+        if len(matched_dirs) == 1 and not _MAJORITY_HEMI_COMPLEX.search(q)
+        else None
+    )
+    return QuestionPlan(
+        original_question=question,
+        valid=True,
+        supported=False,
+        improved_question=improved,
+        explanation=None,
+        plan=None,
+        fallback_reason="Local hemisphere facts record presence only, not territorial majority.",
+    )
+
+
 def analyze_question_for_local_plan(
     question: str, *, use_cache: bool = True, strict_errors: bool = False,
     evidence: dict | None = None,
@@ -453,6 +506,13 @@ def analyze_question_for_local_plan(
             plan=None,
             fallback_reason="open_ended",
         )
+    majority_hemisphere = _match_majority_hemisphere_fallback(question)
+    if majority_hemisphere is not None:
+        if evidence is not None:
+            evidence.update(
+                provider="template", contract_version="countrydle-majority-hemisphere-v1", cache_hit=False,
+            )
+        return majority_hemisphere
     from utils.plan_cache import plan_cache
     from utils.ai_clients import generate_gemini_json
 

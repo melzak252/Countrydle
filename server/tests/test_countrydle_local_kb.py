@@ -1588,3 +1588,45 @@ def test_long_country_two_edit_typos_and_border_with_sea_templates():
     assert ocean_plan.valid is True and ocean_plan.supported is True
     assert execute_local_plan(ocean_plan.plan, "Portugal", ocean_plan.improved_question).answer is True
     assert execute_local_plan(ocean_plan.plan, "Poland", ocean_plan.improved_question).answer is False
+
+
+def test_majority_hemisphere_routes_deterministically_to_fallback(monkeypatch):
+    from utils import ai_clients
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("Gemini planner should not be called for deterministic majority-hemisphere routing")
+
+    monkeypatch.setattr(ai_clients, "generate_gemini_json", fail_if_called)
+
+    simple_cases = [
+        ("is this country in majority on north hemipshere?", "Northern"),
+        ("Is this country majority on north hemisphere?", "Northern"),
+        ("Is this country in majority on western hemispfere?", "Western"),
+        ("is its majority in eastern hemisphere", "Eastern"),
+        ("Czy ten kraj leży w większości na półkuli południowej?", "Southern"),
+    ]
+    for q, hemisphere in simple_cases:
+        evidence = {}
+        plan = local_planner.analyze_question_for_local_plan(q, use_cache=True, evidence=evidence)
+        assert plan.valid is True
+        assert plan.supported is False
+        assert plan.plan is None
+        assert plan.fallback_reason
+        assert plan.improved_question == f"Is the majority of the country's territory in the {hemisphere} Hemisphere?"
+        assert evidence["provider"] == "template"
+
+    for verbatim_q in (
+        "Is it mostly in the Northern Hemisphere and in Europe?",
+        "Is it not mostly in the Northern Hemisphere?",
+    ):
+        plan = local_planner.analyze_question_for_local_plan(verbatim_q, use_cache=True)
+        assert plan.valid is True
+        assert plan.supported is False
+        assert plan.plan is None
+        assert plan.improved_question is None
+
+    for non_majority_q in (
+        "Is it entirely in the Northern Hemisphere?",
+        "Is it in the Northern Hemisphere?",
+    ):
+        assert local_planner._match_majority_hemisphere_fallback(non_majority_q) is None
