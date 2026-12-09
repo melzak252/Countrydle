@@ -259,46 +259,69 @@ async def test_utc_day_change_starts_new_run_and_keeps_previous_history(map_quiz
     assert [item["date"] for item in history.json()["items"]] == [TODAY.isoformat()]
 
 
-async def test_powiat_proximity_miss_earns_distance_points_when_real_coords_exist(map_quiz_client, participation_db):
-    client, _, _ = map_quiz_client
-    async with participation_db() as session:
-        # Kraków (#13) and Wieliczka (#14) are real neighboring powiats ~12 km apart in powiat_facts.sqlite,
-        # while Poznań (#15) is ~330 km away.
-        session.add_all([
-            Powiat(id=13, nazwa="Kraków"),
-            Powiat(id=14, nazwa="Powiat wielicki"),
-            Powiat(id=15, nazwa="Poznań"),
-        ])
-        await session.commit()
+async def test_powiat_proximity_miss_earns_distance_points_when_real_coords_exist(
+    map_quiz_client, participation_db, tmp_path, monkeypatch
+):
+    import sqlite3
 
-    start = await client.get("/powiatdle/map-quiz/daily")
-    assert start.status_code == 200, start.text
-    row = await session_row(participation_db)
-    async with participation_db() as session:
-        db_row = await session.get(PowiatMapQuizSession, row.id)
-        db_row.targets = [
-            {"id": 13, "name": "Kraków"},
-            {"id": 13, "name": "Kraków"},
-            *db_row.targets[2:],
-        ]
-        await session.commit()
+    client, _, map_quiz = map_quiz_client
+    if map_quiz._powiat_facts_db_path() is None:
+        db_file = tmp_path / "powiat_facts.sqlite"
+        with sqlite3.connect(db_file) as conn:
+            conn.execute("CREATE TABLE powiats (name TEXT, latitude REAL, longitude REAL)")
+            conn.executemany(
+                "INSERT INTO powiats (name, latitude, longitude) VALUES (?, ?, ?)",
+                [
+                    ("Kraków", 50.0647, 19.9450),
+                    ("Powiat wielicki", 49.9873, 20.0647),
+                    ("Poznań", 52.4064, 16.9252),
+                ],
+            )
+            conn.commit()
+        monkeypatch.setattr(map_quiz, "_powiat_facts_db_path", lambda: db_file)
 
-    near_miss = await client.post(
-        "/powiatdle/map-quiz/daily/answer",
-        json={"guess_id": 14, "expected_round": 0},
-    )
-    assert near_miss.status_code == 200, near_miss.text
-    near_last = near_miss.json()["last_answer"]
-    assert near_last["correct"] is False
-    assert near_last["distance_km"] is not None and near_last["distance_km"] < 25.0
-    assert 60 <= near_last["points"] <= 85
+    map_quiz._load_powiat_coords.cache_clear()
+    try:
+        async with participation_db() as session:
+            # Kraków (#13) and Wieliczka (#14) are real neighboring powiats ~12 km apart in powiat_facts.sqlite,
+            # while Poznań (#15) is ~330 km away.
+            session.add_all([
+                Powiat(id=13, nazwa="Kraków"),
+                Powiat(id=14, nazwa="Powiat wielicki"),
+                Powiat(id=15, nazwa="Poznań"),
+            ])
+            await session.commit()
 
-    far_miss = await client.post(
-        "/powiatdle/map-quiz/daily/answer",
-        json={"guess_id": 15, "expected_round": 1},
-    )
-    assert far_miss.status_code == 200, far_miss.text
-    far_last = far_miss.json()["last_answer"]
-    assert far_last["correct"] is False
-    assert far_last["distance_km"] > near_last["distance_km"]
-    assert far_last["points"] < near_last["points"]
+        start = await client.get("/powiatdle/map-quiz/daily")
+        assert start.status_code == 200, start.text
+        row = await session_row(participation_db)
+        async with participation_db() as session:
+            db_row = await session.get(PowiatMapQuizSession, row.id)
+            db_row.targets = [
+                {"id": 13, "name": "Kraków"},
+                {"id": 13, "name": "Kraków"},
+                *db_row.targets[2:],
+            ]
+            await session.commit()
+
+        near_miss = await client.post(
+            "/powiatdle/map-quiz/daily/answer",
+            json={"guess_id": 14, "expected_round": 0},
+        )
+        assert near_miss.status_code == 200, near_miss.text
+        near_last = near_miss.json()["last_answer"]
+        assert near_last["correct"] is False
+        assert near_last["distance_km"] is not None and near_last["distance_km"] < 25.0
+        assert 60 <= near_last["points"] <= 85
+
+        far_miss = await client.post(
+            "/powiatdle/map-quiz/daily/answer",
+            json={"guess_id": 15, "expected_round": 1},
+        )
+        assert far_miss.status_code == 200, far_miss.text
+        far_last = far_miss.json()["last_answer"]
+        assert far_last["correct"] is False
+        assert far_last["distance_km"] > near_last["distance_km"]
+        assert far_last["points"] < near_last["points"]
+    finally:
+        map_quiz._load_powiat_coords.cache_clear()

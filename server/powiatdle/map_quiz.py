@@ -50,32 +50,39 @@ def utc_today() -> date:
     return utc_now().date()
 
 
-@lru_cache(maxsize=1)
-def _load_powiat_coords() -> dict[str, tuple[float, float]]:
+def _powiat_facts_db_path() -> Path | None:
     here = Path(__file__).resolve()
     candidates = [
         here.parents[1] / "data" / "powiat_facts.sqlite",
         here.parents[2] / "data" / "powiat_facts.sqlite",
     ]
     for db_path in candidates:
-        if not db_path.is_file():
-            continue
+        if db_path.is_file():
+            return db_path
+    return None
+
+
+@lru_cache(maxsize=1)
+def _load_powiat_coords() -> dict[str, tuple[float, float]]:
+    db_path = _powiat_facts_db_path()
+    if db_path is None:
+        return {}
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
-            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-            try:
-                rows = conn.execute(
-                    "SELECT name, latitude, longitude FROM powiats "
-                    "WHERE latitude IS NOT NULL AND longitude IS NOT NULL"
-                ).fetchall()
-            finally:
-                conn.close()
-            if rows:
-                return {
-                    str(name).strip().lower(): (float(lat), float(lon))
-                    for name, lat, lon in rows
-                }
-        except sqlite3.Error:
-            continue
+            rows = conn.execute(
+                "SELECT name, latitude, longitude FROM powiats "
+                "WHERE latitude IS NOT NULL AND longitude IS NOT NULL"
+            ).fetchall()
+        finally:
+            conn.close()
+        if rows:
+            return {
+                str(name).strip().lower(): (float(lat), float(lon))
+                for name, lat, lon in rows
+            }
+    except sqlite3.Error:
+        return {}
     return {}
 
 
