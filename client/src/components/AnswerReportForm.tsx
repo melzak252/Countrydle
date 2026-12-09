@@ -10,11 +10,12 @@ interface AnswerReportFormProps {
   questionId: number;
   reportToken?: string | null;
   compact?: boolean;
+  label?: string;
 }
 
 type ReportStatus = 'idle' | 'pending' | 'submitted' | 'duplicate';
 
-export default function AnswerReportForm({ mode, questionId, reportToken, compact = false }: AnswerReportFormProps) {
+export default function AnswerReportForm({ mode, questionId, reportToken, compact = false, label = 'Report answer' }: AnswerReportFormProps) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
@@ -84,7 +85,7 @@ export default function AnswerReportForm({ mode, questionId, reportToken, compac
         className="inline-flex min-h-8 items-center gap-2 rounded-sm text-xs text-app-text-secondary transition-colors hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus disabled:cursor-default disabled:opacity-60"
       >
         <Flag size={13} aria-hidden="true" />
-        {reported ? 'Reported' : 'Report answer'}
+        {reported ? 'Reported' : label}
       </button>
       <p role="status" className={reported ? 'mt-2 text-sm leading-6 text-emerald-800' : 'sr-only'}>
         {status === 'submitted' ? 'Report sent. Thank you for helping improve the answers.' : status === 'duplicate' ? 'This answer has already been reported. Thank you.' : pending ? 'Sending report…' : ''}

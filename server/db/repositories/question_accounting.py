@@ -21,6 +21,42 @@ def unresolved_question(question, display):
     })
 
 
+async def record_invalid_question(
+    session,
+    repository,
+    question_create,
+    display,
+    *,
+    day_id: int,
+    user,
+    request=None,
+    response=None,
+):
+    """Persist a rejected/invalid question for admin visibility & player reporting without deducting a turn."""
+    if getattr(question_create, "valid", None) is not False:
+        return unresolved_question(question_create, display)
+
+    question_create.user_id = user.id if user else None
+    question_create.day_id = day_id
+    question_create.valid = False
+    question_create.answer = None
+    if hasattr(question_create, "guest_id"):
+        if user is None and request is not None and response is not None:
+            from utils.guest_session import get_guest_identity
+
+            question_create.guest_id = get_guest_identity(request, response)
+        elif user is not None:
+            question_create.guest_id = None
+    if not getattr(question_create, "context", None):
+        question_create.context = "local_planner:invalid"
+    if not getattr(question_create, "explanation", None):
+        question_create.explanation = "Invalid question."
+
+    saved = await repository.create_question(question_create)
+    await session.commit()
+    return display.model_validate(saved)
+
+
 async def lock_question_state(session, model, user_id, day_id):
     # State tables predate unique user/day constraints. Lock the logical key even
     # when there is no row yet, using the same PostgreSQL pattern as friend matches.

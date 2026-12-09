@@ -7,7 +7,7 @@ from report_tokens import create_report_token
 from schemas.fact_provenance import FactProvenanceRecord
 
 
-AnswerReportMode = Literal["countrydle", "us_statedle", "powiatdle", "wojewodztwodle", "continental", "flagdle"]
+AnswerReportMode = Literal["countrydle", "us_statedle", "powiatdle", "wojewodztwodle", "continental", "countydle", "flagdle"]
 AnswerReportStatus = Literal["open", "reviewed", "all"]
 
 

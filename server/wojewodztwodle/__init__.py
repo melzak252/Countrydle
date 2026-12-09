@@ -1,6 +1,6 @@
 from db.models import WojewodztwodleState
 from db.repositories.question_accounting import (
-    consume_question, is_answered, unresolved_question, require_question_available,
+    consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
     lock_question_state, claim_guest_questions,
 )
 from typing import Union, List
@@ -388,6 +388,17 @@ async def _do_ask_question(
             )
 
     if not is_answered(question_create):
+        if question_create.valid is False:
+            return await record_invalid_question(
+                session,
+                WojewodztwodleQuestionRepository(session),
+                question_create,
+                WojewodztwoQuestionDisplay,
+                day_id=day_state.id,
+                user=user,
+                request=request,
+                response=response,
+            )
         return unresolved_question(question_create, WojewodztwoQuestionDisplay)
     question_create.user_id = user.id if user else None
     question_create.day_id = day_state.id

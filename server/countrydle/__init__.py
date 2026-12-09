@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import logging
 from utils.country_cost_metrics import append_metrics
 from db.repositories.question_accounting import (
-    consume_question, is_answered, unresolved_question, check_question_available,
+    consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
     lock_question_state, claim_guest_questions,
 )
 from typing import Union
@@ -909,6 +909,17 @@ async def _do_ask_question(
             detail="Could not verify this question right now. Your turn was not deducted.",
         )
     if not is_answered(question_create):
+        if question_create.valid is False:
+            return await record_invalid_question(
+                session,
+                CountrydleQuestionsRepository(session),
+                question_create,
+                InvalidQuestionDisplay,
+                day_id=daily_country.id,
+                user=user,
+                request=request,
+                response=response,
+            )
         return unresolved_question(question_create, InvalidQuestionDisplay)
     question_create.user_id = user.id if user else None
     question_create.guest_id = (

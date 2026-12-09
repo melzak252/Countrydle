@@ -135,26 +135,46 @@ models_to_schema = {
 async def test_unresolved_and_invalid_leave_quota_and_history_unchanged(daily_mode, monkeypatch, guest, fallback):
     mode = daily_mode
     plan = SimpleNamespace(valid=True, improved_question="Is it in Europe?", explanation="Evidence unavailable")
-    for valid, answer in [(True, None), (False, False)]:
-        async def local(*args, **kwargs):
-            return (None if fallback else provider_result(mode, valid, answer)), plan
 
-        async def ask(*args, **kwargs):
-            return provider_result(mode, valid, answer), None
+    async def unresolved_local(*args, **kwargs):
+        return (None if fallback else provider_result(mode, True, None)), plan
 
-        monkeypatch.setattr(mode.utils, "analyze_and_answer_locally", local)
-        monkeypatch.setattr(mode.utils, "question_enhanced_from_plan", lambda *args: plan)
-        monkeypatch.setattr(mode.utils, "ask_question", ask)
-        if mode.name == "countrydle" and valid and answer is None:
-            with pytest.raises(HTTPException) as error:
-                await request_question(mode, None if guest else 1)
-            assert error.value.status_code == 503
-        else:
-            result = await request_question(mode, None if guest else 1)
-            assert result.valid is False
-            assert getattr(result, "answer", None) is None
+    async def unresolved_ask(*args, **kwargs):
+        return provider_result(mode, True, None), None
+
+    monkeypatch.setattr(mode.utils, "analyze_and_answer_locally", unresolved_local)
+    monkeypatch.setattr(mode.utils, "question_enhanced_from_plan", lambda *args: plan)
+    monkeypatch.setattr(mode.utils, "ask_question", unresolved_ask)
+    if mode.name == "countrydle":
+        with pytest.raises(HTTPException) as error:
+            await request_question(mode, None if guest else 1)
+        assert error.value.status_code == 503
+    else:
+        result = await request_question(mode, None if guest else 1)
+        assert result.valid is False
+        assert getattr(result, "answer", None) is None
+
     async with mode.factory() as session:
         assert await session.scalar(select(func.count()).select_from(mode.question_model)) == 0
+
+    async def invalid_local(*args, **kwargs):
+        return (None if fallback else provider_result(mode, False, False)), plan
+
+    async def invalid_ask(*args, **kwargs):
+        return provider_result(mode, False, False), None
+
+    monkeypatch.setattr(mode.utils, "analyze_and_answer_locally", invalid_local)
+    monkeypatch.setattr(mode.utils, "ask_question", invalid_ask)
+    invalid_result = await request_question(mode, None if guest else 1)
+    assert invalid_result.valid is False
+    assert getattr(invalid_result, "answer", None) is None
+    assert invalid_result.id > 0
+    assert invalid_result.report_token
+
+    async with mode.factory() as session:
+        rows = list((await session.scalars(select(mode.question_model))).all())
+        assert len(rows) == 1
+        assert rows[0].valid is False and rows[0].answer is None
         states = list((await session.scalars(select(mode.state_model))).all())
         assert all(state.questions_asked == 0 for state in states)
         assert await session.scalar(select(func.coalesce(func.sum(GuestParticipation.questions_asked), 0))) == 0

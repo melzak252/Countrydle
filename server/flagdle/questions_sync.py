@@ -22,7 +22,11 @@ from db.repositories.flagdle import (
     FlagdleQuestionRepository,
     FlagdleStateRepository,
 )
-from db.repositories.question_accounting import consume_question, lock_question_state
+from db.repositories.question_accounting import (
+    consume_question,
+    lock_question_state,
+    record_invalid_question,
+)
 from flagdle.gameplay import get_state
 from flagdle.shades import flagdle_attr
 from flagdle.utils import UNMASK_ORDER, evaluate_flag_clues
@@ -81,18 +85,38 @@ async def ask_flag_question(
         plan = await asyncio.to_thread(planner_fn, question.question)
         answer = None
         explanation = plan.explanation or "Please ask a valid yes/no question about the flag or country."
-        if plan.valid:
-            if plan.plan and target_country:
-                answer = await asyncio.to_thread(
-                    executor_fn,
-                    plan.plan,
-                    target_country.name,
-                    plan.improved_question or question.question,
-                )
-            explanation = (
-                "Could not verify this question with local flag facts. "
-                "Ask about flag colors, stripes, symbols, or country geography."
+        if not plan.valid:
+            invalid_create = QuestionCreate(
+                original_question=question.question,
+                question=getattr(plan, "improved_question", None) or question.question,
+                valid=False,
+                answer=None,
+                user_id=user_id,
+                day_id=day_id,
+                explanation=explanation,
+                context="local_planner:invalid",
             )
+            return await record_invalid_question(
+                session,
+                FlagdleQuestionRepository(session),
+                invalid_create,
+                FlagdleQuestionDisplay,
+                day_id=day_id,
+                user=user,
+                request=request,
+                response=response,
+            )
+        if plan.plan and target_country:
+            answer = await asyncio.to_thread(
+                executor_fn,
+                plan.plan,
+                target_country.name,
+                plan.improved_question or question.question,
+            )
+        explanation = (
+            "Could not verify this question with local flag facts. "
+            "Ask about flag colors, stripes, symbols, or country geography."
+        )
         if answer is None or type(answer.answer) is not bool:
             return InvalidQuestionDisplay(
                 id=0,

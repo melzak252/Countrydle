@@ -1212,3 +1212,68 @@ async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and
         assert sess_res.json()["total"] == 1
         assert stat_res.json()["total_players"] == 1
         assert stat_res.json()["win_rate_pct"] == 100.0
+
+
+async def test_admin_questions_and_sessions_track_persisted_invalid_questions(admin_fixture):
+    session = admin_fixture.session
+    user = admin_fixture.user
+
+    invalid_q = CountrydleQuestion(
+        id=9101,
+        day_id=1,
+        user_id=user.id,
+        original_question="Tell me the country?",
+        question="Tell me the country?",
+        valid=False,
+        answer=None,
+        explanation="Not a yes/no question.",
+        context="local_planner:invalid",
+        asked_at=datetime(2026, 9, 20, 10, 0, 30),
+    )
+    session.add(invalid_q)
+    session.add(
+        AnswerReport(
+            mode="countrydle",
+            question_id=9101,
+            reporter_id=user.id,
+            comment="Rejected unfairly",
+            details={
+                "original_question": "Tell me the country?",
+                "question": "Tell me the country?",
+                "valid": False,
+                "answer": None,
+                "explanation": "Not a yes/no question.",
+                "context": "local_planner:invalid",
+                "day_id": 1,
+                "game_date": "2026-09-20",
+                "target_name": "Poland",
+                "server_version": None,
+                "fact_provenance": [],
+            },
+        )
+    )
+    await session.commit()
+
+    q_invalid_src = await admin_fixture.client.get(
+        "/admin/questions",
+        params={"mode": "countrydle", "source": "invalid", "answer": "invalid"},
+    )
+    assert q_invalid_src.status_code == 200
+    items = q_invalid_src.json()["items"]
+    assert any(
+        item["id"] == 9101
+        and item["valid"] is False
+        and item["source"] == "invalid"
+        and item["has_report"] is True
+        for item in items
+    )
+
+    sess_res = await admin_fixture.client.get(
+        "/admin/game-sessions",
+        params={"mode": "countrydle", "date": "2026-09-20"},
+    )
+    assert sess_res.status_code == 200
+    user_session = next(item for item in sess_res.json()["items"] if item["user_id"] == user.id)
+    # Invalid question appears in timeline for inspection, but does not inflate consumed questions_asked
+    assert any(ev["event_type"] == "question" and ev["id"] == 9101 and ev["valid"] is False for ev in user_session["timeline"])
+    assert user_session["questions_asked"] == 1

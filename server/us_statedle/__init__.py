@@ -1,6 +1,6 @@
 from db.models import USStatedleState
 from db.repositories.question_accounting import (
-    consume_question, is_answered, unresolved_question, require_question_available,
+    consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
     lock_question_state, claim_guest_questions,
 )
 from typing import Union, List
@@ -379,6 +379,17 @@ async def _do_ask_question(
             )
 
     if not is_answered(question_create):
+        if question_create.valid is False:
+            return await record_invalid_question(
+                session,
+                USStatedleQuestionRepository(session),
+                question_create,
+                USStateQuestionDisplay,
+                day_id=day_state.id,
+                user=user,
+                request=request,
+                response=response,
+            )
         return unresolved_question(question_create, USStateQuestionDisplay)
     question_create.user_id = user.id if user else None
     question_create.guest_id = get_guest_identity(request, response) if user is None else None

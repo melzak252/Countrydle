@@ -13,7 +13,8 @@ export interface AdminQuestionsTabProps {
 
 const MODES = [
   ['all', 'allModes'], ['countrydle', 'modeCountries'], ['powiatdle', 'modePowiaty'],
-  ['us_statedle', 'modeStates'], ['wojewodztwodle', 'modeVoivodeships'], ['continental', 'modeContinental'],
+  ['us_statedle', 'modeStates'], ['wojewodztwodle', 'modeVoivodeships'],
+  ['countydle', 'modeCountydle'], ['continental', 'modeContinental'], ['flagdle', 'modeFlagdle'],
 ] as const;
 const SOURCES = [['all', 'allSources'], ['fallback', 'sourceFallback'], ['local_kb', 'sourceLocal'], ['invalid', 'sourceInvalid']] as const;
 const ANSWERS = [['all', 'allAnswers'], ['yes', 'yes'], ['no', 'no'], ['invalid', 'invalid']] as const;

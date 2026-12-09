@@ -49,11 +49,11 @@ LOCAL_CONFIG = LocalModeConfig(
     mode_notes=(
         "- For motorways (autostrady) and expressways (drogi ekspresowe), use contains_exact or contains_text on major_roads with code e.g. A1, A2, A4, S3, S5, S7, S8, S19.\n"
         "- Relative cardinal directions comparing position to another voivodeship, city, or capital (e.g. 'na zachód od Mazowsza / Warszawy', 'na południe od Warszawy') are supported: use operator west_of / east_of on longitude and north_of / south_of on latitude with the reference entity.\n"
-        "- For borders_voivodeship, use the canonical Polish voivodeship adjective name: "
+        "- For name and borders_voivodeship, always use the canonical Polish voivodeship adjective name: "
         "Dolnośląskie, Kujawsko-Pomorskie, Lubelskie, Lubuskie, Łódzkie, Małopolskie, "
         "Mazowieckie, Opolskie, Podkarpackie, Podlaskie, Pomorskie, Śląskie, "
         "Świętokrzyskie, Warmińsko-Mazurskie, Wielkopolskie, Zachodniopomorskie. "
-        "Never use city names (like Łódź, Kraków, Warszawa) for borders_voivodeship.\n"
+        "Never translate them to English (like 'Warmian-Masurian' or 'Greater Poland') and never use city names (like Łódź, Kraków, Warszawa) for name or borders_voivodeship.\n"
         "- For informal location labels such as 'zachodnia Polska', 'wschodnia Polska', "
         "'północna Polska', 'południowa Polska', 'centralna Polska', 'nadmorska Polska', "
         "or historical/common areas such as Śląsk, Małopolska, Pomorze, Mazury, Podlasie, "

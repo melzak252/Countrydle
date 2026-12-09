@@ -699,7 +699,7 @@ async def query_admin_game_sessions(
 
         has_won = any(ev.correct is True for ev in timeline)
         guesses_count = max(len(g_rows), c.get("guest_guesses_made", 0))
-        questions_count = len(q_rows)
+        questions_count = sum(1 for q in q_rows if q.valid and q.answer is not None)
 
         if has_won:
             final_status = "won"
@@ -842,6 +842,8 @@ async def query_admin_target_stats(
     player_q_counts: Dict[Tuple[str, Any], int] = {}
 
     for q in q_rows:
+        if not q.valid or q.answer is None:
+            continue
         txt = (q.original_question or getattr(q, "question", "") or "").strip()
         if not txt:
             continue

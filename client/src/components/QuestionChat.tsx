@@ -122,6 +122,17 @@ export default function QuestionChat({
                   {notice.nextStep && (
                     <p className="text-amber-900/80 dark:text-amber-200/80 text-xs pt-1 border-t border-amber-200 dark:border-amber-700/40">{notice.nextStep}</p>
                   )}
+                  {notice.questionId && notice.questionId > 0 && (
+                    <div className="pt-1">
+                      <AnswerReportForm
+                        mode={mode}
+                        questionId={notice.questionId}
+                        reportToken={notice.reportToken}
+                        compact
+                        label="Report invalid question"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </li>
@@ -183,8 +194,14 @@ export default function QuestionChat({
                   </p>
                 )}
                 {isGameOver && <FactProvenance records={question.fact_provenance} />}
-                {isGameOver && question.id > 0 && (
-                  <AnswerReportForm mode={mode} questionId={question.id} reportToken={question.report_token} compact />
+                {(isGameOver || !question.valid) && question.id > 0 && (
+                  <AnswerReportForm
+                    mode={mode}
+                    questionId={question.id}
+                    reportToken={question.report_token}
+                    compact
+                    label={!question.valid ? 'Report invalid question' : undefined}
+                  />
                 )}
               </div>
             </div>

@@ -410,3 +410,50 @@ async def test_committed_report_blocks_disputed_fallback_answer_in_sql(reports_a
         await cache.store(fresh_adapter, identity, True, "A later generation.")
         await fresh_adapter.commit()
         assert await cache.lookup(fresh_adapter, identity) is None
+
+
+@pytest.mark.anyio
+async def test_persisted_invalid_question_can_be_reported_by_guest_and_visible_in_admin(reports_api):
+    invalid_q = WojewodztwodleQuestion(
+        day_id=1,
+        user_id=None,
+        original_question="czy to warmia czy podlasie?",
+        question="czy to warmia czy podlasie?",
+        valid=False,
+        answer=None,
+        explanation="Rejected as ambiguous.",
+        context="local_planner:invalid",
+    )
+    reports_api.session.add(invalid_q)
+    reports_api.session.commit()
+
+    invalid_display = WojewodztwoQuestionDisplay.model_validate(invalid_q)
+    assert invalid_display.id == invalid_q.id
+    assert invalid_display.report_token is not None
+
+    login(None)
+    report_res = await reports_api.client.post(
+        "/answer-reports",
+        json={
+            "mode": "wojewodztwodle",
+            "question_id": invalid_display.id,
+            "comment": "This should not be invalid",
+            "report_token": invalid_display.report_token,
+        },
+    )
+    assert report_res.status_code == 201, report_res.text
+
+    login(reports_api.admin)
+    from users.utils import get_admin_user
+
+    async def mock_admin():
+        return reports_api.admin
+    app.dependency_overrides[get_admin_user] = mock_admin
+    try:
+        reports_list = (await reports_api.client.get("/admin/answer-reports?status=open&mode=wojewodztwodle")).json()
+        assert any(
+            item["question_id"] == invalid_q.id and item["details"]["valid"] is False
+            for item in reports_list["items"]
+        )
+    finally:
+        app.dependency_overrides.pop(get_admin_user, None)

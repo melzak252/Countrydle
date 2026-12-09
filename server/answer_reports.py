@@ -5,8 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db import get_db
 from db.models import (
-    AnswerReport, ContinentalDay, ContinentalQuestion, Country, CountrydleDay, FlagdleDay, FlagdleQuestion,
-    CountrydleQuestion, Powiat, PowiatdleDay, PowiatdleQuestion, USState,
+    AnswerReport, ContinentalDay, ContinentalQuestion, CountydleDay, CountydleQuestion, Country,
+    CountrydleDay, CountrydleQuestion, EnglishCounty, FlagdleDay, FlagdleQuestion,
+    Powiat, PowiatdleDay, PowiatdleQuestion, USState,
     USStatedleDay, USStatedleQuestion, User, Wojewodztwo, WojewodztwodleDay,
     WojewodztwodleQuestion,
 )
@@ -29,6 +30,7 @@ MODELS = {
     "powiatdle": (PowiatdleQuestion, PowiatdleDay, Powiat, PowiatdleDay.powiat_id, Powiat.nazwa),
     "wojewodztwodle": (WojewodztwodleQuestion, WojewodztwodleDay, Wojewodztwo, WojewodztwodleDay.wojewodztwo_id, Wojewodztwo.nazwa),
     "continental": (ContinentalQuestion, ContinentalDay, Country, ContinentalDay.country_id, Country.name),
+    "countydle": (CountydleQuestion, CountydleDay, EnglishCounty, CountydleDay.county_id, EnglishCounty.name),
     "flagdle": (FlagdleQuestion, FlagdleDay, Country, FlagdleDay.country_id, Country.name),
 }
 

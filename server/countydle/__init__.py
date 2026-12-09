@@ -19,6 +19,7 @@ from db.repositories.question_accounting import (
     consume_question,
     is_answered,
     lock_question_state,
+    record_invalid_question,
     require_question_available,
     unresolved_question,
 )
@@ -425,6 +426,17 @@ async def _do_ask_question(
             question_create, _ = await cutils.ask_question(enhanced, day_state, user, session)
 
     if not is_answered(question_create):
+        if question_create.valid is False:
+            return await record_invalid_question(
+                session,
+                CountydleQuestionRepository(session),
+                question_create,
+                EnglishCountyQuestionDisplay,
+                day_id=day_state.id,
+                user=user,
+                request=request,
+                response=response,
+            )
         return unresolved_question(question_create, EnglishCountyQuestionDisplay)
 
     question_create.user_id = user.id if user else None

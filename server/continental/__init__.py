@@ -1,6 +1,6 @@
 from db.models.continental import ContinentalState
 from db.repositories.question_accounting import (
-    consume_question, is_answered, unresolved_question, check_question_available,
+    consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
     lock_question_state, claim_guest_questions,
 )
 from datetime import date, datetime
@@ -402,6 +402,17 @@ async def _do_ask_question(
             )
 
     if not is_answered(question_create):
+        if question_create.valid is False:
+            return await record_invalid_question(
+                session,
+                ContinentalQuestionRepository(session),
+                question_create,
+                InvalidContinentalQuestionDisplay,
+                day_id=day.id,
+                user=user,
+                request=request,
+                response=response,
+            )
         return unresolved_question(question_create, InvalidContinentalQuestionDisplay)
     question_create.user_id = user.id if user else None
     question_create.day_id = day.id

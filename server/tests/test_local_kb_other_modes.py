@@ -993,3 +993,56 @@ def test_contains_text_on_name_does_not_trigger_auto_guess():
 def test_powiat_gmina_counts_in_local_config():
     assert "urban_gmina_count" in POWIAT_CONFIG.scalar_relations
     assert "rural_gmina_count" in POWIAT_CONFIG.scalar_relations
+
+
+@pytest.mark.parametrize(
+    ("raw_name", "canonical"),
+    [
+        ("Lower Silesia", "Dolnośląskie"),
+        ("Kuyavian-Pomeranian Voivodeship", "Kujawsko-Pomorskie"),
+        ("Lublin Voivodeship", "Lubelskie"),
+        ("Lubusz", "Lubuskie"),
+        ("Lodz Province", "Łódzkie"),
+        ("Lesser Poland", "Małopolskie"),
+        ("Masovian Voivodeship", "Mazowieckie"),
+        ("Opole Silesia", "Opolskie"),
+        ("Subcarpathian", "Podkarpackie"),
+        ("Podlachian", "Podlaskie"),
+        ("Pomeranian Voivodeship", "Pomorskie"),
+        ("Silesia", "Śląskie"),
+        ("Holy Cross", "Świętokrzyskie"),
+        ("Warmian-Masurian", "Warmińsko-Mazurskie"),
+        ("Warmia-Masuria", "Warmińsko-Mazurskie"),
+        ("Greater Poland", "Wielkopolskie"),
+        ("West Pomeranian", "Zachodniopomorskie"),
+    ],
+)
+def test_voivodeship_english_aliases_resolve_canonically(raw_name, canonical):
+    from voivodeship_names import resolve_voivodeship_name
+
+    assert resolve_voivodeship_name(raw_name) == canonical
+
+
+def test_wojewodztwo_warminsko_mazurskie_matches_english_or_query():
+    result = answer(
+        VOIVODESHIP_CONFIG,
+        "Warmińsko-Mazurskie",
+        {
+            "operator": "or",
+            "conditions": [
+                {
+                    "operator": "equals",
+                    "left": {"entity": "target_voivodeship", "relation": "name"},
+                    "right": {"value": "Warmian-Masurian"},
+                },
+                {
+                    "operator": "equals",
+                    "left": {"entity": "target_voivodeship", "relation": "name"},
+                    "right": {"value": "Podlaskie"},
+                },
+            ],
+        },
+    )
+    assert result is not None
+    assert result.answer is True
+    assert "Warmińsko-Mazurskie" in result.explanation or "Warmian-Masurian" in result.explanation

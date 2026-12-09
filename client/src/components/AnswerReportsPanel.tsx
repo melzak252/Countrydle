@@ -12,6 +12,7 @@ const MODE_LABELS: Record<AnswerReportMode, string> = {
   wojewodztwodle: 'Województwodle',
   countydle: 'Countydle',
   continental: 'Europedle / Continental',
+  flagdle: 'Flagdle',
 };
 
 type ReportQuery = {

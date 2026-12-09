@@ -134,7 +134,7 @@ export interface Question {
   language_notice?: string | null;
 }
 
-export type AnswerReportMode = 'countrydle' | 'us_statedle' | 'powiatdle' | 'wojewodztwodle' | 'countydle' | 'continental';
+export type AnswerReportMode = 'countrydle' | 'us_statedle' | 'powiatdle' | 'wojewodztwodle' | 'countydle' | 'continental' | 'flagdle';
 export type AnswerReportStatus = 'open' | 'reviewed' | 'all';
 
 export interface AnswerReport {

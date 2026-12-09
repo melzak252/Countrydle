@@ -7,6 +7,8 @@ export interface GameplayNotice {
   title: string;
   reason: string;
   nextStep: string;
+  questionId?: number;
+  reportToken?: string | null;
   createdAt: string;
 }
 

@@ -384,6 +384,8 @@ const createGameStore = (gameType: MapGameType) => {
               ? question.explanation
               : 'The game could not produce a reliable yes-or-no answer to this question.',
             nextStep: 'Try a more specific yes-or-no question about a geographic fact, such as location, borders, or coastline.',
+            questionId: typeof question?.id === 'number' && question.id > 0 ? question.id : undefined,
+            reportToken: question?.report_token ?? null,
           });
           set({ isLoading: false, pendingQuestion: null });
           return false;
