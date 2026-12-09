@@ -1,5 +1,5 @@
 {
-  "version": "2.2.3",
-  "title": "Better Question Understanding, Invalid Question Reporting & Voivodeship Fixes",
-  "body": "- Added a Report invalid question action directly on unanswered question notices and began logging rejected questions (without deducting a turn) so false rejections can be reviewed and fixed faster.\n- Fixed English voivodeship aliases in Wojewodztwodle (such as Warmian-Masurian, Greater Poland, and Lesser Poland) so bilingual queries evaluate accurately.\n- Reduced false-positive rejections across Countrydle, Countydle, US Statedle, Wojewodztwodle, and Powiatdle (including regional/directional wording, Four Corners, shorthand entity names, coastal sea-border phrasing, and longer country typos).\n- Fixed the question input box to clear cleanly after a rejected question so follow-up questions are not appended to the previous text."
+  "version": "2.2.4",
+  "title": "Accurate Majority-Hemisphere Question Handling",
+  "body": "- Fixed Countrydle and Continental questions asking whether the majority of a country's territory lies in a given hemisphere (English or Polish, including common misspellings) to route consistently to general-knowledge evaluation instead of being rejected as invalid or rewritten to 'entirely in that hemisphere'."
 }
