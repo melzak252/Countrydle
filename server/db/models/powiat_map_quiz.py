@@ -56,5 +56,6 @@ class PowiatMapQuizSession(Base):
     targets = Column(JSON, nullable=False)
     answers = Column(JSON, nullable=False, default=list, server_default=text("'[]'"))
     score = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    points = Column(Integer, nullable=True)
     started_at = Column(DateTime(timezone=True), nullable=False)
     completed_at = Column(DateTime(timezone=True), nullable=True)

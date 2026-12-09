@@ -84,6 +84,8 @@ async def post_map_quiz_answer(
             "clicked_id": entry["clicked_id"],
             "clicked_name": entry["clicked_name"],
             "correct": entry["correct"],
+            "distance_km": entry.get("distance_km"),
+            "points": entry.get("points", 100 if entry.get("correct") else 0),
         },
         "state": serialize_state(row),
     }

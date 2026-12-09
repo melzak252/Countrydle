@@ -14,6 +14,7 @@ from db.models.user import User, UserPoints
 from db.models.mode_result import ModeResultRecord
 from map_quiz import router as map_quiz_router
 from stats import router as stats_router
+from map_quiz.scoring import haversine_km, score_map_quiz_round
 from map_quiz.service import (
     DAILY_ROUND_COUNT,
     calculate_map_quiz_points,
@@ -48,6 +49,32 @@ def test_scoring_formula_is_monotonic():
 
     assert 0 < low < mid < high
     assert fast_perfect > slow_perfect
+
+
+def test_proximity_distance_scoring_rewards_close_misses():
+    assert haversine_km(50.0, 20.0, 50.0, 20.0) == 0.0
+    assert 10.0 < haversine_km(50.06, 19.94, 49.98, 20.06) < 20.0
+
+    for scope, close_km, mid_km, far_km in (
+        ("powiaty", 15.0, 80.0, 450.0),
+        ("england_counties", 20.0, 90.0, 450.0),
+        ("london_boroughs", 3.0, 12.0, 40.0),
+        ("us_states", 200.0, 800.0, 3000.0),
+    ):
+        exact = score_map_quiz_round(scope, True, 0.0)
+        close = score_map_quiz_round(scope, False, close_km)
+        mid = score_map_quiz_round(scope, False, mid_km)
+        far = score_map_quiz_round(scope, False, far_km)
+        assert exact == 100
+        assert 0 < far == 0 or far == 0
+        assert 85 >= close > mid > far == 0
+
+    zero_hits_close = calculate_map_quiz_points(0, 60, 3, proximity_points=420, win_threshold=6)
+    zero_hits_zero_prox = calculate_map_quiz_points(0, 60, 3, proximity_points=0, win_threshold=6)
+    win_with_prox = calculate_map_quiz_points(7, 30, 2, proximity_points=880, win_threshold=6)
+    assert zero_hits_zero_prox == 0
+    assert zero_hits_close > 420
+    assert win_with_prox > 880
 
 
 @pytest.fixture
@@ -143,6 +170,12 @@ async def test_ten_rounds_guest_play_sync_points_and_leaderboard(map_quiz_client
         body = resp.json()
         assert body["result"]["round"] == round_idx
         assert body["result"]["correct"] is expected_correct
+        if expected_correct:
+            assert body["result"]["distance_km"] == 0.0
+            assert body["result"]["points"] == 100
+        else:
+            assert body["result"]["distance_km"] is not None and body["result"]["distance_km"] >= 0.0
+            assert 0 <= body["result"]["points"] <= 85
         state = body["state"]
 
     assert state["is_completed"] is True

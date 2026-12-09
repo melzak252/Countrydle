@@ -264,7 +264,7 @@ async def _query_map_quiz_sessions(
     for row, username in rows:
         is_guest = row.user_id is None
         round_total = len(row.targets or []) or 10
-        points = (row.score * 100) if is_powiat else row.points
+        points = (row.points if row.points is not None else (row.score or 0) * 100) if is_powiat else row.points
         items.append(
             AdminGameSessionItem(
                 session_id=row.id,

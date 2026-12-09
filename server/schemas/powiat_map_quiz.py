@@ -14,13 +14,19 @@ class MapQuizAnswerProgress(BaseModel):
     round: int
     target_name: str
     guess_id: int
+    clicked_name: str | None = None
     correct: bool
+    distance_km: float | None = None
+    points: int = 0
 
 
 class MapQuizAnswerResult(BaseModel):
     round: int
     guess_id: int
+    clicked_name: str | None = None
     correct: bool
+    distance_km: float | None = None
+    points: int = 0
 
 
 class DailyMapQuizState(BaseModel):
@@ -29,6 +35,8 @@ class DailyMapQuizState(BaseModel):
     expected_round: int
     current_target: str | None
     score: int
+    points: int = 0
+    elapsed_seconds: int | None = None
     is_complete: bool
     answers: list[MapQuizAnswerProgress]
     last_answer: MapQuizAnswerResult | None = None
@@ -37,6 +45,7 @@ class DailyMapQuizState(BaseModel):
 class MapQuizHistoryEntry(BaseModel):
     date: date
     score: int
+    points: int = 0
     round_count: int
     completed_at: datetime
     answers: list[MapQuizAnswerProgress]

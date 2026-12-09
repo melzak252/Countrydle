@@ -33,6 +33,8 @@ type RoundFeedback = {
   clickedName: string;
   round: number;
   correct: boolean;
+  distanceKm?: number | null;
+  points?: number;
 };
 
 function getHttpStatus(error: unknown): number | undefined {
@@ -277,9 +279,11 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             if (state.last_answer) {
               setFeedback({
                 targetName,
-                clickedName: name,
+                clickedName: state.last_answer.clicked_name || name,
                 round: state.last_answer.round + 1,
                 correct: state.last_answer.correct,
+                distanceKm: state.last_answer.distance_km,
+                points: state.last_answer.points,
               });
             }
           })
@@ -331,6 +335,8 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             clickedName: resp.result.clicked_name,
             round: resp.result.round,
             correct: resp.result.correct,
+            distanceKm: resp.result.distance_km,
+            points: resp.result.points,
           });
         })
         .catch((error: unknown) => {
@@ -444,8 +450,11 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
       : feedback?.targetName ?? (!finished ? usDailyRun?.current_target?.name : undefined);
   const isCorrectFeedback = Boolean(feedback?.correct);
   const isIncorrectFeedback = Boolean(feedback && !feedback.correct);
+  const isCloseFeedback = Boolean(isIncorrectFeedback && (feedback?.points ?? 0) > 0);
   const wrongClickedName = feedback && !feedback.correct ? feedback.clickedName : null;
   const score = mode === 'powiaty' ? powiatDailyRun?.score ?? 0 : usDailyRun?.score ?? 0;
+  const runningPoints =
+    mode === 'powiaty' ? (powiatDailyRun?.points ?? 0) : (usDailyRun?.points ?? 0);
   const roundCount =
     mode === 'powiaty' ? powiatDailyRun?.round_count ?? 10 : usDailyRun?.total_rounds ?? 10;
   const round =
@@ -476,11 +485,17 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
 
   const shareText =
     mode === 'powiaty' && powiatDailyRun
-      ? `${title} ${powiatDailyRun.date}\n${powiatDailyRun.score}/${powiatDailyRun.round_count}\n${powiatDailyRun.answers.map((a) => (a.correct ? '🟩' : '🟥')).join('')}\nhttps://countrydle.online${MAP_QUIZ_PATHS.powiaty}`
+      ? `${title} ${powiatDailyRun.date}\n${powiatDailyRun.score}/${powiatDailyRun.round_count}${
+          powiatDailyRun.points !== undefined ? ` · ${powiatDailyRun.points} pts` : ''
+        }\n${powiatDailyRun.answers
+          .map((a) => (a.correct ? '🟩' : (a.points ?? 0) > 0 ? '🟨' : '🟥'))
+          .join('')}\nhttps://countrydle.online${MAP_QUIZ_PATHS.powiaty}`
       : usDailyRun
         ? `${title} ${usDailyRun.date}\n${usDailyRun.score}/${usDailyRun.total_rounds}${
             usDailyRun.points !== null ? ` · ${usDailyRun.points} pts` : ''
-          }\n${usDailyRun.answers.map((a) => (a.correct ? '🟩' : '🟥')).join('')}\nhttps://countrydle.online${MAP_QUIZ_PATHS.us_states}`
+          }\n${usDailyRun.answers
+            .map((a) => (a.correct ? '🟩' : (a.points ?? 0) > 0 ? '🟨' : '🟥'))
+            .join('')}\nhttps://countrydle.online${MAP_QUIZ_PATHS.us_states}`
         : undefined;
 
   return (
@@ -542,6 +557,10 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             <p className="whitespace-nowrap font-mono text-xs text-app-text sm:text-sm">
               <span className="font-semibold">Score {score}</span>
               <span className="text-app-text-muted"> / {roundCount}</span>
+              <span className="text-app-accent font-semibold">
+                {' · '}
+                {runningPoints.toLocaleString('en-US')} pts
+              </span>
               {!finished && (
                 <span className="text-app-text-secondary">
                   {' · '}
@@ -596,13 +615,30 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
           )}
           {isCorrectFeedback && (
             <p role="status" className="col-span-full text-sm font-medium text-app-accent">
-              Correct! One point added.{target ? ` (${target})` : ''} Advancing to next target...
+              Correct! +{feedback?.points ?? 100} pts{target ? ` (${target})` : ''}. Advancing to next target...
             </p>
           )}
           {isIncorrectFeedback && (
-            <p role="status" className="col-span-full text-sm font-medium text-rose-700 dark:text-rose-300">
-              Not quite. No point added{wrongClickedName ? ` (you clicked ${wrongClickedName})` : ''};{' '}
-              {target ? `${target} is highlighted red` : 'the correct region is highlighted red'}. Advancing to next target...
+            <p
+              role="status"
+              className={`col-span-full text-sm font-medium ${
+                isCloseFeedback
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : 'text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              {isCloseFeedback
+                ? `Close! +${feedback?.points ?? 0} pts (${
+                    feedback?.distanceKm != null
+                      ? `${Math.round(feedback.distanceKm)} km away; `
+                      : ''
+                  }${wrongClickedName ? `you clicked ${wrongClickedName}` : 'near target'}). `
+                : `Not quite. +0 pts (${
+                    feedback?.distanceKm != null
+                      ? `${Math.round(feedback.distanceKm)} km away; `
+                      : ''
+                  }${wrongClickedName ? `you clicked ${wrongClickedName}` : 'missed target'}). `}
+              {target ? `${target} is highlighted red` : 'The correct region is highlighted red'}. Advancing to next target...
             </p>
           )}
           {mapError && !mapData && (
@@ -668,7 +704,9 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
               <>
                 <ul className="mt-4 space-y-2 text-sm leading-relaxed text-app-text-secondary">
                   <li>Find the 10 Powiats in today’s daily run. The current Powiat is shown in the HUD.</li>
-                  <li>Correct answers earn one point and turn green. Wrong answers add no point and reveal the correct Powiat in red.</li>
+                  <li>
+                    Exact hits earn 100 pts and turn green. Close misses earn up to 85 proximity pts based on km distance, while far misses score 0 pts and reveal the target in red. Speed and streak bonuses apply on completion, and daily points sum across the month on the leaderboard.
+                  </li>
                   <li>The daily run resets at 00:00 UTC. Your completed-run history is private; aggregate performance is shown separately below.</li>
                 </ul>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -705,6 +743,7 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
                         {privateHistory.map((run) => (
                           <li key={`${run.date}-${run.completed_at ?? ''}`}>
                             {run.date} · {run.score} / {run.round_count}
+                            {run.points !== undefined ? ` · ${run.points.toLocaleString('en-US')} pts` : ''}
                           </li>
                         ))}
                       </ul>
@@ -717,7 +756,9 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             ) : (
               <ul className="mt-4 space-y-2 text-sm leading-relaxed text-app-text-secondary">
                 <li>Find the 10 US States in today’s daily run. The current target state is shown in the HUD.</li>
-                <li>Correct answers earn one point and turn green. Wrong answers add no point and reveal the correct state in red.</li>
+                <li>
+                  Exact hits earn 100 pts and turn green. Close misses earn up to 85 proximity pts based on km distance, while far misses score 0 pts and reveal the target in red. Speed and streak bonuses apply on completion, and daily points sum across the month on the leaderboard.
+                </li>
                 <li>Every player gets the same 10 states each day, with one attempt per UTC day resetting at 00:00 UTC.</li>
               </ul>
             )}
@@ -745,10 +786,14 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
           targetLabel="Score"
           targetName={`${score} / ${roundCount}`}
           subtitle="Close this summary to hover any region on the map and inspect its details."
-          points={mode === 'powiaty' ? score * 100 : (usDailyRun?.points ?? 0)}
+          points={mode === 'powiaty' ? (powiatDailyRun?.points ?? score * 100) : (usDailyRun?.points ?? 0)}
           score={score}
           maxScore={roundCount}
-          elapsedSeconds={mode === 'us_states' ? (usDailyRun?.elapsed_seconds ?? undefined) : undefined}
+          elapsedSeconds={
+            mode === 'powiaty'
+              ? (powiatDailyRun?.elapsed_seconds ?? undefined)
+              : (usDailyRun?.elapsed_seconds ?? undefined)
+          }
           shareText={shareText}
           detailsTitle="Round Breakdown"
           detailsSlot={
@@ -766,8 +811,30 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
                         ) : (
                           <XCircle size={15} className="shrink-0 text-rose-400" />
                         )}
-                        <span className="font-medium text-sand-50 truncate">{ans.target_name}</span>
+                        <div className="min-w-0">
+                          <span className="font-medium text-sand-50 truncate block">{ans.target_name}</span>
+                          {!ans.correct && ans.clicked_name && (
+                            <span className="text-[11px] text-zinc-400 truncate block">
+                              clicked {ans.clicked_name}
+                            </span>
+                          )}
+                        </div>
                       </div>
+                      <span
+                        className={`text-xs font-mono shrink-0 ${
+                          ans.correct
+                            ? 'text-emerald-400'
+                            : (ans.points ?? 0) > 0
+                              ? 'text-amber-300'
+                              : 'text-rose-300'
+                        }`}
+                      >
+                        {ans.correct
+                          ? `+${ans.points ?? 100} pts`
+                          : ans.distance_km != null
+                            ? `${Math.round(ans.distance_km)} km · +${ans.points ?? 0} pts`
+                            : `+${ans.points ?? 0} pts`}
+                      </span>
                     </div>
                   ))
                 : (usDailyRun?.answers ?? []).map((ans) => (
@@ -782,13 +849,30 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
                         ) : (
                           <XCircle size={15} className="shrink-0 text-rose-400" />
                         )}
-                        <span className="font-medium text-sand-50 truncate">{ans.target_name}</span>
+                        <div className="min-w-0">
+                          <span className="font-medium text-sand-50 truncate block">{ans.target_name}</span>
+                          {!ans.correct && (
+                            <span className="text-[11px] text-zinc-400 truncate block">
+                              clicked {ans.clicked_name}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      {!ans.correct && (
-                        <span className="text-xs text-rose-300 truncate shrink-0">
-                          clicked {ans.clicked_name}
-                        </span>
-                      )}
+                      <span
+                        className={`text-xs font-mono shrink-0 ${
+                          ans.correct
+                            ? 'text-emerald-400'
+                            : (ans.points ?? 0) > 0
+                              ? 'text-amber-300'
+                              : 'text-rose-300'
+                        }`}
+                      >
+                        {ans.correct
+                          ? `+${ans.points ?? 100} pts`
+                          : ans.distance_km != null
+                            ? `${Math.round(ans.distance_km)} km · +${ans.points ?? 0} pts`
+                            : `+${ans.points ?? 0} pts`}
+                      </span>
                     </div>
                   ))}
             </div>

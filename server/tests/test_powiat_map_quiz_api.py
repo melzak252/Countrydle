@@ -11,6 +11,7 @@ from sqlalchemy import select
 from db import get_db
 from db.models.powiat import Powiat
 from db.models.powiat_map_quiz import PowiatMapQuizSession
+from db.models.user import UserPoints
 from tests.test_guest_participation import participation_db
 from users.utils import get_current_or_guest_user, get_current_user
 
@@ -26,6 +27,7 @@ async def map_quiz_client(participation_db, monkeypatch):
 
     async with participation_db() as session:
         connection = await session.connection()
+        await connection.run_sync(lambda conn: UserPoints.__table__.create(conn))
         await connection.run_sync(lambda conn: Powiat.__table__.create(conn))
         await connection.run_sync(lambda conn: PowiatMapQuizSession.__table__.create(conn))
         session.add_all([Powiat(id=i, nazwa=f"Powiat {i}") for i in range(1, 13)])
@@ -123,8 +125,16 @@ async def test_answer_is_server_scored_idempotent_and_conflicting_replay_is_reje
     first = await client.post("/powiatdle/map-quiz/daily/answer", json=body)
     assert first.status_code == 200, first.text
     first_result = first.json()
-    assert first_result["last_answer"] == {"round": 0, "guess_id": target["id"], "correct": True}
+    assert first_result["last_answer"] == {
+        "round": 0,
+        "guess_id": target["id"],
+        "clicked_name": target["name"],
+        "correct": True,
+        "distance_km": 0.0,
+        "points": 100,
+    }
     assert first_result["score"] == 1
+    assert first_result["points"] == 100
     assert first_result["expected_round"] == 1
     assert first_result["current_target"] == row.targets[1]["name"]
 
@@ -154,23 +164,29 @@ async def test_guest_and_account_history_are_owner_scoped_and_claimable(map_quiz
     completed = await answer_all(client, guest_row.targets)
     assert completed["is_complete"] is True
     assert completed["score"] == 10
+    assert completed["points"] >= 1000
 
     guest_history = await client.get("/powiatdle/map-quiz/history")
     assert guest_history.status_code == 200, guest_history.text
     assert guest_history.json()["total"] == 1
     assert guest_history.json()["items"][0]["score"] == 10
+    assert guest_history.json()["items"][0]["points"] == completed["points"]
     assert guest_history.json()["items"][0]["answers"][0]["target_name"] == guest_row.targets[0]["name"]
 
     app.state.player = SimpleNamespace(id=1, username="Alice")
     claim = await client.post("/powiatdle/map-quiz/daily/claim", json={})
     assert claim.status_code == 200, claim.text
     assert claim.json()["score"] == 10
+    assert claim.json()["points"] >= 1000
     account_history = await client.get("/powiatdle/map-quiz/history")
     assert account_history.status_code == 200, account_history.text
     assert account_history.json()["total"] == 1
     async with participation_db() as session:
         claimed = await session.get(PowiatMapQuizSession, guest_row.id)
         assert claimed.user_id == 1 and claimed.guest_id is None
+        assert claimed.points == claim.json()["points"]
+        user_points = await session.get(UserPoints, 1)
+        assert user_points is not None and user_points.points == claimed.points
 
 
 async def test_daily_stats_are_aggregate_only_and_hide_small_cohorts(map_quiz_client, participation_db):
@@ -241,3 +257,48 @@ async def test_utc_day_change_starts_new_run_and_keeps_previous_history(map_quiz
     history = await client.get("/powiatdle/map-quiz/history")
     assert history.status_code == 200, history.text
     assert [item["date"] for item in history.json()["items"]] == [TODAY.isoformat()]
+
+
+async def test_powiat_proximity_miss_earns_distance_points_when_real_coords_exist(map_quiz_client, participation_db):
+    client, _, _ = map_quiz_client
+    async with participation_db() as session:
+        # Kraków (#13) and Wieliczka (#14) are real neighboring powiats ~12 km apart in powiat_facts.sqlite,
+        # while Poznań (#15) is ~330 km away.
+        session.add_all([
+            Powiat(id=13, nazwa="Kraków"),
+            Powiat(id=14, nazwa="Powiat wielicki"),
+            Powiat(id=15, nazwa="Poznań"),
+        ])
+        await session.commit()
+
+    start = await client.get("/powiatdle/map-quiz/daily")
+    assert start.status_code == 200, start.text
+    row = await session_row(participation_db)
+    async with participation_db() as session:
+        db_row = await session.get(PowiatMapQuizSession, row.id)
+        db_row.targets = [
+            {"id": 13, "name": "Kraków"},
+            {"id": 13, "name": "Kraków"},
+            *db_row.targets[2:],
+        ]
+        await session.commit()
+
+    near_miss = await client.post(
+        "/powiatdle/map-quiz/daily/answer",
+        json={"guess_id": 14, "expected_round": 0},
+    )
+    assert near_miss.status_code == 200, near_miss.text
+    near_last = near_miss.json()["last_answer"]
+    assert near_last["correct"] is False
+    assert near_last["distance_km"] is not None and near_last["distance_km"] < 25.0
+    assert 60 <= near_last["points"] <= 85
+
+    far_miss = await client.post(
+        "/powiatdle/map-quiz/daily/answer",
+        json={"guess_id": 15, "expected_round": 1},
+    )
+    assert far_miss.status_code == 200, far_miss.text
+    far_last = far_miss.json()["last_answer"]
+    assert far_last["correct"] is False
+    assert far_last["distance_km"] > near_last["distance_km"]
+    assert far_last["points"] < near_last["points"]

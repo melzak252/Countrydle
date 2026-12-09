@@ -201,6 +201,7 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             session_model=MapQuizDailySession,
             entity_scope="london_boroughs",
             win_score_threshold=7,
+            points_per_score=100,
         ),
         "map_quiz_england_counties": ModeStatsSpec(
             mode="map_quiz_england_counties",
@@ -211,6 +212,7 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             session_model=MapQuizDailySession,
             entity_scope="england_counties",
             win_score_threshold=7,
+            points_per_score=100,
         ),
         "map_quiz_powiaty": ModeStatsSpec(
             mode="map_quiz_powiaty",
@@ -231,6 +233,7 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             session_model=MapQuizDailySession,
             entity_scope="us_states",
             win_score_threshold=7,
+            points_per_score=100,
         ),
     }
 

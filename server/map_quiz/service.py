@@ -19,6 +19,12 @@ from db.models.map_quiz import MapQuizDailySession
 from db.models.user import User, UserPoints
 from db.repositories.leaderboard import utc_month_bounds
 from game_logic import count_consecutive_daily_wins
+from map_quiz.scoring import (
+    calculate_map_quiz_points as _calculate_map_quiz_points,
+    haversine_km,
+    score_map_quiz_round,
+    sum_answer_points,
+)
 from regional_symbols.catalog import load_entities as _load_regional_entities
 from schemas.countrydle import LeaderboardEntry
 from utils.guest_session import get_guest_identity, read_guest_identity
@@ -161,15 +167,21 @@ def scoring_elapsed(started_at: datetime, finished_at: datetime) -> int:
     return max(1, math.ceil((finished_at - started_at).total_seconds()))
 
 
-def calculate_map_quiz_points(score: int, elapsed_seconds: int, streak: int = 0) -> int:
-    if score <= 0:
-        return 0
-    clamped_score = min(score, DAILY_ROUND_COUNT)
-    base_points = clamped_score * 100
-    speed_factor = max(0.0, 1.0 - min(max(elapsed_seconds, 0), 180) / 180.0)
-    speed_bonus = int(round(200 * (clamped_score / DAILY_ROUND_COUNT) * speed_factor))
-    streak_bonus = min(max(streak, 0) * 25, 250) if clamped_score >= WIN_SCORE_THRESHOLD else 0
-    return base_points + speed_bonus + streak_bonus
+def calculate_map_quiz_points(
+    score: int,
+    elapsed_seconds: int,
+    streak: int = 0,
+    *,
+    proximity_points: int | None = None,
+    win_threshold: int = WIN_SCORE_THRESHOLD,
+) -> int:
+    return _calculate_map_quiz_points(
+        score,
+        elapsed_seconds,
+        streak,
+        proximity_points=proximity_points,
+        win_threshold=win_threshold,
+    )
 
 
 async def lock_identity(session, identity: str, day: date, scope: str) -> None:
@@ -336,6 +348,17 @@ async def submit_answer(
     target_id = row.targets[round_number - 1]
     target = entities[target_id]
     correct = clicked["id"] == target_id
+    distance_km = (
+        0.0
+        if correct
+        else haversine_km(
+            target["latitude"],
+            target["longitude"],
+            clicked["latitude"],
+            clicked["longitude"],
+        )
+    )
+    round_points = score_map_quiz_round(scope, correct, distance_km)
     now = utcnow()
     entry = {
         "round": round_number,
@@ -344,6 +367,8 @@ async def submit_answer(
         "clicked_id": clicked["id"],
         "clicked_name": clicked["name"],
         "correct": correct,
+        "distance_km": distance_km,
+        "points": round_points,
         "at": now.isoformat(),
     }
     row.answers = [*row.answers, entry]
@@ -355,7 +380,13 @@ async def submit_answer(
         row.completed_at = now
         completed_elapsed = scoring_elapsed(row.started_at, now)
         streak = await streak_for(session, row) if row.score >= WIN_SCORE_THRESHOLD else 0
-        row.points = calculate_map_quiz_points(row.score, completed_elapsed, streak)
+        row.points = calculate_map_quiz_points(
+            row.score,
+            completed_elapsed,
+            streak,
+            proximity_points=sum_answer_points(row.answers),
+            win_threshold=WIN_SCORE_THRESHOLD,
+        )
         await add_account_points(session, row.user_id, row.points)
 
     await session.commit()
@@ -412,7 +443,13 @@ async def claim_daily(session, request, user, scope: str) -> MapQuizDailySession
     if row.completed_at is not None:
         claimed_elapsed = scoring_elapsed(row.started_at, row.completed_at)
         streak = await streak_for(session, row) if row.score >= WIN_SCORE_THRESHOLD else 0
-        row.points = calculate_map_quiz_points(row.score, claimed_elapsed, streak)
+        row.points = calculate_map_quiz_points(
+            row.score,
+            claimed_elapsed,
+            streak,
+            proximity_points=sum_answer_points(row.answers),
+            win_threshold=WIN_SCORE_THRESHOLD,
+        )
         await add_account_points(session, row.user_id, row.points)
 
     await session.commit()
@@ -498,12 +535,18 @@ def serialize_state(row: MapQuizDailySession) -> dict:
                 "clicked_id": ans["clicked_id"],
                 "clicked_name": ans["clicked_name"],
                 "correct": ans["correct"],
+                "distance_km": ans.get("distance_km"),
+                "points": ans.get("points", 100 if ans.get("correct") else 0),
             }
             for ans in row.answers
         ],
         "score": row.score,
         "is_completed": is_completed,
-        "points": row.points,
+        "points": (
+            row.points
+            if row.points is not None
+            else (sum_answer_points(row.answers) if row.answers else None)
+        ),
         "elapsed_seconds": elapsed_seconds,
         "ranked": True,
     }

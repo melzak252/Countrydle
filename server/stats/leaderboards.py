@@ -293,7 +293,7 @@ async def _rank_mode_result(
         model = spec.session_model
         stored_points = getattr(model, "points", None)
         points = (
-            func.coalesce(stored_points, 0)
+            func.coalesce(stored_points, model.score * spec.points_per_score)
             if stored_points is not None
             else model.score * spec.points_per_score
         )
@@ -388,13 +388,23 @@ async def _rank_mode_result(
             entry["questions_used"] = getattr(r, "questions_used", None)
             entry["guesses_used"] = getattr(r, "guesses_used", None)
 
-    if spec.mode_kind == "quiz_run":
+    if spec.mode_kind == "quiz_run" and spec.adapter != "map_quiz_session":
         sorted_items = sorted(
             agg.values(),
             key=lambda e: (
                 -(e["best_score"] if e["best_score"] is not None else e["points"]),
                 e["best_elapsed"] if e["best_elapsed"] is not None else 1e12,
                 -e["wins"],
+                e["user_id"],
+            ),
+        )
+    elif spec.adapter == "map_quiz_session":
+        sorted_items = sorted(
+            agg.values(),
+            key=lambda e: (
+                -e["points"],
+                -e["wins"],
+                e["best_elapsed"] if e["best_elapsed"] is not None else 1e12,
                 e["user_id"],
             ),
         )
@@ -408,7 +418,11 @@ async def _rank_mode_result(
             username=item["username"],
             points=(
                 item["best_score"]
-                if (spec.mode_kind == "quiz_run" and item["best_score"] is not None)
+                if (
+                    spec.mode_kind == "quiz_run"
+                    and spec.adapter != "map_quiz_session"
+                    and item["best_score"] is not None
+                )
                 else item["points"]
             ),
             wins=item["wins"],

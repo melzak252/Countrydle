@@ -404,6 +404,8 @@ export interface MapQuizRoundAnswer {
   clicked_id: number;
   clicked_name: string;
   correct: boolean;
+  distance_km?: number | null;
+  points?: number;
 }
 
 export interface MapQuizDailyState {

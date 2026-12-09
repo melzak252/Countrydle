@@ -1,6 +1,10 @@
 import hashlib
 import hmac
+import math
+import sqlite3
 from datetime import date, datetime, timezone
+from functools import lru_cache
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -11,6 +15,14 @@ from db import get_db
 from db.models.powiat import Powiat
 from db.models.powiat_map_quiz import PowiatMapQuizSession
 from db.models.user import User
+from game_logic import count_consecutive_daily_wins
+from map_quiz.scoring import (
+    calculate_map_quiz_points,
+    haversine_km,
+    score_map_quiz_round,
+    sum_answer_points,
+)
+from map_quiz.service import add_account_points
 from schemas.powiat_map_quiz import (
     DailyMapQuizAnswerRequest,
     DailyMapQuizState,
@@ -36,6 +48,75 @@ def utc_now() -> datetime:
 
 def utc_today() -> date:
     return utc_now().date()
+
+
+@lru_cache(maxsize=1)
+def _load_powiat_coords() -> dict[str, tuple[float, float]]:
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[1] / "data" / "powiat_facts.sqlite",
+        here.parents[2] / "data" / "powiat_facts.sqlite",
+    ]
+    for db_path in candidates:
+        if not db_path.is_file():
+            continue
+        try:
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            try:
+                rows = conn.execute(
+                    "SELECT name, latitude, longitude FROM powiats "
+                    "WHERE latitude IS NOT NULL AND longitude IS NOT NULL"
+                ).fetchall()
+            finally:
+                conn.close()
+            if rows:
+                return {
+                    str(name).strip().lower(): (float(lat), float(lon))
+                    for name, lat, lon in rows
+                }
+        except sqlite3.Error:
+            continue
+    return {}
+
+
+def _powiat_distance_km(target_name: str, clicked_name: str, correct: bool) -> float | None:
+    if correct:
+        return 0.0
+    coords = _load_powiat_coords()
+    target_coords = coords.get(target_name.strip().lower())
+    clicked_coords = coords.get(clicked_name.strip().lower())
+    if target_coords is None or clicked_coords is None:
+        return None
+    return haversine_km(
+        target_coords[0], target_coords[1], clicked_coords[0], clicked_coords[1]
+    )
+
+
+def _scoring_elapsed(started_at: datetime, finished_at: datetime) -> int:
+    return max(1, math.ceil((finished_at - started_at).total_seconds()))
+
+
+async def _powiat_streak_for(session: AsyncSession, row: PowiatMapQuizSession) -> int:
+    owner = (
+        PowiatMapQuizSession.user_id == row.user_id
+        if row.user_id is not None
+        else and_(
+            PowiatMapQuizSession.user_id.is_(None),
+            PowiatMapQuizSession.guest_id == row.guest_id,
+        )
+    )
+    previous = (
+        await session.execute(
+            select(PowiatMapQuizSession.date, PowiatMapQuizSession.score >= WIN_SCORE_THRESHOLD)
+            .where(
+                owner,
+                PowiatMapQuizSession.date < row.date,
+                PowiatMapQuizSession.completed_at.is_not(None),
+            )
+            .order_by(PowiatMapQuizSession.date.desc())
+        )
+    ).all()
+    return count_consecutive_daily_wins(previous, row.date) + 1
 
 
 def _lock_key(owner: str, day: date) -> int:
@@ -159,7 +240,10 @@ def _progress_answers(row: PowiatMapQuizSession) -> list[dict]:
             "round": answer["round"],
             "target_name": row.targets[answer["round"]]["name"],
             "guess_id": answer["guess_id"],
+            "clicked_name": answer.get("clicked_name"),
             "correct": answer["correct"],
+            "distance_km": answer.get("distance_km"),
+            "points": answer.get("points", 100 if answer.get("correct") else 0),
         }
         for answer in row.answers
     ]
@@ -171,7 +255,10 @@ def _answer_result(answer: dict | None) -> dict | None:
     return {
         "round": answer["round"],
         "guess_id": answer["guess_id"],
+        "clicked_name": answer.get("clicked_name"),
         "correct": answer["correct"],
+        "distance_km": answer.get("distance_km"),
+        "points": answer.get("points", 100 if answer.get("correct") else 0),
     }
 
 
@@ -180,12 +267,19 @@ def _daily_state(row: PowiatMapQuizSession, last_answer: dict | None = None) -> 
     current_target = (
         row.targets[expected_round]["name"] if expected_round < ROUND_COUNT else None
     )
+    elapsed_seconds = (
+        _scoring_elapsed(row.started_at, row.completed_at)
+        if row.completed_at is not None
+        else None
+    )
     return {
         "date": row.date,
         "round_count": ROUND_COUNT,
         "expected_round": expected_round,
         "current_target": current_target,
         "score": row.score,
+        "points": row.points if row.points is not None else sum_answer_points(row.answers),
+        "elapsed_seconds": elapsed_seconds,
         "is_complete": row.completed_at is not None,
         "answers": _progress_answers(row),
         "last_answer": _answer_result(last_answer),
@@ -225,16 +319,37 @@ async def submit_answer(
     if body.expected_round > current_round or current_round >= ROUND_COUNT:
         raise HTTPException(status_code=409, detail="The expected round does not match the current quiz.")
 
-    if await session.get(Powiat, body.guess_id) is None:
+    guessed_powiat = await session.get(Powiat, body.guess_id)
+    if guessed_powiat is None:
         raise HTTPException(status_code=422, detail="guess_id must identify a Powiat.")
 
-    correct = body.guess_id == row.targets[current_round]["id"]
-    answer = {"round": current_round, "guess_id": body.guess_id, "correct": correct}
+    target_entry = row.targets[current_round]
+    correct = body.guess_id == target_entry["id"]
+    distance_km = _powiat_distance_km(target_entry["name"], guessed_powiat.nazwa, correct)
+    round_points = score_map_quiz_round("powiaty", correct, distance_km)
+    answer = {
+        "round": current_round,
+        "guess_id": body.guess_id,
+        "clicked_name": guessed_powiat.nazwa,
+        "correct": correct,
+        "distance_km": distance_km,
+        "points": round_points,
+    }
     row.answers = [*row.answers, answer]
     row.score += int(correct)
     completed_now = len(row.answers) == ROUND_COUNT
     if completed_now:
         row.completed_at = utc_now()
+        elapsed = _scoring_elapsed(row.started_at, row.completed_at)
+        streak = await _powiat_streak_for(session, row) if row.score >= WIN_SCORE_THRESHOLD else 0
+        row.points = calculate_map_quiz_points(
+            row.score,
+            elapsed,
+            streak,
+            proximity_points=sum_answer_points(row.answers),
+            win_threshold=WIN_SCORE_THRESHOLD,
+        )
+        await add_account_points(session, row.user_id, row.points)
 
     await session.commit()
     state_payload = _daily_state(row, answer)
@@ -282,6 +397,7 @@ async def get_history(
         {
             "date": row.date,
             "score": row.score,
+            "points": row.points if row.points is not None else (row.score * 100),
             "round_count": ROUND_COUNT,
             "completed_at": row.completed_at,
             "answers": _progress_answers(row),
@@ -371,6 +487,21 @@ async def _claim_guest_session(
         await session.flush()
     guest_row.user_id = user.id
     guest_row.guest_id = None
+    if guest_row.completed_at is not None:
+        elapsed = _scoring_elapsed(guest_row.started_at, guest_row.completed_at)
+        streak = (
+            await _powiat_streak_for(session, guest_row)
+            if guest_row.score >= WIN_SCORE_THRESHOLD
+            else 0
+        )
+        guest_row.points = calculate_map_quiz_points(
+            guest_row.score,
+            elapsed,
+            streak,
+            proximity_points=sum_answer_points(guest_row.answers),
+            win_threshold=WIN_SCORE_THRESHOLD,
+        )
+        await add_account_points(session, guest_row.user_id, guest_row.points)
     await session.commit()
     return guest_row
 

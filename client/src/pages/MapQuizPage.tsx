@@ -182,12 +182,14 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
   const finished = Boolean(displayedState?.is_completed);
   const isCorrectFeedback = Boolean(feedback && feedback.correct);
   const isIncorrectFeedback = Boolean(feedback && !feedback.correct);
+  const isCloseFeedback = Boolean(isIncorrectFeedback && (lastResult?.points ?? 0) > 0);
 
   const targetName =
     feedback?.targetName ??
     (!finished ? displayedState?.current_target?.name : undefined);
 
   const score = effectiveState?.score ?? 0;
+  const runningPoints = effectiveState?.points ?? 0;
   const roundCount = displayedState?.total_rounds ?? 10;
   const round = feedback && lastResult
     ? lastResult.round
@@ -200,7 +202,9 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
   const shareText = displayedState
     ? `${scopeTitle} ${displayedState.date}\n${displayedState.score}/${displayedState.total_rounds}${
         displayedState.points !== null ? ` · ${displayedState.points} pts` : ''
-      }\n${displayedState.answers.map((a) => (a.correct ? '🟩' : '🟥')).join('')}\nhttps://countrydle.online${gamePath}`
+      }\n${displayedState.answers
+        .map((a) => (a.correct ? '🟩' : (a.points ?? 0) > 0 ? '🟨' : '🟥'))
+        .join('')}\nhttps://countrydle.online${gamePath}`
     : undefined;
 
   return (
@@ -277,6 +281,10 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                 {t('mapQuiz.scoreLabel', 'Score')} {score}
               </span>
               <span className="text-app-text-muted"> / {roundCount}</span>
+              <span className="text-app-accent font-semibold">
+                {' · '}
+                {runningPoints.toLocaleString('en-US')} pts
+              </span>
               {!finished && displayedState && (
                 <span className="text-app-text-secondary">
                   {' · '}
@@ -347,7 +355,8 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
           {isCorrectFeedback && lastResult && (
             <div role="status" className="col-span-full flex items-center justify-between gap-3 text-sm font-medium text-app-accent">
               <span>
-                {t('mapQuiz.correctBanner', 'Correct! One point added ({{name}}). Advancing to next target...', {
+                {t('mapQuiz.correctBannerPoints', 'Correct! +{{points}} pts ({{name}}). Advancing to next target...', {
+                  points: lastResult.points ?? 100,
                   name: lastResult.target_name,
                 })}
               </span>
@@ -364,21 +373,35 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
           )}
 
           {isIncorrectFeedback && lastResult && (
-            <div role="status" className="col-span-full flex items-center justify-between gap-3 text-sm font-medium text-rose-700 dark:text-rose-300">
+            <div
+              role="status"
+              className={`col-span-full flex items-center justify-between gap-3 text-sm font-medium ${
+                isCloseFeedback
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : 'text-rose-700 dark:text-rose-300'
+              }`}
+            >
               <span>
-                {t(
-                  'mapQuiz.wrongBanner',
-                  'Not quite. No point added (you clicked {{clicked}}). {{target}} is highlighted in green. Advancing to next target...',
-                  {
-                    clicked: lastResult.clicked_name,
-                    target: lastResult.target_name,
-                  },
-                )}
+                {isCloseFeedback
+                  ? `Close! +${lastResult.points ?? 0} pts (${
+                      lastResult.distance_km != null
+                        ? `${Math.round(lastResult.distance_km)} km away; `
+                        : ''
+                    }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`
+                  : `Not quite. +0 pts (${
+                      lastResult.distance_km != null
+                        ? `${Math.round(lastResult.distance_km)} km away; `
+                        : ''
+                    }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`}
               </span>
               <button
                 type="button"
                 onClick={advancePending}
-                className="shrink-0 border border-rose-500/40 bg-rose-500/10 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                className={`shrink-0 border px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
+                  isCloseFeedback
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
+                    : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15'
+                }`}
               >
                 {pendingState?.is_completed
                   ? t('mapQuiz.seeResults', 'See results')
@@ -449,8 +472,8 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
               </li>
               <li>
                 {t(
-                  'mapQuiz.rule2',
-                  'Correct answers earn one point and turn green. Wrong clicks flash red while revealing the actual target in green.',
+                  'mapQuiz.rule2Proximity',
+                  'Exact hits earn 100 pts and turn green. Close misses earn up to 85 proximity pts based on km distance while revealing the target in green. Speed and streak bonuses apply on completion, and daily points sum into the monthly leaderboard.',
                 )}
               </li>
               <li>
@@ -518,13 +541,30 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                     ) : (
                       <XCircle size={15} className="shrink-0 text-rose-400" />
                     )}
-                    <span className="font-medium text-sand-50 truncate">{ans.target_name}</span>
+                    <div className="min-w-0">
+                      <span className="font-medium text-sand-50 truncate block">{ans.target_name}</span>
+                      {!ans.correct && (
+                        <span className="text-[11px] text-zinc-400 truncate block">
+                          {t('mapQuiz.clickedShort', 'clicked {{name}}', { name: ans.clicked_name })}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  {!ans.correct && (
-                    <span className="text-xs text-rose-300 truncate shrink-0">
-                      {t('mapQuiz.clickedShort', 'clicked {{name}}', { name: ans.clicked_name })}
-                    </span>
-                  )}
+                  <span
+                    className={`text-xs font-mono shrink-0 ${
+                      ans.correct
+                        ? 'text-emerald-400'
+                        : (ans.points ?? 0) > 0
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
+                    }`}
+                  >
+                    {ans.correct
+                      ? `+${ans.points ?? 100} pts`
+                      : ans.distance_km != null
+                        ? `${Math.round(ans.distance_km)} km · +${ans.points ?? 0} pts`
+                        : `+${ans.points ?? 0} pts`}
+                  </span>
                 </div>
               ))}
             </div>

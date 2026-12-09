@@ -171,7 +171,10 @@ export interface PowiatMapQuizAnswer {
   round: number;
   target_name: string;
   guess_id: number;
+  clicked_name?: string | null;
   correct: boolean;
+  distance_km?: number | null;
+  points?: number;
 }
 
 export interface PowiatMapQuizDailyState {
@@ -180,14 +183,24 @@ export interface PowiatMapQuizDailyState {
   expected_round: number;
   current_target: string | null;
   score: number;
+  points?: number;
+  elapsed_seconds?: number | null;
   is_complete: boolean;
   answers: PowiatMapQuizAnswer[];
-  last_answer: { round: number; guess_id: number; correct: boolean } | null;
+  last_answer: {
+    round: number;
+    guess_id: number;
+    clicked_name?: string | null;
+    correct: boolean;
+    distance_km?: number | null;
+    points?: number;
+  } | null;
 }
 
 export interface PowiatMapQuizHistoryItem {
   date: string;
   score: number;
+  points?: number;
   round_count: number;
   completed_at: string | null;
   answers: PowiatMapQuizAnswer[];

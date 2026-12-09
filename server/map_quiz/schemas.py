@@ -23,6 +23,8 @@ class MapQuizRoundAnswer(BaseModel):
     clicked_id: int
     clicked_name: str
     correct: bool
+    distance_km: Optional[float] = None
+    points: int = 0
 
 
 class MapQuizDailyState(BaseModel):

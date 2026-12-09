@@ -676,3 +676,72 @@ async def test_in_progress_sessions_excluded_from_leaderboards_and_distributions
         res_h_mo = await client.get(f"/stats/heraldry/leaderboard?date={TODAY.isoformat()}&period=monthly")
         assert res_h_mo.status_code == 200
         assert [e["username"] for e in res_h_mo.json()["entries"]] == ["alice"]
+
+
+@pytest.mark.anyio
+async def test_map_quiz_monthly_leaderboard_sums_points_across_month(stats_db):
+    db, _ = stats_db
+    day1 = date(2026, 11, 2)
+    day2 = date(2026, 11, 10)
+    day3 = TODAY
+    now = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+
+    # Bob plays 3 days with lower peak exact-hit score (7) but earns 750+750+750 = 2250 pts across the month.
+    # Alice plays 1 day with score=9 (legacy points=None -> fallback 900 pts) plus prev month row (ignored in Nov).
+    # Charlie plays 1 day with explicit 1100 pts on day2.
+    db.add_all(
+        [
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=day1, user_id=2, guest_id=None,
+                targets=[], answers=[], score=7, points=750,
+                started_at=now - timedelta(seconds=60), completed_at=now,
+            ),
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=day2, user_id=2, guest_id=None,
+                targets=[], answers=[], score=6, points=750,
+                started_at=now - timedelta(seconds=60), completed_at=now,
+            ),
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=day3, user_id=2, guest_id=None,
+                targets=[], answers=[], score=5, points=750,
+                started_at=now - timedelta(seconds=60), completed_at=now,
+            ),
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=day3, user_id=1, guest_id=None,
+                targets=[], answers=[], score=9, points=None,
+                started_at=now - timedelta(seconds=40), completed_at=now,
+            ),
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=PREV_MONTH, user_id=1, guest_id=None,
+                targets=[], answers=[], score=10, points=1400,
+                started_at=now - timedelta(seconds=20), completed_at=now,
+            ),
+            PowiatMapQuizSession(
+                id=str(uuid4()), date=day2, user_id=3, guest_id=None,
+                targets=[], answers=[], score=10, points=1100,
+                started_at=now - timedelta(seconds=30), completed_at=now,
+            ),
+        ]
+    )
+    db.commit()
+
+    bob = SimpleNamespace(id=2, username="bob")
+    app.dependency_overrides[get_current_or_guest_user] = lambda: bob
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        monthly = await client.get(f"/stats/map_quiz_powiaty/leaderboard?date={TODAY.isoformat()}&period=monthly")
+        assert monthly.status_code == 200
+        entries = monthly.json()["entries"]
+        assert [(e["username"], e["points"], e["games_played"]) for e in entries] == [
+            ("bob", 2250, 3),
+            ("charlie", 1100, 1),
+            ("alice", 900, 1),
+        ]
+
+        daily = await client.get(f"/stats/map_quiz_powiaty/leaderboard?date={TODAY.isoformat()}&period=daily")
+        assert daily.status_code == 200
+        daily_entries = daily.json()["entries"]
+        assert [(e["username"], e["points"]) for e in daily_entries] == [
+            ("alice", 900),
+            ("bob", 750),
+        ]
