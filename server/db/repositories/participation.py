@@ -15,6 +15,16 @@ from db.models.wojewodztwodle import WojewodztwodleDay, WojewodztwodleState
 from db.models.heraldry_daily import HeraldryDailySession
 from db.models.heraldry_quiz import QuizRun
 from db.models.map_quiz import MapQuizDailySession
+from db.models.mode_result import ModeResultRecord
+from db.models.powiat_map_quiz import PowiatMapQuizSession
+
+
+MODE_RESULT_PARTICIPATION_MODES = (
+    "flag_shades",
+    "border_hop",
+    "border_hop:powiaty",
+    "border_hop:us_states",
+)
 
 
 MODE_MODELS = (
@@ -76,23 +86,24 @@ def _participants(start_date=None, end_date=None, mode=None):
                 *day_filters,
             )
         )
+    quiz_day = func.date(func.timezone("UTC", QuizRun.started_at), type_=Date)
     heraldry_modes = [
         ("heraldry", HeraldryDailySession, HeraldryDailySession.date, "coat", "county"),
         ("county_flags", HeraldryDailySession, HeraldryDailySession.date, "flag", "county"),
-        ("coats_quiz", QuizRun, cast(func.timezone("UTC", QuizRun.started_at), Date), "coat", "county"),
-        ("county_flags_quiz", QuizRun, cast(func.timezone("UTC", QuizRun.started_at), Date), "flag", "county"),
-        ("plates_quiz", QuizRun, cast(func.timezone("UTC", QuizRun.started_at), Date), "plates", "county"),
+        ("coats_quiz", QuizRun, quiz_day, "coat", "county"),
+        ("county_flags_quiz", QuizRun, quiz_day, "flag", "county"),
+        ("plates_quiz", QuizRun, quiz_day, "plates", "county"),
     ]
     for scope in ("voivodeships", "london_boroughs", "england_counties"):
         for symbol in ("coat", "flag"):
             key = f"regional_symbols:{scope}:{symbol}"
             heraldry_modes.append((key, HeraldryDailySession, HeraldryDailySession.date, symbol, scope))
-            heraldry_modes.append((key + ":quiz", QuizRun, cast(func.timezone("UTC", QuizRun.started_at), Date), symbol, scope))
+            heraldry_modes.append((key + ":quiz", QuizRun, quiz_day, symbol, scope))
 
     # Group by model so HeraldryDailySession and QuizRun are each scanned once instead of 8 times.
     for model, day_value in (
         (HeraldryDailySession, HeraldryDailySession.date),
-        (QuizRun, cast(func.timezone("UTC", QuizRun.started_at), Date)),
+        (QuizRun, quiz_day),
     ):
         matching = [entry for entry in heraldry_modes if entry[1] is model and (mode is None or entry[0] == mode)]
         if not matching:
@@ -161,6 +172,50 @@ def _participants(start_date=None, end_date=None, mode=None):
             literal(0).label("questions"),
             func.json_array_length(MapQuizDailySession.answers).label("guesses"),
             case((MapQuizDailySession.score >= 7, 1), else_=0).label("won"),
+        ).where(*filters))
+    if mode is None or mode == "map_quiz:powiaty":
+        identity = case(
+            (PowiatMapQuizSession.user_id.is_not(None), literal("user:") + cast(PowiatMapQuizSession.user_id, String)),
+            else_=literal("guest:") + PowiatMapQuizSession.guest_id,
+        )
+        filters = [PowiatMapQuizSession.completed_at.is_not(None)]
+        if start_date is not None:
+            filters.append(PowiatMapQuizSession.date >= start_date)
+        if end_date is not None:
+            filters.append(PowiatMapQuizSession.date <= end_date)
+        branches.append(select(
+            PowiatMapQuizSession.date.label("date"),
+            literal("map_quiz:powiaty").label("mode"),
+            PowiatMapQuizSession.id.label("day_id"),
+            identity.label("identity"),
+            literal(0).label("questions"),
+            func.json_array_length(PowiatMapQuizSession.answers).label("guesses"),
+            case((PowiatMapQuizSession.score >= 6, 1), else_=0).label("won"),
+        ).where(*filters))
+    matching_modes = [m for m in MODE_RESULT_PARTICIPATION_MODES if mode is None or mode == m]
+    if matching_modes:
+        identity = case(
+            (ModeResultRecord.user_id.is_not(None), literal("user:") + cast(ModeResultRecord.user_id, String)),
+            else_=literal("guest:") + ModeResultRecord.guest_id,
+        )
+        filters = [
+            ModeResultRecord.mode.in_(matching_modes),
+            ModeResultRecord.completed.is_(True),
+            ModeResultRecord.date.is_not(None),
+            or_(ModeResultRecord.user_id.is_not(None), ModeResultRecord.guest_id.is_not(None)),
+        ]
+        if start_date is not None:
+            filters.append(ModeResultRecord.date >= start_date)
+        if end_date is not None:
+            filters.append(ModeResultRecord.date <= end_date)
+        branches.append(select(
+            ModeResultRecord.date.label("date"),
+            ModeResultRecord.mode.label("mode"),
+            ModeResultRecord.id.label("day_id"),
+            identity.label("identity"),
+            func.coalesce(ModeResultRecord.questions_used, 0).label("questions"),
+            func.coalesce(ModeResultRecord.guesses_used, 0).label("guesses"),
+            case((ModeResultRecord.won.is_(True), 1), else_=0).label("won"),
         ).where(*filters))
     if not branches:
         raise ValueError(f"Unsupported participation mode: {mode}")

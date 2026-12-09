@@ -17,6 +17,8 @@ from db.models.guest_participation import GuestParticipation
 from db.models.heraldry_daily import HeraldryDailySession
 from db.models.heraldry_quiz import QuizRun
 from db.models.map_quiz import MapQuizDailySession
+from db.models.mode_result import ModeResultRecord
+from db.models.powiat_map_quiz import PowiatMapQuizSession
 from db.models.powiat import Powiat
 from db.models.powiatdle import PowiatdleDay, PowiatdleState
 from db.models.us_state import USState
@@ -56,7 +58,7 @@ def participation_test_db():
         FlagdleDay, FlagdleState,
         ContinentalDay, ContinentalState,
         GuestParticipation,
-        HeraldryDailySession, QuizRun, MapQuizDailySession,
+        HeraldryDailySession, QuizRun, MapQuizDailySession, PowiatMapQuizSession, ModeResultRecord,
     )
     from admin.resolver import ADMIN_MODE_CONFIGS
     event_models = [model for cfg in ADMIN_MODE_CONFIGS.values() for model in (cfg.question_model, cfg.guess_model)]

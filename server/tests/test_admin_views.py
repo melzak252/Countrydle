@@ -36,7 +36,9 @@ from db.models import (
     FlagdleQuestion,
     FlagdleState,
     MapQuizDailySession,
+    ModeResultRecord,
     Powiat,
+    PowiatMapQuizSession,
     PowiatdleDay,
     PowiatdleGuess,
     PowiatdleQuestion,
@@ -148,6 +150,8 @@ async def admin_fixture(monkeypatch):
         QuizRun.__table__,
         QuizSolve.__table__,
         MapQuizDailySession.__table__,
+        PowiatMapQuizSession.__table__,
+        ModeResultRecord.__table__,
     ]
     Base.metadata.create_all(engine, tables=tables)
 
@@ -933,3 +937,278 @@ async def test_admin_game_sessions_deduplicates_linked_guest_and_synced_user_gue
     assert claimed == [9001]
     claimed_again = await claim_guest_guesses(session, CountrydleGuess, user.id, day_id, guest_id, 3)
     assert claimed_again == []
+
+
+async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and_border_hop(
+    admin_fixture, monkeypatch
+):
+    """All Map Quizzes, License Plates Quiz, Flag Shades, and Border Hop appear in Overview & Sessions."""
+    db = admin_fixture.session.session
+    day = admin_fixture.test_date
+    monkeypatch.setattr(admin, "get_today_date", lambda: day)
+    monkeypatch.setattr("admin.extra_sessions.resolve_border_hop_target", lambda border_mode, _d, fallback: f"{border_mode} route")
+
+    now = datetime(2026, 9, 20, 12, 0, tzinfo=timezone.utc)
+    later = now + timedelta(minutes=2)
+
+    db.add(Powiat(id=2, nazwa="powiat bocheński"))
+
+    # 1. PowiatMapQuizSession: 1 won auth, 1 lost guest, 1 in-progress guest (excluded)
+    db.add_all([
+        PowiatMapQuizSession(
+            id="pmq-win",
+            date=day,
+            user_id=admin_fixture.user.id,
+            guest_id=None,
+            targets=[{"id": 1, "name": "powiat krakowski"}, {"id": 2, "name": "powiat bocheński"}],
+            answers=[
+                {"round": 0, "guess_id": 1, "correct": True},
+                {"round": 1, "guess_id": 1, "correct": False},
+            ],
+            score=7,
+            started_at=now,
+            completed_at=later,
+        ),
+        PowiatMapQuizSession(
+            id="pmq-loss",
+            date=day,
+            user_id=None,
+            guest_id="guest-pmq-1",
+            targets=[{"id": 1, "name": "powiat krakowski"}],
+            answers=[{"round": 0, "guess_id": 2, "correct": False}],
+            score=4,
+            started_at=now,
+            completed_at=later,
+        ),
+        PowiatMapQuizSession(
+            id="pmq-open",
+            date=day,
+            user_id=None,
+            guest_id="guest-pmq-open",
+            targets=[{"id": 1, "name": "powiat krakowski"}],
+            answers=[],
+            score=0,
+            started_at=now,
+            completed_at=None,
+        ),
+    ])
+
+    # 2. MapQuizDailySession for us_states, london_boroughs, england_counties (+1 open excluded)
+    db.add_all([
+        MapQuizDailySession(
+            id="mq-us-1",
+            date=day,
+            scope="us_states",
+            user_id=admin_fixture.user.id,
+            guest_id=None,
+            targets=[1],
+            answers=[{
+                "round": 1, "target_id": 1, "target_name": "Texas",
+                "clicked_id": 1, "clicked_name": "Texas", "correct": True, "at": later.isoformat(),
+            }],
+            score=8,
+            points=800,
+            started_at=now,
+            completed_at=later,
+        ),
+        MapQuizDailySession(
+            id="mq-us-open",
+            date=day,
+            scope="us_states",
+            user_id=None,
+            guest_id="guest-us-open",
+            targets=[1],
+            answers=[],
+            score=0,
+            started_at=now,
+            completed_at=None,
+        ),
+        MapQuizDailySession(
+            id="mq-lon-1",
+            date=day,
+            scope="london_boroughs",
+            user_id=None,
+            guest_id="guest-lon-1",
+            targets=[1],
+            answers=[{
+                "round": 1, "target_id": 1, "target_name": "Camden",
+                "clicked_id": 2, "clicked_name": "Hackney", "correct": False, "at": later.isoformat(),
+            }],
+            score=5,
+            points=500,
+            started_at=now,
+            completed_at=later,
+        ),
+        MapQuizDailySession(
+            id="mq-eng-1",
+            date=day,
+            scope="england_counties",
+            user_id=admin_fixture.user.id,
+            guest_id=None,
+            targets=[1],
+            answers=[{
+                "round": 1, "target_id": 1, "target_name": "Kent",
+                "clicked_id": 1, "clicked_name": "Kent", "correct": True, "at": later.isoformat(),
+            }],
+            score=9,
+            points=900,
+            started_at=now,
+            completed_at=later,
+        ),
+    ])
+
+    # 3. License Plates Quiz (QuizRun county:plates + QuizSolve)
+    db.add(QuizRun(
+        id="plates-run-1",
+        user_id=admin_fixture.user.id,
+        entity_scope="county",
+        symbol_mode="plates",
+        status="completed",
+        started_at=now,
+        finished_at=later,
+        elapsed_seconds=45.5,
+        solved_count=1,
+    ))
+    db.add(QuizSolve(run_id="plates-run-1", powiat_id=1, elapsed_seconds=12.5))
+
+    # 4. Flag Shades, Border Hop, and a legacy map_quiz_* ModeResultRecord (must NOT double-count)
+    db.add_all([
+        ModeResultRecord(
+            id="mr-shades-1",
+            mode="flag_shades",
+            date=day,
+            user_id=admin_fixture.user.id,
+            completed=True,
+            won=True,
+            points=900,
+            guesses_used=3,
+            elapsed_seconds=19.2,
+            completed_at=later,
+        ),
+        ModeResultRecord(
+            id="mr-bh-world",
+            mode="border_hop",
+            date=day,
+            user_id=None,
+            guest_id="guest-bh-1",
+            completed=True,
+            won=True,
+            points=1000,
+            guesses_used=4,
+            score=4,
+            max_score=4,
+            elapsed_seconds=22.0,
+            completed_at=later,
+        ),
+        ModeResultRecord(
+            id="mr-bh-powiaty",
+            mode="border_hop:powiaty",
+            date=day,
+            user_id=admin_fixture.user.id,
+            completed=True,
+            won=True,
+            points=700,
+            guesses_used=6,
+            score=6,
+            max_score=4,
+            elapsed_seconds=31.0,
+            completed_at=later,
+        ),
+        ModeResultRecord(
+            id="mr-bh-us",
+            mode="border_hop:us_states",
+            date=day,
+            user_id=None,
+            guest_id="guest-bh-us",
+            completed=True,
+            won=True,
+            points=400,
+            guesses_used=8,
+            score=8,
+            max_score=3,
+            elapsed_seconds=40.0,
+            completed_at=later,
+        ),
+        ModeResultRecord(
+            id="mr-legacy-mq",
+            mode="map_quiz_powiaty",
+            date=day,
+            user_id=admin_fixture.user.id,
+            completed=True,
+            won=True,
+            points=1000,
+            guesses_used=10,
+            score=10,
+            completed_at=later,
+        ),
+    ])
+    db.commit()
+
+    overview_res = await admin_fixture.client.get("/admin/overview", params={"refresh": "true"})
+    assert overview_res.status_code == 200
+    overview = overview_res.json()
+    modes = {entry["mode_key"]: entry for entry in overview["modes_today"]}
+
+    # Every mode included in headline today.total_sessions is represented cleanly in modes_today
+    assert overview["today"]["total_sessions"] == sum(m["sessions"] for m in overview["modes_today"])
+
+    assert modes["map_quiz:powiaty"]["sessions"] == 2
+    assert modes["map_quiz:powiaty"]["winners"] == 1
+    assert modes["map_quiz:powiaty"]["win_rate_pct"] == 50.0
+    assert modes["map_quiz:powiaty"]["guesses"] == 3
+
+    assert modes["map_quiz:us_states"]["sessions"] == 1
+    assert modes["map_quiz:us_states"]["winners"] == 1
+    assert modes["map_quiz:london_boroughs"]["sessions"] == 1
+    assert modes["map_quiz:london_boroughs"]["winners"] == 0
+    assert modes["map_quiz:england_counties"]["sessions"] == 1
+    assert modes["map_quiz:england_counties"]["winners"] == 1
+
+    assert modes["plates_quiz"]["sessions"] == 1
+    assert modes["plates_quiz"]["winners"] == 1
+    assert modes["flag_shades"]["sessions"] == 1
+    assert modes["flag_shades"]["guesses"] == 3
+    assert modes["border_hop"]["sessions"] == 1
+    assert modes["border_hop:powiaty"]["sessions"] == 1
+    assert modes["border_hop:us_states"]["sessions"] == 1
+
+    # Drilldown & stats checks for powiat map quiz (including clicked powiat name resolution & filters)
+    pmq_all = await admin_fixture.client.get(
+        "/admin/game-sessions", params={"mode": "map_quiz:powiaty", "date": day.isoformat()}
+    )
+    assert pmq_all.status_code == 200
+    assert pmq_all.json()["total"] == 2
+    win_item = next(item for item in pmq_all.json()["items"] if item["status"] == "won")
+    assert win_item["solved_count"] == 7
+    assert win_item["timeline"][0]["guess"] == "R1: powiat krakowski"
+    assert win_item["timeline"][1]["guess"] == "R2: powiat bocheński \u2192 powiat krakowski"
+
+    pmq_guest_lost = await admin_fixture.client.get(
+        "/admin/game-sessions",
+        params={"mode": "map_quiz:powiaty", "date": day.isoformat(), "status": "lost", "player_type": "guest"},
+    )
+    assert pmq_guest_lost.status_code == 200
+    assert pmq_guest_lost.json()["total"] == 1
+    assert pmq_guest_lost.json()["items"][0]["timeline"][0]["guess"] == "R1: powiat krakowski \u2192 powiat bocheński"
+
+    pmq_stats = await admin_fixture.client.get(
+        "/admin/game-sessions/stats", params={"mode": "map_quiz:powiaty", "date": day.isoformat()}
+    )
+    assert pmq_stats.status_code == 200
+    assert pmq_stats.json()["total_players"] == 2
+    assert pmq_stats.json()["win_rate_pct"] == 50.0
+    assert pmq_stats.json()["top_guesses"][0]["guess"] == "powiat krakowski"
+
+    # US states map quiz, License plates quiz, Flag shades, Border hop drilldowns & stats
+    for key in ("map_quiz:us_states", "plates_quiz", "flag_shades", "border_hop"):
+        sess_res = await admin_fixture.client.get(
+            "/admin/game-sessions", params={"mode": key, "date": day.isoformat()}
+        )
+        stat_res = await admin_fixture.client.get(
+            "/admin/game-sessions/stats", params={"mode": key, "date": day.isoformat()}
+        )
+        assert sess_res.status_code == 200
+        assert stat_res.status_code == 200
+        assert sess_res.json()["total"] == 1
+        assert stat_res.json()["total_players"] == 1
+        assert stat_res.json()["win_rate_pct"] == 100.0

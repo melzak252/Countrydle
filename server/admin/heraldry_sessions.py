@@ -27,6 +27,7 @@ def heraldry_mode(mode):
         "county_flags": ("county", "flag", False),
         "coats_quiz": ("county", "coat", True),
         "county_flags_quiz": ("county", "flag", True),
+        "plates_quiz": ("county", "plates", True),
     }
     if mode in legacy:
         return legacy[mode]

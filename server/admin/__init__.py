@@ -25,6 +25,9 @@ from admin.heraldry_sessions import (
     REGIONAL_SCOPES, flag_quiz_target, heraldry_mode, query_heraldry_sessions,
     query_heraldry_stats, quiz_target,
 )
+from admin.extra_sessions import (
+    extra_overview_targets, extra_session_mode, query_extra_sessions, query_extra_stats,
+)
 from powiatdle.heraldry import get_all_counties, select_target
 from db.repositories.participation import ParticipationRepository
 from db.repositories.country import CountryRepository
@@ -150,6 +153,8 @@ async def get_admin_overview(
         ("coats_quiz", "All County Coats Quiz", "380 Polish counties"),
         ("county_flags", "County Flags", flag_target_name or "Unknown"),
         ("county_flags_quiz", "All County Flags Quiz", flag_quiz_target()),
+        ("plates_quiz", "License Plates Quiz", quiz_target("plates_quiz")),
+        *(await extra_overview_targets(session, today)),
         *[
             (f"regional_symbols:{scope}:{symbol}{':quiz' if is_quiz else ''}",
              f"{label.title()} {'Flags' if symbol == 'flag' else 'Coats of Arms'}{' Quiz' if is_quiz else ''}",
@@ -440,6 +445,11 @@ async def list_admin_game_sessions(
             session, mode, date or get_today_date(), status, player_type, page, limit
         )
         return AdminGameSessionsResponse(items=items, total=total, page=page, limit=limit)
+    if extra_session_mode(mode):
+        items, total = await query_extra_sessions(
+            session, mode, date or get_today_date(), status, player_type, page, limit
+        )
+        return AdminGameSessionsResponse(items=items, total=total, page=page, limit=limit)
     items, total = await query_admin_game_sessions(
         session=session,
         mode=mode,
@@ -461,6 +471,8 @@ async def get_admin_game_session_stats(
 ):
     if heraldry_mode(mode):
         return await query_heraldry_stats(session, mode, date or get_today_date())
+    if extra_session_mode(mode):
+        return await query_extra_stats(session, mode, date or get_today_date())
     stats = await query_admin_target_stats(
         session=session,
         mode=mode,

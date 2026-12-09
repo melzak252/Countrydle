@@ -63,13 +63,30 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
 ];
 
 function classifyModeCategory(modeKey: string): Exclude<CategoryId, 'active' | 'all'> {
-  if (modeKey === 'countrydle' || modeKey === 'flagdle' || modeKey.startsWith('continental:')) {
+  if (
+    modeKey === 'countrydle' ||
+    modeKey === 'flagdle' ||
+    modeKey === 'flag_shades' ||
+    modeKey === 'border_hop' ||
+    modeKey.startsWith('continental:')
+  ) {
     return 'world';
   }
-  if (modeKey === 'powiatdle' || modeKey === 'wojewodztwodle' || modeKey === 'plates_quiz') {
+  if (
+    modeKey === 'powiatdle' ||
+    modeKey === 'wojewodztwodle' ||
+    modeKey === 'plates_quiz' ||
+    modeKey === 'map_quiz:powiaty' ||
+    modeKey === 'border_hop:powiaty'
+  ) {
     return 'poland';
   }
-  if (modeKey === 'us_statedle' || modeKey === 'countydle' || modeKey.startsWith('map_quiz:')) {
+  if (
+    modeKey === 'us_statedle' ||
+    modeKey === 'countydle' ||
+    modeKey === 'border_hop:us_states' ||
+    modeKey.startsWith('map_quiz:')
+  ) {
     return 'uk_us';
   }
   return 'symbols';

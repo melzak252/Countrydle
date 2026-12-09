@@ -40,6 +40,8 @@ const MODE_GROUPS: { label: string; items: readonly (readonly [string, string])[
     items: [
       ['countrydle', 'World countries'],
       ['flagdle', 'Flags'],
+      ['flag_shades', 'Flag shades'],
+      ['border_hop', 'Border hop: World'],
       ['continental', 'Continental (all)'],
       ['continental:europe', 'Europe'],
       ['continental:asia', 'Asia'],
@@ -52,6 +54,9 @@ const MODE_GROUPS: { label: string; items: readonly (readonly [string, string])[
     items: [
       ['powiatdle', 'Polish counties'],
       ['wojewodztwodle', 'Polish voivodeships'],
+      ['map_quiz:powiaty', 'Powiat map quiz'],
+      ['plates_quiz', 'License plates quiz'],
+      ['border_hop:powiaty', 'Border hop: Powiaty'],
       ['heraldry', 'County coats of arms'],
       ['coats_quiz', 'Coats quiz'],
       ['county_flags', 'County flags'],
@@ -63,6 +68,10 @@ const MODE_GROUPS: { label: string; items: readonly (readonly [string, string])[
     items: [
       ['us_statedle', 'US states'],
       ['countydle', 'English counties'],
+      ['map_quiz:us_states', 'US states map quiz'],
+      ['map_quiz:london_boroughs', 'London boroughs map quiz'],
+      ['map_quiz:england_counties', 'English counties map quiz'],
+      ['border_hop:us_states', 'Border hop: US states'],
     ],
   },
   {
@@ -77,9 +86,13 @@ const MODE_GROUPS: { label: string; items: readonly (readonly [string, string])[
 ];
 const PAGE_SIZE = 20;
 
-const isQuizMode = (mode: string) => ['coats_quiz', 'county_flags_quiz'].includes(mode) || (mode.startsWith('regional_symbols:') && mode.endsWith(':quiz'));
+const isQuizMode = (mode: string) => ['coats_quiz', 'county_flags_quiz', 'plates_quiz'].includes(mode) || (mode.startsWith('regional_symbols:') && mode.endsWith(':quiz'));
 const isSymbolMode = (mode: string) => ['heraldry', 'county_flags'].includes(mode) || mode.startsWith('regional_symbols:');
 const isFlagQuiz = (mode: string) => mode === 'county_flags_quiz' || (mode.startsWith('regional_symbols:') && mode.endsWith(':flag:quiz'));
+const isMapQuizMode = (mode: string) => mode.startsWith('map_quiz:');
+const isBorderHopMode = (mode: string) => mode === 'border_hop' || mode.startsWith('border_hop:');
+const isStatelessDailyMode = (mode: string) => mode === 'flag_shades' || isBorderHopMode(mode);
+const solvedItemNoun = (mode: string) => mode === 'plates_quiz' ? 'plates' : isFlagQuiz(mode) ? 'flags' : 'coats';
 
 type SessionResult = {
   queryKey: string;
@@ -365,7 +378,7 @@ export const AdminSessionsTab: React.FC<AdminSessionsTabProps> = ({ onTestInQA, 
                 label: t('adminSessions.solveRate'),
                 value: stats ? formatPercent(stats.win_rate_pct, locale) : '—',
               },
-              ...((isQuizMode(selectedMode) || isSymbolMode(selectedMode) || selectedMode === 'flagdle') ? [] : [
+              ...((isQuizMode(selectedMode) || isSymbolMode(selectedMode) || selectedMode === 'flagdle' || isMapQuizMode(selectedMode) || isStatelessDailyMode(selectedMode)) ? [] : [
                 { label: t('adminSessions.avgQuestionsWon'), value: stats ? formatNumber(stats.avg_questions_winners, locale, 1) : '—' },
                 { label: t('adminSessions.avgQuestionsLost'), value: stats ? formatNumber(stats.avg_questions_losers, locale, 1) : '—' },
               ]),
@@ -477,13 +490,17 @@ export const AdminSessionsTab: React.FC<AdminSessionsTabProps> = ({ onTestInQA, 
               const buttonId = `${idPrefix}-session-button-${encodedId}`;
               const panelId = `${idPrefix}-session-panel-${encodedId}`;
               const isQuiz = isQuizMode(session.mode);
+              const isMapQuiz = isMapQuizMode(session.mode);
+              const isBorderHop = isBorderHopMode(session.mode);
+              const isStateless = isStatelessDailyMode(session.mode);
+              const showPoints = session.points != null && ((isSymbolMode(session.mode) && !isQuiz) || isMapQuiz || isStateless);
               const hasDetails = session.timeline.length > 0 || session.quiz_solves.length > 0;
               const statusLabel = isQuiz && session.quiz_status === 'given_up' ? 'Stopped' : isQuiz && session.quiz_status === 'completed' ? 'Completed' : t(`adminSessions.status.${session.status}`);
               const started = formatDateTime(session.started_at, locale);
               const completed = formatDateTime(session.completed_at, locale);
               const duration = formatDuration(session.duration_seconds, locale, t);
               const accessibleName = isQuiz
-                ? `${session.username}, ${statusLabel}, ${session.solved_count == null ? 'solved count unavailable' : session.mode === 'coats_quiz' ? `${session.solved_count} of 380 solved` : `${session.solved_count} solved`}. ${isExpanded ? 'Hide' : 'Show'} details`
+                ? `${session.username}, ${statusLabel}, ${session.solved_count == null ? 'solved count unavailable' : (session.mode === 'coats_quiz' || session.mode === 'plates_quiz') ? `${session.solved_count} of 380 solved` : `${session.solved_count} solved`}. ${isExpanded ? 'Hide' : 'Show'} details`
                 : t('adminSessions.sessionSummary', {
                 username: session.username,
                 playerType: session.is_guest ? t('adminSessions.guest') : t('adminSessions.registered'),
@@ -532,11 +549,24 @@ export const AdminSessionsTab: React.FC<AdminSessionsTabProps> = ({ onTestInQA, 
                         <span className="admin-meta mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span>{t('adminSessions.startedAt', { time: started || t('adminSessions.unknownTime') })}</span>
                           {completed && <span>{t('adminSessions.completedAt', { time: completed })}</span>}
-                          {isQuiz ? <span>{session.solved_count == null ? 'Solved count unavailable' : session.mode === 'coats_quiz' ? `${session.solved_count}/380 solved` : `${session.solved_count} solved`}</span> : <>
-                            <span>{t('adminSessions.questionCount', { count: session.questions_asked })}</span>
+                          {isQuiz ? (
+                            <span>{session.solved_count == null ? 'Solved count unavailable' : (session.mode === 'coats_quiz' || session.mode === 'plates_quiz') ? `${session.solved_count}/380 solved` : `${session.solved_count} solved`}</span>
+                          ) : isMapQuiz ? (
+                            <span>{`Score: ${session.solved_count ?? 0}/10`}</span>
+                          ) : isBorderHop ? (
+                            <>
+                              <span>{`${formatNumber(session.guesses_made, locale)} hops`}</span>
+                              {session.target_subtitle && <span>{session.target_subtitle}</span>}
+                            </>
+                          ) : session.mode === 'flag_shades' ? (
                             <span>{t('adminSessions.guessCount', { count: session.guesses_made })}</span>
-                          </>}
-                          {isSymbolMode(session.mode) && !isQuiz && session.points != null && <span>{formatNumber(session.points, locale)} points</span>}
+                          ) : (
+                            <>
+                              <span>{t('adminSessions.questionCount', { count: session.questions_asked })}</span>
+                              <span>{t('adminSessions.guessCount', { count: session.guesses_made })}</span>
+                            </>
+                          )}
+                          {showPoints && <span>{formatNumber(session.points!, locale)} points</span>}
                           {isQuiz && session.active_elapsed_seconds != null && <span>Active time: {formatDuration(session.active_elapsed_seconds, locale, t)} (client-reported)</span>}
                           {!isQuiz && session.duration_seconds != null && (
                             <span className="inline-flex items-center gap-1">
@@ -548,7 +578,7 @@ export const AdminSessionsTab: React.FC<AdminSessionsTabProps> = ({ onTestInQA, 
                       </span>
                     </span>
                     {hasDetails && <span className="flex shrink-0 items-center gap-2 text-app-text">
-                      <span>{isQuiz ? `${isExpanded ? 'Hide' : 'Show'} solved ${isFlagQuiz(session.mode) ? 'flags' : 'coats'}` : (isExpanded ? t('adminSessions.hideReplay') : t('adminSessions.showReplay'))}</span>
+                      <span>{isQuiz ? `${isExpanded ? 'Hide' : 'Show'} solved ${solvedItemNoun(session.mode)}` : (isExpanded ? t('adminSessions.hideReplay') : t('adminSessions.showReplay'))}</span>
                       {isExpanded
                         ? <ChevronDown className="h-4 w-4" aria-hidden="true" />
                         : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
@@ -561,8 +591,8 @@ export const AdminSessionsTab: React.FC<AdminSessionsTabProps> = ({ onTestInQA, 
                     hidden={!isExpanded}
                     className="space-y-4 border-t border-app-border bg-app-surface-muted p-4"
                   >
-                    {session.quiz_solves.length > 0 && <section aria-label={isFlagQuiz(session.mode) ? 'Solved flags' : 'Solved coats'}>
-                      <h3 className="font-semibold text-app-text">{isFlagQuiz(session.mode) ? 'Solved flags' : 'Solved coats'}</h3>
+                    {session.quiz_solves.length > 0 && <section aria-label={`Solved ${solvedItemNoun(session.mode)}`}>
+                      <h3 className="font-semibold text-app-text">{`Solved ${solvedItemNoun(session.mode)}`}</h3>
                       <p className="admin-meta mt-1">Active elapsed time since quiz start, client-reported.</p>
                       <ul className="mt-3 space-y-1 text-sm">
                         {session.quiz_solves.map((solve) => <li key={solve.powiat_id} className="flex flex-wrap justify-between gap-2"><span>{solve.name}</span><span>{formatDuration(solve.active_elapsed_seconds, locale, t)}</span></li>)}
