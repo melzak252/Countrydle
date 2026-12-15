@@ -7,6 +7,34 @@ import sqlite3
 from countrydle.answering.db import find_country
 
 
+def _flatten_op_args(plan: dict, op: str) -> list[dict] | None:
+    raw = plan.get("conditions") or plan.get("args") or []
+    flattened: list[dict] = []
+    for arg in raw:
+        if arg is None:
+            return None
+        if not isinstance(arg, dict):
+            continue
+        if arg.get("operator") == op:
+            nested = _flatten_op_args(arg, op)
+            if nested is None:
+                return None
+            flattened.extend(nested)
+        else:
+            flattened.append(arg)
+    return flattened
+
+
+def _join_choices(vals: list[str], op: str) -> str:
+    if len(vals) == 1:
+        return vals[0]
+    if len(vals) == 2:
+        conj = " and " if op == "and" else " or "
+        return conj.join(vals)
+    conj = ", and " if op == "and" else ", or "
+    return ", ".join(vals[:-1]) + conj + vals[-1]
+
+
 def generate_plan_clarification(
     plan: dict,
     answer: bool,
@@ -31,12 +59,99 @@ def generate_plan_clarification(
         if rel in ("marine_access", "water_access"):
             return "The country is landlocked." if answer else "The country has access to the sea/ocean."
 
-    # Handle compound boolean nodes (or/any/and/all)
-    if op in ("or", "any", "and", "all"):
-        args = [a for a in (plan.get("conditions") or plan.get("args") or []) if isinstance(a, dict)]
+    # Handle quantifiers over land-border neighbors (never fall through to target-country phrasing)
+    if op in ("any", "all"):
+        items = plan.get("items")
+        cond = plan.get("condition") or (
+            plan.get("args") and isinstance(plan.get("args")[0], dict) and plan.get("args")[0]
+        )
+        if not (isinstance(items, dict) and items.get("relation") == "borders_country" and isinstance(cond, dict)):
+            return None
+        cond_op = cond.get("operator")
+        if cond_op in ("or", "and"):
+            cond_args = _flatten_op_args(cond, cond_op)
+            if not cond_args:
+                return None
+            cond_rels = {
+                a.get("left", {}).get("relation")
+                for a in cond_args
+                if isinstance(a.get("left"), dict)
+            }
+            cond_vals = [
+                str(a.get("right", {}).get("value") or a.get("right", {}).get("entity") or "")
+                for a in cond_args
+                if isinstance(a.get("right"), dict)
+                and (a.get("right", {}).get("value") or a.get("right", {}).get("entity"))
+            ]
+            if cond_rels == {"dominant_religion"} and cond_vals and cond_op == "or":
+                if "Christianity" in set(cond_vals) or set(cond_vals).issubset({"Catholic", "Orthodox", "Protestant", "Christianity"}):
+                    return (
+                        "The country borders a country where the dominant religion is Christianity."
+                        if answer
+                        else "The country does not border any country where the dominant religion is Christianity."
+                    )
+            if cond_rels and cond_rels.issubset({"continent", "geographic_area", "region", "subregion"}) and cond_vals:
+                target = _join_choices(cond_vals, cond_op)
+                return (
+                    f"The country borders a country in {target}."
+                    if answer
+                    else f"The country does not border any country in {target}."
+                )
+            return None
+        c_left = cond.get("left") or {}
+        c_right = cond.get("right") or {}
+        c_rel = c_left.get("relation") if isinstance(c_left, dict) else None
+        c_val = c_right.get("value") if isinstance(c_right, dict) else None
+        if c_rel == "official_language" and c_val:
+            return (
+                f"The country borders a country where {c_val} is an official language."
+                if answer
+                else f"The country does not border any country where {c_val} is an official language."
+            )
+        if c_rel in ("continent", "geographic_area", "region", "subregion") and c_val:
+            return (
+                f"The country borders a country in {c_val}."
+                if answer
+                else f"The country does not border any country in {c_val}."
+            )
+        if c_rel == "historical_union" and c_val:
+            return (
+                f"The country borders a former part of {c_val}."
+                if answer
+                else f"The country does not border any former part of {c_val}."
+            )
+        if c_rel == "membership" and c_val:
+            return (
+                f"The country borders a member of {c_val}."
+                if answer
+                else f"The country does not border any member of {c_val}."
+            )
+        if c_rel == "is_island":
+            return (
+                "The country borders an island country."
+                if answer
+                else "The country does not border any island country."
+            )
+        if c_rel == "driving_side" and c_val:
+            return (
+                f"The country borders a country that drives on the {c_val} side."
+                if answer
+                else f"The country does not border any country that drives on the {c_val} side."
+            )
+        if c_rel == "dominant_religion" and c_val:
+            return (
+                f"The country borders a country where the dominant religion is {c_val}."
+                if answer
+                else f"The country does not border any country where the dominant religion is {c_val}."
+            )
+        return None
+
+    # Handle compound boolean nodes (or/and)
+    if op in ("or", "and"):
+        args = _flatten_op_args(plan, op)
         if args:
             # Check for "entirely in <H> Hemisphere": AND(contains(hemisphere, H), NOT(contains(hemisphere, opposite(H))))
-            if op in ("and", "all") and len(args) == 2:
+            if op == "and" and len(args) == 2:
                 _OPPOSITE_HEMISPHERE = {
                     "Northern": "Southern",
                     "Southern": "Northern",
@@ -87,23 +202,23 @@ def generate_plan_clarification(
             conj = " and " if op in ("and", "all") else " or "
             if arg_rels and arg_rels.issubset({"continent", "geographic_area", "region", "subregion"}) and arg_vals:
                 val_set = set(arg_vals)
-                if op in ("or", "any") and val_set == {"Europe", "Asia"}:
+                if op == "or" and val_set == {"Europe", "Asia"}:
                     target = "Eurasia"
-                elif op in ("or", "any") and val_set == {"North America", "South America"}:
+                elif op == "or" and val_set == {"North America", "South America"}:
                     target = "the Americas"
                 else:
-                    target = conj.join(arg_vals)
+                    target = _join_choices(list(dict.fromkeys(arg_vals)), op)
                 return f"The country is located in {target}." if answer else f"The country is not located in {target}."
             if arg_rels and arg_rels.issubset({"water_access", "marine_access"}):
                 if arg_vals:
-                    target = conj.join(arg_vals)
+                    target = _join_choices(list(dict.fromkeys(arg_vals)), op)
                     return f"The country has access to {target}." if answer else f"The country does not have access to {target}."
                 if all(a.get("operator") == "exists" for a in args):
                     return "The country has direct coastline access to the sea." if answer else "The country is landlocked."
-            if arg_rels == {"name"} and op in ("or", "any") and all(a.get("operator") == "starts_with" for a in args) and arg_vals:
-                letters = [v.strip().upper() for v in arg_vals if len(v.strip()) == 1]
+            if arg_rels == {"name"} and op == "or" and all(a.get("operator") == "starts_with" for a in args) and arg_vals:
+                letters = list(dict.fromkeys(v.strip().upper() for v in arg_vals if len(v.strip()) == 1))
                 is_contiguous_range = (
-                    len(letters) == len(arg_vals)
+                    len(letters) == len(list(dict.fromkeys(v.strip().upper() for v in arg_vals)))
                     and len(letters) >= 3
                     and all(ord(letters[i + 1]) == ord(letters[i]) + 1 for i in range(len(letters) - 1))
                 )
@@ -113,7 +228,7 @@ def generate_plan_clarification(
                         if answer
                         else f"The country name does not start with a letter from {letters[0]} to {letters[-1]}."
                     )
-                display_vals = [v.strip().upper() if len(v.strip()) == 1 else v for v in arg_vals]
+                display_vals = list(dict.fromkeys(v.strip().upper() if len(v.strip()) == 1 else v for v in arg_vals))
                 joined = ", ".join(display_vals[:-1]) + f", or {display_vals[-1]}" if len(display_vals) > 1 else display_vals[0]
                 return (
                     f"The country name starts with {joined}."
@@ -121,19 +236,22 @@ def generate_plan_clarification(
                     else f"The country name does not start with {joined}."
                 )
             if arg_rels == {"borders_country"} and arg_vals:
-                target = conj.join(arg_vals)
+                target = _join_choices(list(dict.fromkeys(arg_vals)), op)
                 return f"The country borders {target}." if answer else f"The country does not border {target}."
             if arg_rels == {"membership"} and arg_vals:
-                target = conj.join(arg_vals)
+                target = _join_choices(list(dict.fromkeys(arg_vals)), op)
                 return f"The country is a member of {target}." if answer else f"The country is not a member of {target}."
             if arg_rels == {"hemisphere"} and arg_vals:
-                if op in ("and", "all") and set(arg_vals) == {"Northern", "Southern"}:
+                deduped = list(dict.fromkeys(arg_vals))
+                if op == "and" and set(deduped) == {"Northern", "Southern"}:
                     return "The country crosses the equator." if answer else "The country does not cross the equator."
-                target = conj.join(f"the {v} Hemisphere" for v in arg_vals)
+                target = conj.join(f"the {v} Hemisphere" for v in deduped)
+                if op == "and" and not answer:
+                    return f"The country is not in both {target}."
                 return f"The country is in {target}." if answer else f"The country is not in {target}."
             if arg_rels == {"dominant_religion"} and arg_vals:
                 val_set = set(arg_vals)
-                if op in ("or", "any") and (
+                if op == "or" and (
                     "Christianity" in val_set
                     or val_set.issubset({"Catholic", "Orthodox", "Protestant", "Christianity"})
                 ):
@@ -142,12 +260,50 @@ def generate_plan_clarification(
                         if answer
                         else "The dominant religion is not Christianity."
                     )
-                target = conj.join(arg_vals)
+                target = _join_choices(list(dict.fromkeys(arg_vals)), op)
                 return (
                     f"The dominant religion is {target}."
                     if answer
                     else f"The dominant religion is not {target}."
                 )
+            if arg_rels == {"official_language"} and arg_vals:
+                deduped = list(dict.fromkeys(arg_vals))
+                target = _join_choices(deduped, op)
+                if answer:
+                    verb = "are official/co-official languages" if op == "and" else "is an official/co-official language"
+                    return f"{target} {verb} of the country."
+                if op == "or" and len(deduped) == 2:
+                    return f"Neither {deduped[0]} nor {deduped[1]} is an official language of the country."
+                return f"{target} is not an official language of the country."
+            if arg_rels == {"flag_color"} and arg_vals:
+                target = _join_choices(list(dict.fromkeys(arg_vals)), op)
+                if answer:
+                    return f"The country's flag contains {target}."
+                return (
+                    f"The country's flag does not contain all of {target}."
+                    if op == "and"
+                    else f"The country's flag does not contain {target}."
+                )
+            if arg_rels == {"flag_symbol"} and arg_vals:
+                display_syms = [str(v).replace("_", " ") for v in dict.fromkeys(arg_vals)]
+                target = _join_choices(display_syms, op)
+                if answer:
+                    return f"The country's flag features {target}."
+                return (
+                    f"The country's flag does not feature all of {target}."
+                    if op == "and"
+                    else f"The country's flag does not feature {target}."
+                )
+            if arg_rels == {"currency"} and arg_vals:
+                display_currs = [
+                    "US dollars / dollars" if v == "United States dollar" else v
+                    for v in dict.fromkeys(arg_vals)
+                ]
+                target = _join_choices(display_currs, op)
+                return f"The country uses {target}." if answer else f"The country does not use {target}."
+            if arg_rels == {"historical_union"} and arg_vals:
+                target = _join_choices(list(dict.fromkeys(arg_vals)), op)
+                return f"The country was part of {target}." if answer else f"The country was not part of {target}."
 
     # Direct Country Name / Identity
     if rel == "name":
@@ -284,6 +440,15 @@ def generate_plan_clarification(
 
     # Capital
     if rel == "capital":
+        if op == "contains_text" and val:
+            clean_val = str(val).strip("-").strip() or str(val)
+            return f"The capital name contains “{clean_val}”." if answer else f"The capital name does not contain “{clean_val}”."
+        if op == "starts_with" and val:
+            clean_val = str(val).rstrip("-").strip() or str(val)
+            return f"The capital name starts with “{clean_val}”." if answer else f"The capital name does not start with “{clean_val}”."
+        if op == "ends_with" and val:
+            clean_val = str(val).lstrip("-").strip() or str(val)
+            return f"The capital name ends with “{clean_val}”." if answer else f"The capital name does not end with “{clean_val}”."
         target = val or "that capital"
         return f"The capital is {target}." if answer else f"The capital is not {target}."
 

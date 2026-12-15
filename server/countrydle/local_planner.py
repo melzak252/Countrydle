@@ -186,6 +186,8 @@ Semantic mapping:
   Meridian/longitude references permit east/west, NOT north/south; latitude parallels
   permit north/south, NOT east/west. An incompatible axis ("south of Prime Meridian")
   requires clarify, never changing south to west or inventing a point on the line.
+  Unqualified meridian numbers without East/West (e.g. "west of 20th meridian",
+  "east of 30th meridian") are ambiguous between E and W and require clarify.
   Coordinates are signed degrees (west/south negative); point coordinates do not describe territorial extent.
 - `hemisphere` describes territory, not a point. North/above the equator means contains
   Northern; south/below means Southern; crossing/on means both, joined with AND.
@@ -199,8 +201,18 @@ Semantic mapping:
   has one. Never turn nad równikiem ("above") into "on the equator".
 - Use contains for list membership and equals for scalar equality; exists means only
   some known value / true. List equals string/boolean is not membership/nonemptiness.
-  `is_island` is scalar boolean. A country does NOT border itself: testing
+  `is_island` is scalar boolean testing ONLY whether the country itself is an island
+  nation/archipelago; questions asking whether a country *has/owns islands*, is
+  *mostly one island*, or *single island vs collection of islands* require fallback
+  (never substitute `is_island`). A country does NOT border itself: testing
   contains(target_country.borders_country, target_country.name) returns false.
+  "Landlocked by X" / "surrounded by X" / "enclave inside X" require fallback,
+  never `landlocked AND borders X`. "Touching water" / coastal questions use
+  `water_access` or `marine_access`, never add `major_rivers`. Specific landmarks or
+  institutions (e.g. "has the pope") require fallback, never `dominant_religion`.
+  Exclusive either/or choice questions (e.g. "north or south of the equator?",
+  "New World or Old World?", "connected to another country or stand-alone?") require
+  clarify, never a tautological `or(...)`.
 - `official_language` is legal official/co-official status, not prevalence. Specific
   named-language checks ("Do they speak French?" or official status) use contains;
   this does not establish how widely it is spoken. Usual/dominant-language prevalence,
@@ -255,6 +267,8 @@ Semantic mapping:
 - Numeric operators preserve exact strict/inclusive thresholds: >/< are strict;
   at least/co najmniej is >=; at most/does not exceed/nie przekracza is <=.
   Name character counts ignore spaces and hyphens; use word_count_* or char_count_*.
+  `char_count_*` counts TOTAL letters only; counting occurrences of a specific letter
+  (e.g. "three a's in the name") requires fallback.
   starts_with/ends_with test text edges; contains_text tests a substring.
   For starts-with letter ranges, OR one starts_with test per inclusive letter (never AND).
   Use has_space/has_hyphen for those characters (hyphen includes Unicode hyphens,

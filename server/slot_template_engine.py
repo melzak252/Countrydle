@@ -138,6 +138,9 @@ for pl_name, canonical in _BASE_POLISH_US_STATES.items():
     US_STATES_MAP[norm_text(pl_name)] = canonical
     for form in expand_polish_phrase_forms(pl_name, reversible=True):
         US_STATES_MAP[norm_text(form)] = canonical
+for s in _US_STATES:
+    if " " in s:
+        US_STATES_MAP[norm_text(s).replace(" ", "")] = s
 _SORTED_US_STATES = sorted(US_STATES_MAP.keys(), key=len, reverse=True)
 _US_STATE_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(s) for s in _SORTED_US_STATES) + r")\b")
 
@@ -730,6 +733,30 @@ def _build_country_landlocked(slots: dict[str, Any], mode: str):
         {"operator": "not", "args": [0]},
     ]
     return ast, "Is the country landlocked?"
+
+
+@register_skeleton(
+    ["usstatedle", "us_statedle", "us_state"],
+    [
+        "is it landlocked",
+        "is the state landlocked",
+        "is this state landlocked",
+        "is my state landlocked",
+        "is it inland",
+        "is the state inland",
+        "is this state inland",
+        "czy jest srodladowy",
+        "czy ten stan jest srodladowy",
+        "czy stan jest srodladowy",
+    ]
+)
+def _build_us_state_landlocked(slots: dict[str, Any], mode: str):
+    ast = {
+        "operator": "equals",
+        "left": {"entity": "target_state", "relation": "is_coastal"},
+        "right": {"value": 0},
+    }
+    return ast, "Is the state landlocked?"
 
 
 @register_skeleton(

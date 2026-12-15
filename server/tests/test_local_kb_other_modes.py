@@ -1068,3 +1068,59 @@ def test_voivodeship_english_directional_regional_labels(target_entity, alias_la
     )
     assert result is not None
     assert result.answer is expected
+
+
+def test_10d_audit_regional_fixes(monkeypatch):
+    import local_kb_question
+
+    def unexpected_provider(*args, **kwargs):
+        pytest.fail("Template-compiled regional query must not invoke Gemini")
+
+    monkeypatch.setattr(local_kb_question, "gemini_json", unexpected_provider)
+
+    # 1. Arkansas has Mississippi in major_rivers
+    ark = answer(US_STATE_CONFIG, "Arkansas", contains(US_STATE_CONFIG, "major_rivers", "Mississippi"))
+    assert ark is not None
+    assert ark.answer is True
+
+    # 2. Minnesota "is it landlocked" compiles to is_coastal == 0 -> True
+    plan_ll = local_kb_question.analyze_question("is it landlocked", US_STATE_CONFIG, use_cache=False)
+    assert plan_ll.valid is True and plan_ll.supported is True
+    res_ll = execute_plan(US_STATE_CONFIG, "Minnesota", plan_ll)
+    assert res_ll is not None and res_ll.answer is True
+    assert res_ll.clarification == "The US state is landlocked."
+
+    # 3. Bare concatenated US state name "northDAKOTA" compiles and evaluates
+    plan_nd = local_kb_question.analyze_question("northDAKOTA", US_STATE_CONFIG, use_cache=False)
+    assert plan_nd.valid is True and plan_nd.supported is True
+    assert execute_plan(US_STATE_CONFIG, "North Dakota", plan_nd).answer is True
+    assert execute_plan(US_STATE_CONFIG, "South Dakota", plan_nd).answer is False
+
+    # 4. Powiatdle Powiat łobeski starts_with A-M strips "Powiat " and folds Ł -> l
+    p_am = {
+        "operator": "or",
+        "conditions": [
+            {"operator": "starts_with", "left": {"entity": "target_powiat", "relation": "name"}, "right": {"value": ch}}
+            for ch in "ABCDEFGHIJKLM"
+        ],
+    }
+    res_lob = answer(POWIAT_CONFIG, "Powiat łobeski", p_am)
+    assert res_lob is not None and res_lob.answer is True
+
+    res_stg = answer(POWIAT_CONFIG, "Powiat stargardzki", p_am)
+    assert res_stg is not None and res_stg.answer is False
+    assert res_stg.explanation.count("Powiat stargardzki: name: Powiat stargardzki") == 1
+
+    # 5. local_kb clarification handles exists(borders_powiat), singular "1 word", and hides list literals
+    res_exists = answer(POWIAT_CONFIG, "Powiat łobeski", {"operator": "exists", "left": {"entity": "target_powiat", "relation": "borders_powiat"}})
+    assert res_exists is not None and res_exists.clarification == "The county borders another county."
+
+    res_1w = answer(US_STATE_CONFIG, "Texas", {"operator": "word_count_greater_than", "left": {"entity": "target_state", "relation": "name"}, "right": {"value": 1}})
+    assert res_1w is not None and res_1w.clarification == "The US state's name does not have more than 1 word."
+
+    from local_kb.clarification import build_clarification
+    assert build_clarification(
+        POWIAT_CONFIG,
+        question_plan({"operator": "equals", "left": {"entity": "target_powiat", "relation": "voivodeship"}, "right": {"value": ["Wielkopolskie"]}}),
+        False,
+    ) is None

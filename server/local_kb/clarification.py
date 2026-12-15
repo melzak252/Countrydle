@@ -101,7 +101,11 @@ def build_clarification(config: LocalModeConfig, plan: QuestionPlan, answer: boo
         if op == "has_hyphen":
             return f"{subject}'s name contains a hyphen." if answer else f"{subject}'s name does not contain a hyphen."
         if op in {"word_count_equals", "word_count_greater_than", "word_count_less_than", "char_count_equals", "char_count_greater_than", "char_count_less_than"} and val is not None:
-            unit = "words" if op.startswith("word_count") else "letters"
+            try:
+                is_singular = int(val) == 1
+            except (TypeError, ValueError):
+                is_singular = False
+            unit = ("word" if is_singular else "words") if op.startswith("word_count") else ("letter" if is_singular else "letters")
             cmp_map = {"equals": "", "greater_than": "more than ", "less_than": "fewer than "}
             cmp_key = op.split("count_", 1)[1]
             phrase = f"{cmp_map.get(cmp_key, '')}{val} {unit}"
@@ -116,6 +120,13 @@ def build_clarification(config: LocalModeConfig, plan: QuestionPlan, answer: boo
     if rel == "historical_partitions" and isinstance(val, str) and val.strip():
         return f"{subject} was part of {val}." if answer else f"{subject} was not part of {val}."
     if rel.startswith("borders_"):
+        if op == "exists":
+            another = {
+                "borders_country": "another country",
+                "borders_state": "another state",
+                "borders_voivodeship": "another voivodeship",
+            }.get(rel, "another county")
+            return f"{subject} borders {another}." if answer else f"{subject} does not border {another}."
         if op in {"equals", "greater_than", "less_than", "greater_than_or_equal", "less_than_or_equal"} and (isinstance(val, (int, float)) or (isinstance(val, str) and val.isdigit())):
             unit = {"borders_country": "countries", "borders_state": "states", "borders_voivodeship": "voivodeships", "borders_powiat": "counties", "borders_county": "counties"}.get(rel, "neighbors")
             cmp_phrase = {"equals": "", "greater_than": "more than ", "less_than": "fewer than ", "greater_than_or_equal": "at least ", "less_than_or_equal": "at most "}[op]
@@ -144,7 +155,7 @@ def build_clarification(config: LocalModeConfig, plan: QuestionPlan, answer: boo
             ref_name = None
         if ref_name is not None:
             return f"{subject} is {dir_label} {ref_name}." if answer else f"{subject} is not {dir_label} {ref_name}."
-    if op in {"greater_than", "less_than", "greater_than_or_equal", "less_than_or_equal", "equals"} and val is not None:
+    if op in {"greater_than", "less_than", "greater_than_or_equal", "less_than_or_equal", "equals"} and val is not None and not isinstance(val, (list, dict)):
         label = rel.replace("_", " ")
         cmp_phrase = {"greater_than": "greater than", "less_than": "less than", "greater_than_or_equal": "at least", "less_than_or_equal": "at most", "equals": "equal to"}[op]
         return f"{subject}'s {label} is {cmp_phrase} {val}." if answer else f"{subject}'s {label} is not {cmp_phrase} {val}."

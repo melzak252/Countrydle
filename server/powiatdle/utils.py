@@ -80,7 +80,7 @@ LOCAL_CONFIG = LocalModeConfig(
         "target_powiat.borders_powiat with a predicate on item.is_city_county "
         "(1 for a city with county rights, 0 for a land county). The target and its neighbor "
         "have independent classifications. exists(borders_powiat) only checks for ANY neighbor "
-        "and cannot answer this. Neither target_powiat.is_city_county nor a self-border test "
+        "and cannot answer this or enclave questions like 'does another county surround it?' (route fallback). Neither target_powiat.is_city_county nor a self-border test "
         "can substitute for the neighbor's classification.\n"
         "Example for at least one neighboring LAND county (not a named county):\n"
         '{"route":"local","plan":['

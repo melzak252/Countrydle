@@ -75,7 +75,7 @@ FLAG_DATA = {
     "EST": (["blue", "black", "white"], ["stripes"]),
     "SWZ": (["blue", "yellow", "red", "black", "white"], ["stripes"]),
     "ETH": (["green", "yellow", "red", "blue"], ["star", "stripes"]),
-    "FJI": (["blue", "red", "white"], ["cross", "coat_of_arms", "union_jack"]),
+    "FJI": (["blue", "red", "white", "yellow"], ["cross", "coat_of_arms", "union_jack"]),
     "FIN": (["white", "blue"], ["cross"]),
     "FRA": (["blue", "white", "red"], ["stripes"]),
     "GAB": (["green", "yellow", "blue"], ["stripes"]),
@@ -239,7 +239,7 @@ HISTORICAL_UNIONS = {
         "GBR", "CAN", "AUS", "NZL", "IND", "PAK", "BGD", "ZAF", "NGA", "EGY", "KEN", "GHA",
         "JAM", "TTO", "GUY", "MYS", "SGP", "MMR", "LKA", "CYP", "MLT", "IRL", "ZMB", "ZWE",
         "UGA", "TZA", "MWI", "BWA", "FJI", "BRB", "BHS", "BLZ", "MDV", "MUS", "SYC", "KNA",
-        "LCA", "VCT", "ATG", "DMA", "GRD", "SLB", "VUT", "WSM", "TON", "TUV", "KIR", "NRU", "PNG"
+        "LCA", "VCT", "ATG", "DMA", "GRD", "SLB", "VUT", "WSM", "TON", "TUV", "KIR", "NRU", "PNG", "KWT"
     ],
     "Spanish Empire": [
         "ESP", "MEX", "ARG", "COL", "PER", "CHL", "VEN", "ECU", "GTM", "CUB", "BOL", "DOM",
@@ -247,7 +247,7 @@ HISTORICAL_UNIONS = {
     ],
     "French Empire": [
         "FRA", "DZA", "MAR", "TUN", "SEN", "MLI", "GIN", "CIV", "BFA", "NER", "BEN", "TGO",
-        "CMR", "TCD", "CAF", "COG", "GAB", "MDG", "DJI", "COM", "VNM", "LAO", "KHM", "HTI", "VUT"
+        "CMR", "TCD", "CAF", "COG", "GAB", "MDG", "DJI", "COM", "VNM", "LAO", "KHM", "HTI", "VUT", "MRT"
     ],
     "Portuguese Empire": [
         "PRT", "BRA", "AGO", "MOZ", "GNB", "CPV", "STP", "TLS"

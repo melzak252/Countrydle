@@ -69,7 +69,9 @@ LOCAL_CONFIG = LocalModeConfig(
     mode_notes=(
         "- There are 48 ceremonial counties of England.\n"
         "- Players often refer to target_county as 'the area', 'this country', or 'it'. "
-        "When they ask about text patterns (e.g. 'does the area end in shire?'), apply ends_with/starts_with to target_county.name, not numeric area.\n"
+        "When they ask about text patterns (e.g. 'does the area end in shire?'), apply ends_with/starts_with to target_county.name, not numeric area; "
+        "when they ask directional positions (e.g. 'is the area in line with or below Essex?'), apply latitude/longitude comparisons, not numeric area.\n"
+        "- Small fractional population numbers without a scale word (e.g. '1.5 mieszkańców') are ambiguous and require clarify for the unit (e.g. millions).\n"
         "- Bare ceremonial county names (e.g. 'Essex', 'South Yorkshire') are valid direct identity yes/no questions (equals(target_county.name, ...)).\n"
         "- Official region values (scalar 'region'): 'North East', 'North West', "
         "'Yorkshire and the Humber', 'East Midlands', 'West Midlands', 'East of England', "

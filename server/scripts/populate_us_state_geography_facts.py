@@ -83,6 +83,9 @@ EXCLUDED_MOUNTAINS = {
 # prose/infoboxes, so Gemini can miss obvious state-level quiz facts. Keep these
 # as explicit deterministic additions rather than relying on re-prompting.
 MANUAL_FACT_ADDITIONS = {
+    "Arkansas": {
+        "major_rivers": {"Mississippi"},
+    },
     "Hawaii": {
         "major_rivers": {"Wailuku", "Wailua"},
         "mountain_ranges": {"Koolau Range", "Waianae Range"},

@@ -84,6 +84,12 @@ LOCAL_CONFIG = LocalModeConfig(
         "Negation applies to that same region predicate. Informal/coastal/cultural regions "
         "should use regional_labels and retain their distinct meanings.\n"
         "- Bare US state names in English or Polish (e.g. 'New Mexico', 'Nowy Jork') are valid direct identity yes/no questions (equals(target_state.name, ...)).\n"
+        "- Players sometimes refer to target_state as 'the country', 'this country', 'the area', or 'it'.\n"
+        "- Landlocked/inland questions ('is it landlocked?', 'is it inland?', 'czy jest śródlądowy?') ALWAYS use is_coastal == 0 (never water_access; Great Lakes do NOT make a state coastal).\n"
+        "- Questions like 'Is it a Dakota/Carolina/Virginia?' check contains_text(target_state.name, 'Dakota'), not regional_labels.\n"
+        "- 'west/east of the Mississippi River' refers to the river, NOT the state of Mississippi: route fallback, never compare longitude against state Mississippi.\n"
+        "- Compound border-or-identity questions ('does it border or is it Tennessee?') are valid or(contains_exact(borders_state, 'Tennessee'), equals(name, 'Tennessee')).\n"
+        "- Broad directional questions not matching an official US Census region (e.g. 'northern US', 'eastern half', 'western half') are valid fallback questions, not clarify.\n"
         "- For the original 13 colonies, use: admission_order <= 13.\n"
         "- For major_highways, use short designations like 'I-95', 'I-80', 'I-10', 'I-5'.\n"
         "- For major_rivers, use the simple river name without the suffix 'River' (e.g. 'Mississippi', 'Colorado', 'Missouri', 'Ohio').\n"
@@ -270,7 +276,7 @@ Instructions:
 - If you cannot determine the answer even with general knowledge, set "answer" to null.
 - Incorporate any relevant details from the provided context about the state into your explanations.
 - Write the explanation in English regardless of the question's language.
-- If the question asks if the state borders/neighbors [X], and the secret state IS [X], answer "true". Treat a state as bordering itself for the purpose of this game.
+- A state never borders or neighbors itself; if the secret state IS [X], answer "false".
 - **Informative Explanations**: Write the `explanation` as factual information about the state that answers the question and provides details. Avoid starting with 'Yes' or 'No' or simply repeating the answer. The explanation should be an informative statement about the state that justifies the True/False answer (e.g., instead of 'Yes, it is in the South', use '{entity_name} is located in the Southeastern United States and is known for its humid subtropical climate.').
 - **User Perspective**: If the user refers to themselves as the state (e.g., "Am I in the South?"), you should still answer about the state in the third person (e.g., "{entity_name} is in the South") to maintain a factual and informative tone.
 - **Handle Logical 'OR' and Lists**: If a question contains 'or' or provides a list of options (e.g., 'Is it California or Texas?'), the answer is `true` if the target state matches **at least one** of those options.

@@ -114,6 +114,10 @@ REGIONAL_LABEL_VOCAB = {
     "West Africa",
 }
 
+COUNTRY_EXCLUDED_SUBREGIONS: dict[str, set[str]] = {
+    "Moldova": {"Balkans"},
+}
+
 SECTION_HEADING_PATTERN = re.compile(r"^(#{2,4})\s+(.+?)\s*$", re.MULTILINE)
 REGION_KEYWORDS = sorted(
     {
@@ -550,7 +554,11 @@ def main() -> int:
                 continue
 
             region_values = clean_region_list(result.get("regions"), regions)
-            subregion_values = clean_region_list(result.get("subregions"), subregions)
+            subregion_values = [
+                sub
+                for sub in clean_region_list(result.get("subregions"), subregions)
+                if sub not in COUNTRY_EXCLUDED_SUBREGIONS.get(country_name, set())
+            ]
             evidence = result.get("evidence") if isinstance(result.get("evidence"), dict) else {}
             notes = result.get("notes")
             print(

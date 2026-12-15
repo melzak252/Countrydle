@@ -71,14 +71,16 @@ def execute_local_plan(
 
         clarification = generate_plan_clarification(plan, answer, conn=conn)
         if not clarification:
-            try:
-                direct_answer = LocalCountryFacts(db_path).try_answer(improved_question, country_name)
-            except Exception:
-                direct_answer = None
+            direct_answer = None
+            if plan.get("operator") not in {"and", "or", "any", "all", "not"}:
+                try:
+                    direct_answer = LocalCountryFacts(db_path).try_answer(improved_question, country_name)
+                except Exception:
+                    direct_answer = None
             if direct_answer and direct_answer.clarification and direct_answer.answer is answer:
                 clarification = direct_answer.clarification
             else:
-                cleaned_q = improved_question.strip().rstrip("?").strip()
+                cleaned_q = re.sub(r"\bmy country\b", "the country", improved_question.strip().rstrip("?.!").strip(), flags=re.IGNORECASE)
                 if re.match(r"^(?:was (?:the |this )?country|was it)\s+", cleaned_q, flags=re.IGNORECASE):
                     rest = re.sub(r"^(?:was (?:the |this )?country|was it)\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
                     clarification = f"The country was {rest}." if answer else f"The country was not {rest}."
@@ -91,12 +93,25 @@ def execute_local_plan(
                     clarification = f"The country's {rest}." if answer else f"The country's {rest} is not true."
                 elif re.match(r"^(?:does|do)\s+(?:(?:the |this )?country|it)\s+", cleaned_q, flags=re.IGNORECASE):
                     rest = re.sub(r"^(?:does|do)\s+(?:(?:the |this )?country|it)\s+", "", cleaned_q, flags=re.IGNORECASE).strip()
-                    if answer and re.match(r"^have\b", rest, flags=re.IGNORECASE):
-                        clarification = f"The country has{rest[4:]}."
+                    if answer:
+                        if re.match(r"^have\b", rest, flags=re.IGNORECASE):
+                            rest_aff = re.sub(r"^have\s+any\b", "has", rest, flags=re.IGNORECASE)
+                            if rest_aff == rest:
+                                rest_aff = f"has{rest[4:]}"
+                            clarification = f"The country {rest_aff}."
+                        else:
+                            rest_aff = re.sub(
+                                r"^(border|lie|span|speak|belong|export|own|use|share|cross)\b",
+                                lambda m: m.group(1).lower() + ("es" if m.group(1).lower() == "cross" else "s"),
+                                rest,
+                                count=1,
+                                flags=re.IGNORECASE,
+                            )
+                            clarification = f"The country {rest_aff}."
                     else:
-                        clarification = f"The country {rest}." if answer else f"The country does not {rest}."
+                        clarification = f"The country does not {rest}."
                 else:
-                    clarification = f"Yes: {cleaned_q}." if answer else f"No: {cleaned_q}."
+                    clarification = None
         map_highlight = compute_geographic_map_highlight(conn, plan, answer)
         return LocalAnswer(
             question=improved_question,

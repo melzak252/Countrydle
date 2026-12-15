@@ -36,6 +36,8 @@ def sanitize_explanation_for_player(
             text = pattern_possessive.sub(f"{entity_label}'s", text)
             pattern_word = re.compile(rf"\b{re.escape(raw_name)}\b", re.IGNORECASE)
             text = pattern_word.sub(entity_label, text)
+        # Collapse accidental duplicate articles (e.g. "Kingdom of the the country", "an the country Unit")
+        text = re.sub(rf"\b(?:a|an|the)\s+{re.escape(entity_label)}\b", entity_label, text, flags=re.IGNORECASE)
 
     # 3. Capitalize first letter
     if text and text[0].islower():

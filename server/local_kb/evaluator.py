@@ -383,6 +383,12 @@ def evaluate(
     if op == "starts_with":
         if isinstance(left, list):
             return any(norm(v).startswith(n_right) for v in left)
+        if config.mode_name == "Powiatdle" and rel_name == "name":
+            folded_left = fold_polish(txt)
+            folded_right = fold_polish(r_effective)
+            if not folded_right.startswith("powiat"):
+                folded_left = re.sub(r"^powiat\s+", "", folded_left)
+            return folded_left.startswith(folded_right)
         return n_txt.startswith(n_right)
     if op == "ends_with":
         if isinstance(left, list):

@@ -303,6 +303,10 @@ COUNTRY_NAME_SYNONYMS = {
     "south africa": "South Africa",
     "rsa": "South Africa",
     "nz": "New Zealand",
+    "turkiye": "Turkey",
+    "türkiye": "Turkey",
+    "republic of turkiye": "Turkey",
+    "republic of turkey": "Turkey",
 }
 
 

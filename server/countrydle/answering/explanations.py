@@ -52,26 +52,34 @@ def generate_factual_explanation(
             conn, country, child, not answer, item_value=item_value
         )
     if op in {"and", "or"}:
+        def _append_unique_detail(bucket: list[str], seen_norm: set[str], detail: str) -> None:
+            if not detail:
+                return
+            key = detail.casefold() if " start with " in detail else detail
+            if key not in seen_norm:
+                seen_norm.add(key)
+                bucket.append(detail)
+
         if op == "or" and answer is True:
-            true_facts = []
+            true_facts: list[str] = []
+            seen_true: set[str] = set()
             for child in node.get("conditions", []):
                 if evaluate_plan_node(conn, child, country, item_value) is True:
                     detail = generate_factual_explanation(
                         conn, country, child, True, item_value=item_value
                     )
-                    if detail and detail not in true_facts:
-                        true_facts.append(detail)
+                    _append_unique_detail(true_facts, seen_true, detail)
             if true_facts:
                 return " ".join(true_facts)
-        facts = []
+        facts: list[str] = []
+        seen_facts: set[str] = set()
         for child in node.get("conditions", []):
             child_answer = evaluate_plan_node(conn, child, country, item_value)
             if child_answer is not None:
                 detail = generate_factual_explanation(
                     conn, country, child, child_answer, item_value=item_value
                 )
-                if detail and detail not in facts:
-                    facts.append(detail)
+                _append_unique_detail(facts, seen_facts, detail)
         if facts:
             return " ".join(facts)
         return ""
@@ -385,8 +393,8 @@ def generate_factual_explanation(
             positive, negative = ("N", "S") if axis == "latitude" else ("E", "W")
             cardinal = positive if coordinate >= 0 else negative
             other_cardinal = positive if other_coordinate >= 0 else negative
-            coordinate_text = f"{number(abs(coordinate))}°{cardinal}"
-            other_text = f"{number(abs(other_coordinate))}°{other_cardinal}"
+            coordinate_text = f"{number(round(abs(coordinate), 2))}°{cardinal}"
+            other_text = f"{number(round(abs(other_coordinate), 2))}°{other_cardinal}"
             other_name = other_country["app_country_name"]
             if coordinate == other_coordinate:
                 return f"{name} and {other_name} have the same recorded {axis} ({coordinate_text})."
@@ -407,7 +415,7 @@ def generate_factual_explanation(
             positive, negative = ("N", "S") if axis == "latitude" else ("E", "W")
             cardinal = positive if coordinate >= 0 else negative
             label = rel.removeprefix("coordinates.").replace("min_", "minimum ").replace("max_", "maximum ")
-            return f"The recorded {label} of {name} is {number(abs(coordinate))}°{cardinal}."
+            return f"The recorded {label} of {name} is {number(round(abs(coordinate), 2))}°{cardinal}."
 
     if rel in {"name", "capital"}:
         text = name if rel == "name" else country["capital"]

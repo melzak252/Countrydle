@@ -146,7 +146,9 @@ def generate_mode_explanation(
         decisive = op == "or"
         for child in node.get("conditions", []):
             child_answer = evaluate(conn, config, target_row, child, item_value)
-            facts.append(child_facts(child, child_answer))
+            fact = child_facts(child, child_answer)
+            if fact and fact not in facts:
+                facts.append(fact)
             if child_answer is decisive:
                 break
         return f"{verdict} - {'; '.join(facts)}."

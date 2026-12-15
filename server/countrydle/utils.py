@@ -248,9 +248,10 @@ def _build_fallback_clarification(question: QuestionEnhanced, answer: bool | Non
     if type(answer) is not bool:
         return None
     raw = (_bind_named_country_subject(question.question or question.original_question) or "").strip().rstrip("?.!").strip()
+    raw = re.sub(r"\bmy country\b", "the country", raw, flags=re.IGNORECASE)
     if not raw:
         return None
-    subj = r"(?:the\s+country|this\s+country|my\s+country|it|they)"
+    subj = r"(?:the\s+hidden\s+country|the\s+country|this\s+country|my\s+country|it|they)"
     m = re.match(rf"^(is|are)\s+{subj}\s+(.+)$", raw, flags=re.IGNORECASE)
     if m:
         rest = m.group(2).strip()
@@ -269,10 +270,20 @@ def _build_fallback_clarification(question: QuestionEnhanced, answer: bool | Non
         if not answer:
             return f"The country does not {rest}."
         if re.match(r"^have\b", rest, flags=re.IGNORECASE):
+            rest_aff = re.sub(r"^have\s+any\b", "has", rest, flags=re.IGNORECASE)
+            if rest_aff != rest:
+                return f"The country {rest_aff}."
             return f"The country has{rest[4:]}."
         if re.match(r"^border\b", rest, flags=re.IGNORECASE):
             return f"The country borders{rest[6:]}."
-        return f"The country {rest}."
+        rest_aff = re.sub(
+            r"^(lie|span|speak|belong|export|own|use|share|cross)\b",
+            lambda match: match.group(1).lower() + ("es" if match.group(1).lower() == "cross" else "s"),
+            rest,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        return f"The country {rest_aff}."
     m = re.match(rf"^did\s+{subj}\s+(.+)$", raw, flags=re.IGNORECASE)
     if m:
         rest = m.group(1).strip()

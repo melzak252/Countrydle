@@ -129,6 +129,12 @@ COUNTRY_DOMINANT_RELIGION_OVERRIDES = {
     "Saint Kitts and Nevis": "Protestant",
 }
 
+COUNTRY_COORDINATE_OVERRIDES = {
+    "Denmark": (56.26, 9.5),
+    "Lithuania": (55.17, 23.88),
+    "Germany": (51.17, 10.45),
+}
+
 OECD_MEMBERS = {
     "AUS", "AUT", "BEL", "CAN", "CHL", "COL", "CRI", "CZE", "DNK", "EST",
     "FIN", "FRA", "DEU", "GRC", "HUN", "ISL", "IRL", "ISR", "ITA", "JPN",
@@ -522,6 +528,8 @@ def insert_country(
 ) -> None:
     names = country.get("name") or {}
     latlng = country.get("latlng") or [None, None]
+    if app_name in COUNTRY_COORDINATE_OVERRIDES:
+        latlng = list(COUNTRY_COORDINATE_OVERRIDES[app_name])
     car = country.get("car") or {}
     cca3 = country.get("cca3")
     government_type = COUNTRY_GOVERNMENT_TYPE_OVERRIDES.get(
