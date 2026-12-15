@@ -1,0 +1,285 @@
+{
+  "scope": "switzerland_cantons",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Aargau",
+      "aliases": [
+        "Argovia",
+        "Argovie",
+        "AG"
+      ],
+      "latitude": 47.40965,
+      "longitude": 8.1566
+    },
+    {
+      "id": 2,
+      "name": "Appenzell Ausserrhoden",
+      "aliases": [
+        "Appenzell Outer Rhodes",
+        "AR"
+      ],
+      "latitude": 47.36585,
+      "longitude": 9.36721
+    },
+    {
+      "id": 3,
+      "name": "Appenzell Innerrhoden",
+      "aliases": [
+        "Appenzell Inner Rhodes",
+        "AI"
+      ],
+      "latitude": 47.31677,
+      "longitude": 9.41615
+    },
+    {
+      "id": 4,
+      "name": "Basel-Landschaft",
+      "aliases": [
+        "Basel Country",
+        "Basel-Land",
+        "Bale-Campagne",
+        "BL"
+      ],
+      "latitude": 47.45131,
+      "longitude": 7.70242
+    },
+    {
+      "id": 5,
+      "name": "Basel-Stadt",
+      "aliases": [
+        "Basel City",
+        "Bale-Ville",
+        "Bazylea-Miasto",
+        "BS"
+      ],
+      "latitude": 47.56485,
+      "longitude": 7.61556
+    },
+    {
+      "id": 6,
+      "name": "Bern",
+      "aliases": [
+        "Berne",
+        "Berno",
+        "BE"
+      ],
+      "latitude": 46.82242,
+      "longitude": 7.62479
+    },
+    {
+      "id": 7,
+      "name": "Fribourg",
+      "aliases": [
+        "Freiburg",
+        "Fryburg",
+        "FR"
+      ],
+      "latitude": 46.71882,
+      "longitude": 7.07417
+    },
+    {
+      "id": 8,
+      "name": "Genève",
+      "aliases": [
+        "Geneva",
+        "Genf",
+        "Ginevra",
+        "Genewa",
+        "GE"
+      ],
+      "latitude": 46.22039,
+      "longitude": 6.13306
+    },
+    {
+      "id": 9,
+      "name": "Glarus",
+      "aliases": [
+        "Glaris",
+        "GL"
+      ],
+      "latitude": 46.98094,
+      "longitude": 9.06553
+    },
+    {
+      "id": 10,
+      "name": "Graubünden",
+      "aliases": [
+        "Grisons",
+        "Grigioni",
+        "Gryzonia",
+        "GR"
+      ],
+      "latitude": 46.65603,
+      "longitude": 9.62898
+    },
+    {
+      "id": 11,
+      "name": "Jura",
+      "aliases": [
+        "JU"
+      ],
+      "latitude": 47.35084,
+      "longitude": 7.15636
+    },
+    {
+      "id": 12,
+      "name": "Luzern",
+      "aliases": [
+        "Lucerne",
+        "Lucerna",
+        "LU"
+      ],
+      "latitude": 47.06753,
+      "longitude": 8.11041
+    },
+    {
+      "id": 13,
+      "name": "Neuchâtel",
+      "aliases": [
+        "Neuenburg",
+        "NE"
+      ],
+      "latitude": 46.99534,
+      "longitude": 6.77998
+    },
+    {
+      "id": 14,
+      "name": "Nidwalden",
+      "aliases": [
+        "Nidwald",
+        "NW"
+      ],
+      "latitude": 46.92591,
+      "longitude": 8.40579
+    },
+    {
+      "id": 15,
+      "name": "Obwalden",
+      "aliases": [
+        "Obwald",
+        "OW"
+      ],
+      "latitude": 46.85228,
+      "longitude": 8.24297
+    },
+    {
+      "id": 16,
+      "name": "Schaffhausen",
+      "aliases": [
+        "Schaffhouse",
+        "Sciaffusa",
+        "SH"
+      ],
+      "latitude": 47.71383,
+      "longitude": 8.59263
+    },
+    {
+      "id": 17,
+      "name": "Schwyz",
+      "aliases": [
+        "SZ"
+      ],
+      "latitude": 47.06126,
+      "longitude": 8.75637
+    },
+    {
+      "id": 18,
+      "name": "Solothurn",
+      "aliases": [
+        "Soleure",
+        "Soletta",
+        "Solura",
+        "SO"
+      ],
+      "latitude": 47.30436,
+      "longitude": 7.63944
+    },
+    {
+      "id": 19,
+      "name": "St. Gallen",
+      "aliases": [
+        "Saint Gallen",
+        "Saint-Gall",
+        "San Gallo",
+        "SG"
+      ],
+      "latitude": 47.23385,
+      "longitude": 9.2745
+    },
+    {
+      "id": 20,
+      "name": "Thurgau",
+      "aliases": [
+        "Thurgovia",
+        "Thurgovie",
+        "TG"
+      ],
+      "latitude": 47.56849,
+      "longitude": 9.09282
+    },
+    {
+      "id": 21,
+      "name": "Ticino",
+      "aliases": [
+        "Tessin",
+        "TI"
+      ],
+      "latitude": 46.29565,
+      "longitude": 8.80876
+    },
+    {
+      "id": 22,
+      "name": "Uri",
+      "aliases": [
+        "UR"
+      ],
+      "latitude": 46.77213,
+      "longitude": 8.62912
+    },
+    {
+      "id": 23,
+      "name": "Valais",
+      "aliases": [
+        "Wallis",
+        "Vallese",
+        "VS"
+      ],
+      "latitude": 46.20941,
+      "longitude": 7.60606
+    },
+    {
+      "id": 24,
+      "name": "Vaud",
+      "aliases": [
+        "Waadt",
+        "VD"
+      ],
+      "latitude": 46.56999,
+      "longitude": 6.65732
+    },
+    {
+      "id": 25,
+      "name": "Zug",
+      "aliases": [
+        "Zoug",
+        "Zugo",
+        "ZG"
+      ],
+      "latitude": 47.15743,
+      "longitude": 8.53731
+    },
+    {
+      "id": 26,
+      "name": "Zürich",
+      "aliases": [
+        "Zurich",
+        "Zurych",
+        "Zurigo",
+        "ZH"
+      ],
+      "latitude": 47.41306,
+      "longitude": 8.65459
+    }
+  ]
+}

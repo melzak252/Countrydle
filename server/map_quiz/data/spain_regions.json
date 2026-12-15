@@ -1,0 +1,184 @@
+{
+  "scope": "spain_regions",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Andalucía",
+      "aliases": [
+        "Andalusia",
+        "Andaluzja"
+      ],
+      "latitude": 37.46278,
+      "longitude": -4.57626
+    },
+    {
+      "id": 2,
+      "name": "Aragón",
+      "aliases": [
+        "Aragon",
+        "Aragonia"
+      ],
+      "latitude": 41.52019,
+      "longitude": -0.65943
+    },
+    {
+      "id": 3,
+      "name": "Asturias",
+      "aliases": [
+        "Principado de Asturias",
+        "Principality of Asturias",
+        "Asturia"
+      ],
+      "latitude": 43.29273,
+      "longitude": -5.99149
+    },
+    {
+      "id": 4,
+      "name": "Canarias",
+      "aliases": [
+        "Canary Islands",
+        "Wyspy Kanaryjskie"
+      ],
+      "latitude": 28.33836,
+      "longitude": -15.66661
+    },
+    {
+      "id": 5,
+      "name": "Cantabria",
+      "aliases": [
+        "Kantabria"
+      ],
+      "latitude": 43.1979,
+      "longitude": -4.02862
+    },
+    {
+      "id": 6,
+      "name": "Castilla-La Mancha",
+      "aliases": [
+        "Castile-La Mancha",
+        "Kastylia-La Mancha"
+      ],
+      "latitude": 39.58189,
+      "longitude": -3.00481
+    },
+    {
+      "id": 7,
+      "name": "Castilla y León",
+      "aliases": [
+        "Castile and Leon",
+        "Kastylia i Leon"
+      ],
+      "latitude": 41.75416,
+      "longitude": -4.78177
+    },
+    {
+      "id": 8,
+      "name": "Cataluña",
+      "aliases": [
+        "Cataluña/Catalunya",
+        "Catalonia",
+        "Catalunya",
+        "Katalonia"
+      ],
+      "latitude": 41.79913,
+      "longitude": 1.52977
+    },
+    {
+      "id": 9,
+      "name": "Extremadura",
+      "aliases": [
+        "Estremadura"
+      ],
+      "latitude": 39.19195,
+      "longitude": -6.14992
+    },
+    {
+      "id": 10,
+      "name": "Galicia",
+      "aliases": [
+        "Galicja",
+        "Galiza"
+      ],
+      "latitude": 42.7576,
+      "longitude": -7.91112
+    },
+    {
+      "id": 11,
+      "name": "Islas Baleares",
+      "aliases": [
+        "Illes Balears",
+        "Balearic Islands",
+        "Baleary"
+      ],
+      "latitude": 39.57181,
+      "longitude": 2.90471
+    },
+    {
+      "id": 12,
+      "name": "La Rioja",
+      "aliases": [
+        "Rioja"
+      ],
+      "latitude": 42.27443,
+      "longitude": -2.5199
+    },
+    {
+      "id": 13,
+      "name": "Madrid",
+      "aliases": [
+        "Comunidad de Madrid",
+        "Community of Madrid",
+        "Madryt"
+      ],
+      "latitude": 40.49404,
+      "longitude": -3.71625
+    },
+    {
+      "id": 14,
+      "name": "Murcia",
+      "aliases": [
+        "Región de Murcia",
+        "Region of Murcia",
+        "Murcja"
+      ],
+      "latitude": 38.00191,
+      "longitude": -1.48419
+    },
+    {
+      "id": 15,
+      "name": "Navarra",
+      "aliases": [
+        "Comunidad Foral de Navarra",
+        "Navarre",
+        "Nawarra"
+      ],
+      "latitude": 42.66903,
+      "longitude": -1.64771
+    },
+    {
+      "id": 16,
+      "name": "País Vasco",
+      "aliases": [
+        "País Vasco/Euskadi",
+        "Basque Country",
+        "Euskadi",
+        "Kraj Baskow"
+      ],
+      "latitude": 43.04305,
+      "longitude": -2.61764
+    },
+    {
+      "id": 17,
+      "name": "Valencia",
+      "aliases": [
+        "Comunitat Valenciana",
+        "Comunidad Valenciana",
+        "Valencian Community",
+        "Pais Valenciano",
+        "Walencja"
+      ],
+      "latitude": 39.4012,
+      "longitude": -0.55371
+    }
+  ]
+}

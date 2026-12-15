@@ -387,6 +387,7 @@ export type MapQuizScope =
   | 'england_counties'
   | 'warsaw_districts'
   | 'krakow_districts'
+  | 'olsztyn_districts'
   | 'paris_arrondissements'
   | 'berlin_boroughs'
   | 'rome_rioni'
@@ -399,7 +400,21 @@ export type MapQuizScope =
   | 'istanbul_districts'
   | 'hong_kong_districts'
   | 'budapest_districts'
-  | 'sf_neighborhoods';
+  | 'sf_neighborhoods'
+  | 'poland_voivodeships'
+  | 'france_regions'
+  | 'germany_states'
+  | 'italy_regions'
+  | 'spain_regions'
+  | 'ukraine_oblasts'
+  | 'turkey_provinces'
+  | 'japan_prefectures'
+  | 'canada_provinces'
+  | 'brazil_states'
+  | 'mexico_states'
+  | 'switzerland_cantons'
+  | 'netherlands_provinces'
+  | 'czechia_regions';
 
 export interface MapQuizEntity {
   id: number;

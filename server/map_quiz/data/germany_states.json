@@ -1,0 +1,157 @@
+{
+  "scope": "germany_states",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Baden-Württemberg",
+      "aliases": [
+        "Baden-Wurttemberg",
+        "Badenia-Wirtembergia"
+      ],
+      "latitude": 48.54571,
+      "longitude": 9.04633
+    },
+    {
+      "id": 2,
+      "name": "Bayern",
+      "aliases": [
+        "Bavaria",
+        "Bawaria"
+      ],
+      "latitude": 48.9479,
+      "longitude": 11.4197
+    },
+    {
+      "id": 3,
+      "name": "Berlin",
+      "aliases": [],
+      "latitude": 52.5008,
+      "longitude": 13.4015
+    },
+    {
+      "id": 4,
+      "name": "Brandenburg",
+      "aliases": [
+        "Brandenburgia"
+      ],
+      "latitude": 52.47326,
+      "longitude": 13.39782
+    },
+    {
+      "id": 5,
+      "name": "Bremen",
+      "aliases": [
+        "Brema"
+      ],
+      "latitude": 53.21671,
+      "longitude": 8.73618
+    },
+    {
+      "id": 6,
+      "name": "Hamburg",
+      "aliases": [],
+      "latitude": 53.54376,
+      "longitude": 10.0234
+    },
+    {
+      "id": 7,
+      "name": "Hessen",
+      "aliases": [
+        "Hesse",
+        "Hesja"
+      ],
+      "latitude": 50.60283,
+      "longitude": 9.03071
+    },
+    {
+      "id": 8,
+      "name": "Mecklenburg-Vorpommern",
+      "aliases": [
+        "Mecklenburg-Western Pomerania",
+        "Meklemburgia-Pomorze Przednie"
+      ],
+      "latitude": 53.75372,
+      "longitude": 12.54484
+    },
+    {
+      "id": 9,
+      "name": "Niedersachsen",
+      "aliases": [
+        "Lower Saxony",
+        "Dolna Saksonia"
+      ],
+      "latitude": 52.76456,
+      "longitude": 9.16532
+    },
+    {
+      "id": 10,
+      "name": "Nordrhein-Westfalen",
+      "aliases": [
+        "North Rhine-Westphalia",
+        "NRW",
+        "Nadrenia Polnocna-Westfalia"
+      ],
+      "latitude": 51.4802,
+      "longitude": 7.56264
+    },
+    {
+      "id": 11,
+      "name": "Rheinland-Pfalz",
+      "aliases": [
+        "Rhineland-Palatinate",
+        "Nadrenia-Palatynat"
+      ],
+      "latitude": 49.91331,
+      "longitude": 7.44985
+    },
+    {
+      "id": 12,
+      "name": "Saarland",
+      "aliases": [
+        "Saara",
+        "Kraj Saary"
+      ],
+      "latitude": 49.38366,
+      "longitude": 6.95336
+    },
+    {
+      "id": 13,
+      "name": "Sachsen",
+      "aliases": [
+        "Saxony",
+        "Saksonia"
+      ],
+      "latitude": 51.05178,
+      "longitude": 13.3481
+    },
+    {
+      "id": 14,
+      "name": "Sachsen-Anhalt",
+      "aliases": [
+        "Saxony-Anhalt",
+        "Saksonia-Anhalt"
+      ],
+      "latitude": 52.0124,
+      "longitude": 11.7015
+    },
+    {
+      "id": 15,
+      "name": "Schleswig-Holstein",
+      "aliases": [
+        "Szlezwik-Holsztyn"
+      ],
+      "latitude": 54.1837,
+      "longitude": 9.82172
+    },
+    {
+      "id": 16,
+      "name": "Thüringen",
+      "aliases": [
+        "Thuringia",
+        "Turyngia"
+      ],
+      "latitude": 50.90408,
+      "longitude": 11.02391
+    }
+  ]
+}

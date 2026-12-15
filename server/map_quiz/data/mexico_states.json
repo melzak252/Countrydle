@@ -1,0 +1,259 @@
+{
+  "scope": "mexico_states",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Aguascalientes",
+      "aliases": [],
+      "latitude": 22.0069,
+      "longitude": -102.36262
+    },
+    {
+      "id": 2,
+      "name": "Baja California",
+      "aliases": [
+        "North Baja California"
+      ],
+      "latitude": 30.54914,
+      "longitude": -115.09229
+    },
+    {
+      "id": 3,
+      "name": "Baja California Sur",
+      "aliases": [
+        "South Baja California"
+      ],
+      "latitude": 25.92457,
+      "longitude": -112.05838
+    },
+    {
+      "id": 4,
+      "name": "Campeche",
+      "aliases": [],
+      "latitude": 18.84857,
+      "longitude": -90.31025
+    },
+    {
+      "id": 5,
+      "name": "Chiapas",
+      "aliases": [],
+      "latitude": 16.48626,
+      "longitude": -92.46289
+    },
+    {
+      "id": 6,
+      "name": "Chihuahua",
+      "aliases": [],
+      "latitude": 28.8079,
+      "longitude": -106.46937
+    },
+    {
+      "id": 7,
+      "name": "Ciudad de México",
+      "aliases": [
+        "Distrito Federal",
+        "Mexico City",
+        "CDMX",
+        "Federal District",
+        "Meksyk"
+      ],
+      "latitude": 19.27589,
+      "longitude": -99.14036
+    },
+    {
+      "id": 8,
+      "name": "Coahuila",
+      "aliases": [
+        "Coahuila de Zaragoza"
+      ],
+      "latitude": 27.29539,
+      "longitude": -102.04507
+    },
+    {
+      "id": 9,
+      "name": "Colima",
+      "aliases": [],
+      "latitude": 19.13224,
+      "longitude": -104.05958
+    },
+    {
+      "id": 10,
+      "name": "Durango",
+      "aliases": [],
+      "latitude": 24.92368,
+      "longitude": -104.91474
+    },
+    {
+      "id": 11,
+      "name": "Estado de México",
+      "aliases": [
+        "Mexico",
+        "State of Mexico",
+        "Mexico State",
+        "Edomex"
+      ],
+      "latitude": 19.35489,
+      "longitude": -99.6444
+    },
+    {
+      "id": 12,
+      "name": "Guanajuato",
+      "aliases": [],
+      "latitude": 20.90498,
+      "longitude": -101.01361
+    },
+    {
+      "id": 13,
+      "name": "Guerrero",
+      "aliases": [],
+      "latitude": 17.66664,
+      "longitude": -99.92145
+    },
+    {
+      "id": 14,
+      "name": "Hidalgo",
+      "aliases": [],
+      "latitude": 20.47907,
+      "longitude": -98.88634
+    },
+    {
+      "id": 15,
+      "name": "Jalisco",
+      "aliases": [],
+      "latitude": 20.57995,
+      "longitude": -103.61483
+    },
+    {
+      "id": 16,
+      "name": "Michoacán",
+      "aliases": [
+        "Michoacan de Ocampo"
+      ],
+      "latitude": 19.20656,
+      "longitude": -101.88017
+    },
+    {
+      "id": 17,
+      "name": "Morelos",
+      "aliases": [],
+      "latitude": 18.74364,
+      "longitude": -99.07562
+    },
+    {
+      "id": 18,
+      "name": "Nayarit",
+      "aliases": [],
+      "latitude": 21.79893,
+      "longitude": -104.84828
+    },
+    {
+      "id": 19,
+      "name": "Nuevo León",
+      "aliases": [
+        "Nuevo Leon"
+      ],
+      "latitude": 25.57303,
+      "longitude": -99.96948
+    },
+    {
+      "id": 20,
+      "name": "Oaxaca",
+      "aliases": [],
+      "latitude": 16.96873,
+      "longitude": -96.44956
+    },
+    {
+      "id": 21,
+      "name": "Puebla",
+      "aliases": [],
+      "latitude": 19.00576,
+      "longitude": -97.90196
+    },
+    {
+      "id": 22,
+      "name": "Querétaro",
+      "aliases": [
+        "Queretaro de Arteaga"
+      ],
+      "latitude": 20.85542,
+      "longitude": -99.84486
+    },
+    {
+      "id": 23,
+      "name": "Quintana Roo",
+      "aliases": [],
+      "latitude": 19.63307,
+      "longitude": -88.11634
+    },
+    {
+      "id": 24,
+      "name": "San Luis Potosí",
+      "aliases": [
+        "San Luis Potosi"
+      ],
+      "latitude": 22.58674,
+      "longitude": -100.41691
+    },
+    {
+      "id": 25,
+      "name": "Sinaloa",
+      "aliases": [],
+      "latitude": 24.99654,
+      "longitude": -107.47805
+    },
+    {
+      "id": 26,
+      "name": "Sonora",
+      "aliases": [],
+      "latitude": 29.68971,
+      "longitude": -110.80842
+    },
+    {
+      "id": 27,
+      "name": "Tabasco",
+      "aliases": [],
+      "latitude": 17.9324,
+      "longitude": -92.58425
+    },
+    {
+      "id": 28,
+      "name": "Tamaulipas",
+      "aliases": [],
+      "latitude": 24.27177,
+      "longitude": -98.67024
+    },
+    {
+      "id": 29,
+      "name": "Tlaxcala",
+      "aliases": [],
+      "latitude": 19.42809,
+      "longitude": -98.16406
+    },
+    {
+      "id": 30,
+      "name": "Veracruz",
+      "aliases": [
+        "Veracruz de Ignacio de la Llave"
+      ],
+      "latitude": 19.36787,
+      "longitude": -96.40818
+    },
+    {
+      "id": 31,
+      "name": "Yucatán",
+      "aliases": [
+        "Yucatan",
+        "Jukatan"
+      ],
+      "latitude": 20.74768,
+      "longitude": -88.9195
+    },
+    {
+      "id": 32,
+      "name": "Zacatecas",
+      "aliases": [],
+      "latitude": 23.28869,
+      "longitude": -102.66094
+    }
+  ]
+}

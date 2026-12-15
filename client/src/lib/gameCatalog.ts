@@ -3,7 +3,7 @@ import { assetUrl, regionalSymbolGames, regionalSymbolLabels, regionalSymbolPath
 import { isPrerenderCapture } from './pageMetadata';
 import type { RegionalSymbolScope } from '../types';
 import { MAP_QUIZ_PATHS } from './mapGameMode';
-import { CITY_MAP_QUIZ_CATALOG } from './mapQuizCatalog';
+import { CITY_MAP_QUIZ_CATALOG, REGION_MAP_QUIZ_CATALOG } from './mapQuizCatalog';
 
 export interface AvailableRegionalGame {
   scope: RegionalSymbolScope;
@@ -39,7 +39,7 @@ export function useAvailableRegionalGames(): AvailableRegionalGame[] {
   return available;
 }
 
-export type CatalogGeography = 'worldwide' | 'continents' | 'poland' | 'united-states' | 'uk' | 'europe' | 'asia';
+export type CatalogGeography = 'worldwide' | 'continents' | 'poland' | 'united-states' | 'uk' | 'europe' | 'asia' | 'americas';
 
 interface CatalogGame {
   path: string;
@@ -95,6 +95,11 @@ export const gameCatalog: CatalogGroup[] = [
     { path: MAP_QUIZ_PATHS.us_states, name: 'US State Map Quiz', geography: 'united-states' },
     { path: '/map-quiz/london-boroughs', name: 'London Boroughs Map Quiz', geography: 'uk' },
     { path: '/map-quiz/england-counties', name: 'English Counties Map Quiz', geography: 'uk' },
+    ...REGION_MAP_QUIZ_CATALOG.map((region) => ({
+      path: region.path,
+      name: region.title,
+      geography: region.geography,
+    })),
     ...CITY_MAP_QUIZ_CATALOG.map((city) => ({
       path: city.path,
       name: city.title,

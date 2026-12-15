@@ -306,10 +306,17 @@ def test_city_map_quiz_scopes_parity_scoring_and_registries():
     from pathlib import Path
 
     from admin.extra_sessions import MAP_QUIZ_ADMIN_MODES
-    from map_quiz.catalog import CITY_MAP_QUIZ_SCOPES, load_city_entities
+    from map_quiz.catalog import (
+        CITY_MAP_QUIZ_SCOPES,
+        COUNTRY_REGION_SCOPES,
+        WORLD_CITY_SCOPES,
+        load_city_entities,
+    )
     from stats.registry import resolve_mode_spec
 
-    assert len(CITY_MAP_QUIZ_SCOPES) == 15
+    assert len(WORLD_CITY_SCOPES) == 16
+    assert len(COUNTRY_REGION_SCOPES) == 14
+    assert len(CITY_MAP_QUIZ_SCOPES) == 30
     repo_root = Path(__file__).resolve().parents[2]
     day_a = date(2026, 12, 15)
     day_b = date(2026, 12, 16)
@@ -317,6 +324,8 @@ def test_city_map_quiz_scopes_parity_scoring_and_registries():
     for cfg in CITY_MAP_QUIZ_SCOPES:
         entities = load_city_entities(cfg.scope)
         assert len(entities) >= DAILY_ROUND_COUNT, cfg.scope
+        if cfg.category == "region":
+            assert any(ent.get("aliases") for ent in entities.values()), cfg.scope
 
         geojson_path = repo_root / "client" / "public" / "map-quiz" / f"{cfg.slug}.geojson"
         assert geojson_path.is_file(), f"Missing GeoJSON for {cfg.scope}"

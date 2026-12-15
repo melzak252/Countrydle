@@ -129,11 +129,17 @@ function normalizePath(path: string): string {
 }
 
 function routeMetadata(path: string, search = ''): RouteMetadata {
-  const mapEntry = MAP_QUIZ_BY_PATH[path];
+  const isTypingVariant = path.endsWith('/type');
+  const basePath = isTypingVariant ? path.slice(0, -'/type'.length) : path;
+  const mapEntry = MAP_QUIZ_BY_PATH[basePath];
   if (mapEntry) {
     return {
-      title: `${mapEntry.title} | Countrydle`,
-      description: mapEntry.metaDescription,
+      title: isTypingVariant
+        ? `${mapEntry.title} · Type All | Countrydle`
+        : `${mapEntry.title} | Countrydle`,
+      description: isTypingVariant
+        ? `Type all ${mapEntry.entityCount} ${mapEntry.shortName} regions on an interactive map (${mapEntry.acceptedLanguages}).`
+        : mapEntry.metaDescription,
       noindex: true,
     };
   }

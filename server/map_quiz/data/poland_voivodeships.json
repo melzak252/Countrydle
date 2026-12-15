@@ -1,0 +1,191 @@
+{
+  "scope": "poland_voivodeships",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Dolnośląskie",
+      "aliases": [
+        "Lower Silesia",
+        "Lower Silesian",
+        "Lower Silesian Voivodeship",
+        "Województwo dolnośląskie"
+      ],
+      "latitude": 51.08951,
+      "longitude": 16.41038
+    },
+    {
+      "id": 2,
+      "name": "Kujawsko-Pomorskie",
+      "aliases": [
+        "Kuyavia-Pomerania",
+        "Kuyavian-Pomeranian",
+        "Kuyavian-Pomeranian Voivodeship",
+        "Województwo kujawsko-pomorskie"
+      ],
+      "latitude": 53.07268,
+      "longitude": 18.48803
+    },
+    {
+      "id": 3,
+      "name": "Łódzkie",
+      "aliases": [
+        "Lodz",
+        "Łódź",
+        "Lodz Voivodeship",
+        "Województwo łódzkie"
+      ],
+      "latitude": 51.60488,
+      "longitude": 19.41765
+    },
+    {
+      "id": 4,
+      "name": "Lubelskie",
+      "aliases": [
+        "Lublin",
+        "Lublin Voivodeship",
+        "Województwo lubelskie"
+      ],
+      "latitude": 51.22064,
+      "longitude": 22.90036
+    },
+    {
+      "id": 5,
+      "name": "Lubuskie",
+      "aliases": [
+        "Lubusz",
+        "Lubusz Voivodeship",
+        "Województwo lubuskie"
+      ],
+      "latitude": 52.19637,
+      "longitude": 15.34269
+    },
+    {
+      "id": 6,
+      "name": "Małopolskie",
+      "aliases": [
+        "Lesser Poland",
+        "Lesser Poland Voivodeship",
+        "Województwo małopolskie"
+      ],
+      "latitude": 49.85892,
+      "longitude": 20.26923
+    },
+    {
+      "id": 7,
+      "name": "Mazowieckie",
+      "aliases": [
+        "Masovia",
+        "Masovian",
+        "Masovian Voivodeship",
+        "Województwo mazowieckie"
+      ],
+      "latitude": 52.34584,
+      "longitude": 21.09626
+    },
+    {
+      "id": 8,
+      "name": "Opolskie",
+      "aliases": [
+        "Opole",
+        "Opole Voivodeship",
+        "Województwo opolskie"
+      ],
+      "latitude": 50.64697,
+      "longitude": 17.89981
+    },
+    {
+      "id": 9,
+      "name": "Podkarpackie",
+      "aliases": [
+        "Subcarpathia",
+        "Subcarpathian",
+        "Subcarpathian Voivodeship",
+        "Województwo podkarpackie"
+      ],
+      "latitude": 49.9536,
+      "longitude": 22.16928
+    },
+    {
+      "id": 10,
+      "name": "Podlaskie",
+      "aliases": [
+        "Podlachia",
+        "Podlaskie Voivodeship",
+        "Województwo podlaskie"
+      ],
+      "latitude": 53.26419,
+      "longitude": 22.92924
+    },
+    {
+      "id": 11,
+      "name": "Pomorskie",
+      "aliases": [
+        "Pomerania",
+        "Pomeranian",
+        "Pomeranian Voivodeship",
+        "Województwo pomorskie"
+      ],
+      "latitude": 54.1543,
+      "longitude": 17.98659
+    },
+    {
+      "id": 12,
+      "name": "Śląskie",
+      "aliases": [
+        "Silesia",
+        "Silesian",
+        "Silesian Voivodeship",
+        "Województwo śląskie"
+      ],
+      "latitude": 50.33115,
+      "longitude": 18.99405
+    },
+    {
+      "id": 13,
+      "name": "Świętokrzyskie",
+      "aliases": [
+        "Holy Cross",
+        "Holy Cross Voivodeship",
+        "Świętokrzyskie Voivodeship",
+        "Województwo świętokrzyskie"
+      ],
+      "latitude": 50.76344,
+      "longitude": 20.76918
+    },
+    {
+      "id": 14,
+      "name": "Warmińsko-Mazurskie",
+      "aliases": [
+        "Warmia-Masuria",
+        "Warmian-Masurian",
+        "Warmian-Masurian Voivodeship",
+        "Województwo warmińsko-mazurskie"
+      ],
+      "latitude": 53.85722,
+      "longitude": 20.82479
+    },
+    {
+      "id": 15,
+      "name": "Wielkopolskie",
+      "aliases": [
+        "Greater Poland",
+        "Greater Poland Voivodeship",
+        "Województwo wielkopolskie"
+      ],
+      "latitude": 52.33067,
+      "longitude": 17.24316
+    },
+    {
+      "id": 16,
+      "name": "Zachodniopomorskie",
+      "aliases": [
+        "West Pomerania",
+        "West Pomeranian",
+        "West Pomeranian Voivodeship",
+        "Województwo zachodniopomorskie"
+      ],
+      "latitude": 53.58506,
+      "longitude": 15.54296
+    }
+  ]
+}

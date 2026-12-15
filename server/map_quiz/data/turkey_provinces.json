@@ -1,0 +1,596 @@
+{
+  "scope": "turkey_provinces",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Adana",
+      "aliases": [],
+      "latitude": 37.39739,
+      "longitude": 35.58977
+    },
+    {
+      "id": 2,
+      "name": "Adıyaman",
+      "aliases": [],
+      "latitude": 37.79659,
+      "longitude": 38.28882
+    },
+    {
+      "id": 3,
+      "name": "Afyonkarahisar",
+      "aliases": [
+        "Afyon"
+      ],
+      "latitude": 38.63166,
+      "longitude": 30.64782
+    },
+    {
+      "id": 4,
+      "name": "Ağrı",
+      "aliases": [],
+      "latitude": 39.5541,
+      "longitude": 43.25686
+    },
+    {
+      "id": 5,
+      "name": "Aksaray",
+      "aliases": [],
+      "latitude": 38.44796,
+      "longitude": 33.84099
+    },
+    {
+      "id": 6,
+      "name": "Amasya",
+      "aliases": [],
+      "latitude": 40.71248,
+      "longitude": 35.71161
+    },
+    {
+      "id": 7,
+      "name": "Ankara",
+      "aliases": [],
+      "latitude": 39.79906,
+      "longitude": 32.58037
+    },
+    {
+      "id": 8,
+      "name": "Antalya",
+      "aliases": [],
+      "latitude": 36.80507,
+      "longitude": 30.91855
+    },
+    {
+      "id": 9,
+      "name": "Ardahan",
+      "aliases": [],
+      "latitude": 41.11923,
+      "longitude": 42.80294
+    },
+    {
+      "id": 10,
+      "name": "Artvin",
+      "aliases": [],
+      "latitude": 41.1257,
+      "longitude": 41.81813
+    },
+    {
+      "id": 11,
+      "name": "Aydın",
+      "aliases": [],
+      "latitude": 37.7456,
+      "longitude": 28.01127
+    },
+    {
+      "id": 12,
+      "name": "Balıkesir",
+      "aliases": [],
+      "latitude": 39.67984,
+      "longitude": 27.87266
+    },
+    {
+      "id": 13,
+      "name": "Bartın",
+      "aliases": [],
+      "latitude": 41.58134,
+      "longitude": 32.52441
+    },
+    {
+      "id": 14,
+      "name": "Batman",
+      "aliases": [],
+      "latitude": 37.95691,
+      "longitude": 41.37638
+    },
+    {
+      "id": 15,
+      "name": "Bayburt",
+      "aliases": [],
+      "latitude": 40.25811,
+      "longitude": 40.18507
+    },
+    {
+      "id": 16,
+      "name": "Bilecik",
+      "aliases": [],
+      "latitude": 40.1087,
+      "longitude": 30.10239
+    },
+    {
+      "id": 17,
+      "name": "Bingöl",
+      "aliases": [],
+      "latitude": 39.03787,
+      "longitude": 40.64356
+    },
+    {
+      "id": 18,
+      "name": "Bitlis",
+      "aliases": [],
+      "latitude": 38.52737,
+      "longitude": 42.37708
+    },
+    {
+      "id": 19,
+      "name": "Bolu",
+      "aliases": [],
+      "latitude": 40.59567,
+      "longitude": 31.61129
+    },
+    {
+      "id": 20,
+      "name": "Burdur",
+      "aliases": [],
+      "latitude": 37.41184,
+      "longitude": 30.0845
+    },
+    {
+      "id": 21,
+      "name": "Bursa",
+      "aliases": [],
+      "latitude": 40.12043,
+      "longitude": 29.04222
+    },
+    {
+      "id": 22,
+      "name": "Çanakkale",
+      "aliases": [],
+      "latitude": 40.03545,
+      "longitude": 26.76227
+    },
+    {
+      "id": 23,
+      "name": "Çankırı",
+      "aliases": [],
+      "latitude": 40.68195,
+      "longitude": 33.45529
+    },
+    {
+      "id": 24,
+      "name": "Çorum",
+      "aliases": [],
+      "latitude": 40.56585,
+      "longitude": 34.67409
+    },
+    {
+      "id": 25,
+      "name": "Denizli",
+      "aliases": [],
+      "latitude": 37.7364,
+      "longitude": 29.27105
+    },
+    {
+      "id": 26,
+      "name": "Diyarbakır",
+      "aliases": [],
+      "latitude": 38.0962,
+      "longitude": 40.34211
+    },
+    {
+      "id": 27,
+      "name": "Düzce",
+      "aliases": [],
+      "latitude": 40.87541,
+      "longitude": 31.23659
+    },
+    {
+      "id": 28,
+      "name": "Edirne",
+      "aliases": [],
+      "latitude": 41.25442,
+      "longitude": 26.60969
+    },
+    {
+      "id": 29,
+      "name": "Elazığ",
+      "aliases": [],
+      "latitude": 38.65749,
+      "longitude": 39.38909
+    },
+    {
+      "id": 30,
+      "name": "Erzincan",
+      "aliases": [],
+      "latitude": 39.66421,
+      "longitude": 39.29197
+    },
+    {
+      "id": 31,
+      "name": "Erzurum",
+      "aliases": [],
+      "latitude": 40.06396,
+      "longitude": 41.54851
+    },
+    {
+      "id": 32,
+      "name": "Eskişehir",
+      "aliases": [],
+      "latitude": 39.60151,
+      "longitude": 31.07187
+    },
+    {
+      "id": 33,
+      "name": "Gaziantep",
+      "aliases": [
+        "Antep"
+      ],
+      "latitude": 37.085,
+      "longitude": 37.36765
+    },
+    {
+      "id": 34,
+      "name": "Giresun",
+      "aliases": [],
+      "latitude": 40.58041,
+      "longitude": 38.56722
+    },
+    {
+      "id": 35,
+      "name": "Gümüşhane",
+      "aliases": [],
+      "latitude": 40.33559,
+      "longitude": 39.38444
+    },
+    {
+      "id": 36,
+      "name": "Hakkâri",
+      "aliases": [],
+      "latitude": 37.45797,
+      "longitude": 44.06919
+    },
+    {
+      "id": 37,
+      "name": "Hatay",
+      "aliases": [
+        "Antakya"
+      ],
+      "latitude": 36.42827,
+      "longitude": 36.25289
+    },
+    {
+      "id": 38,
+      "name": "Iğdır",
+      "aliases": [],
+      "latitude": 39.89624,
+      "longitude": 43.98424
+    },
+    {
+      "id": 39,
+      "name": "Isparta",
+      "aliases": [],
+      "latitude": 37.92798,
+      "longitude": 30.93933
+    },
+    {
+      "id": 40,
+      "name": "İstanbul",
+      "aliases": [
+        "Constantinople",
+        "Stambul"
+      ],
+      "latitude": 41.15694,
+      "longitude": 28.80674
+    },
+    {
+      "id": 41,
+      "name": "İzmir",
+      "aliases": [
+        "Smyrna"
+      ],
+      "latitude": 38.48397,
+      "longitude": 27.29332
+    },
+    {
+      "id": 42,
+      "name": "Kahramanmaraş",
+      "aliases": [
+        "Maras"
+      ],
+      "latitude": 37.88904,
+      "longitude": 36.94929
+    },
+    {
+      "id": 43,
+      "name": "Karabük",
+      "aliases": [],
+      "latitude": 41.18318,
+      "longitude": 32.63999
+    },
+    {
+      "id": 44,
+      "name": "Karaman",
+      "aliases": [],
+      "latitude": 37.09041,
+      "longitude": 33.27848
+    },
+    {
+      "id": 45,
+      "name": "Kars",
+      "aliases": [],
+      "latitude": 40.45436,
+      "longitude": 43.0628
+    },
+    {
+      "id": 46,
+      "name": "Kastamonu",
+      "aliases": [],
+      "latitude": 41.48292,
+      "longitude": 33.70777
+    },
+    {
+      "id": 47,
+      "name": "Kayseri",
+      "aliases": [],
+      "latitude": 38.60407,
+      "longitude": 35.8338
+    },
+    {
+      "id": 48,
+      "name": "Kilis",
+      "aliases": [],
+      "latitude": 36.79953,
+      "longitude": 37.12616
+    },
+    {
+      "id": 49,
+      "name": "Kırıkkale",
+      "aliases": [],
+      "latitude": 39.86035,
+      "longitude": 33.69876
+    },
+    {
+      "id": 50,
+      "name": "Kırklareli",
+      "aliases": [],
+      "latitude": 41.6747,
+      "longitude": 27.44137
+    },
+    {
+      "id": 51,
+      "name": "Kırşehir",
+      "aliases": [],
+      "latitude": 39.3137,
+      "longitude": 34.11715
+    },
+    {
+      "id": 52,
+      "name": "Kocaeli",
+      "aliases": [
+        "Izmit",
+        "İzmit"
+      ],
+      "latitude": 40.85164,
+      "longitude": 29.88332
+    },
+    {
+      "id": 53,
+      "name": "Konya",
+      "aliases": [],
+      "latitude": 38.04111,
+      "longitude": 32.58882
+    },
+    {
+      "id": 54,
+      "name": "Kütahya",
+      "aliases": [],
+      "latitude": 39.2968,
+      "longitude": 29.57564
+    },
+    {
+      "id": 55,
+      "name": "Malatya",
+      "aliases": [],
+      "latitude": 38.51714,
+      "longitude": 38.1261
+    },
+    {
+      "id": 56,
+      "name": "Manisa",
+      "aliases": [],
+      "latitude": 38.75886,
+      "longitude": 28.1278
+    },
+    {
+      "id": 57,
+      "name": "Mardin",
+      "aliases": [],
+      "latitude": 37.33768,
+      "longitude": 40.83944
+    },
+    {
+      "id": 58,
+      "name": "Mersin",
+      "aliases": [
+        "Icel",
+        "İçel"
+      ],
+      "latitude": 36.69426,
+      "longitude": 33.83036
+    },
+    {
+      "id": 59,
+      "name": "Muğla",
+      "aliases": [],
+      "latitude": 37.00782,
+      "longitude": 28.48821
+    },
+    {
+      "id": 60,
+      "name": "Muş",
+      "aliases": [],
+      "latitude": 39.00163,
+      "longitude": 41.84632
+    },
+    {
+      "id": 61,
+      "name": "Nevşehir",
+      "aliases": [],
+      "latitude": 38.78854,
+      "longitude": 34.71689
+    },
+    {
+      "id": 62,
+      "name": "Niğde",
+      "aliases": [],
+      "latitude": 37.8988,
+      "longitude": 34.68169
+    },
+    {
+      "id": 63,
+      "name": "Ordu",
+      "aliases": [],
+      "latitude": 40.79748,
+      "longitude": 37.49092
+    },
+    {
+      "id": 64,
+      "name": "Osmaniye",
+      "aliases": [],
+      "latitude": 37.28366,
+      "longitude": 36.26053
+    },
+    {
+      "id": 65,
+      "name": "Rize",
+      "aliases": [],
+      "latitude": 40.92499,
+      "longitude": 40.85389
+    },
+    {
+      "id": 66,
+      "name": "Sakarya",
+      "aliases": [
+        "Adapazari",
+        "Adapazarı"
+      ],
+      "latitude": 40.74559,
+      "longitude": 30.50373
+    },
+    {
+      "id": 67,
+      "name": "Samsun",
+      "aliases": [],
+      "latitude": 41.22205,
+      "longitude": 35.99006
+    },
+    {
+      "id": 68,
+      "name": "Şanlıurfa",
+      "aliases": [
+        "Urfa"
+      ],
+      "latitude": 37.24761,
+      "longitude": 39.10137
+    },
+    {
+      "id": 69,
+      "name": "Siirt",
+      "aliases": [],
+      "latitude": 37.91122,
+      "longitude": 42.12248
+    },
+    {
+      "id": 70,
+      "name": "Sinop",
+      "aliases": [],
+      "latitude": 41.62984,
+      "longitude": 34.87911
+    },
+    {
+      "id": 71,
+      "name": "Şırnak",
+      "aliases": [],
+      "latitude": 37.45965,
+      "longitude": 42.52089
+    },
+    {
+      "id": 72,
+      "name": "Sivas",
+      "aliases": [],
+      "latitude": 39.56498,
+      "longitude": 37.28688
+    },
+    {
+      "id": 73,
+      "name": "Tekirdağ",
+      "aliases": [],
+      "latitude": 41.08279,
+      "longitude": 27.38872
+    },
+    {
+      "id": 74,
+      "name": "Tokat",
+      "aliases": [],
+      "latitude": 40.36962,
+      "longitude": 36.56996
+    },
+    {
+      "id": 75,
+      "name": "Trabzon",
+      "aliases": [],
+      "latitude": 40.80489,
+      "longitude": 39.80903
+    },
+    {
+      "id": 76,
+      "name": "Tunceli",
+      "aliases": [],
+      "latitude": 39.19192,
+      "longitude": 39.48158
+    },
+    {
+      "id": 77,
+      "name": "Uşak",
+      "aliases": [],
+      "latitude": 38.57736,
+      "longitude": 29.36356
+    },
+    {
+      "id": 78,
+      "name": "Van",
+      "aliases": [],
+      "latitude": 38.46373,
+      "longitude": 43.58896
+    },
+    {
+      "id": 79,
+      "name": "Yalova",
+      "aliases": [],
+      "latitude": 40.59624,
+      "longitude": 29.19467
+    },
+    {
+      "id": 80,
+      "name": "Yozgat",
+      "aliases": [],
+      "latitude": 39.65847,
+      "longitude": 35.2329
+    },
+    {
+      "id": 81,
+      "name": "Zonguldak",
+      "aliases": [],
+      "latitude": 41.26924,
+      "longitude": 31.82647
+    }
+  ]
+}

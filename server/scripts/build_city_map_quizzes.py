@@ -82,6 +82,7 @@ CITY_SPECS: tuple[CityBuildSpec, ...] = (
     CityBuildSpec("hong_kong_districts", "hong-kong-districts", (113.80, 22.13, 114.52, 22.58), 18, precision=4, epsilon=0.00025),
     CityBuildSpec("budapest_districts", "budapest-districts", (18.90, 47.33, 19.36, 47.63), 23, precision=4, epsilon=0.00018),
     CityBuildSpec("sf_neighborhoods", "sf-neighborhoods", (-122.55, 37.69, -122.34, 37.85), 37, precision=5, epsilon=0.00008),
+    CityBuildSpec("olsztyn_districts", "olsztyn-districts", (20.36, 53.71, 20.59, 53.84), 17, precision=5, epsilon=0.00010),
 )
 SPEC_BY_SCOPE = {spec.scope: spec for spec in CITY_SPECS}
 
@@ -659,7 +660,10 @@ def build_paris() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         props = feat.get("properties") or {}
         c_ar = int(props["c_ar"])
         by_num[c_ar] = feat["geometry"]
-    canonical = [(label, aliases) for _, label, aliases in names]
+    canonical = [
+        (label, [*aliases, str(num), "1st" if num == 1 else "2nd" if num == 2 else "3rd" if num == 3 else f"{num}th"])
+        for num, label, aliases in names
+    ]
     geoms = {idx: by_num[num] for idx, (num, _, _) in enumerate(names)}
     return _finalize_features(spec, canonical, geoms)
 
@@ -811,7 +815,7 @@ def build_vienna() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     geoms: dict[int, dict[str, Any]] = {}
     for idx, nr in enumerate(ordered_nrs):
         name, geom = by_nr[nr]
-        canonical.append((f"{nr}. {name}", [name, f"{nr}. Bezirk"]))
+        canonical.append((f"{nr}. {name}", [name, f"{nr}. Bezirk", str(nr)]))
         geoms[idx] = geom
     return _finalize_features(spec, canonical, geoms)
 
@@ -927,8 +931,41 @@ def build_budapest() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         ("XXII. Budafok-Tétény", ["XXII. kerület", "Budapest XXII. kerület", "Budafok-Tétény"]),
         ("XXIII. Soroksár", ["XXIII. kerület", "Budapest XXIII. kerület", "Soroksár"]),
     ]
+    roman_to_num = {
+        "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8,
+        "IX": 9, "X": 10, "XI": 11, "XII": 12, "XIII": 13, "XIV": 14, "XV": 15, "XVI": 16,
+        "XVII": 17, "XVIII": 18, "XIX": 19, "XX": 20, "XXI": 21, "XXII": 22, "XXIII": 23,
+    }
+    enriched_districts = [
+        (name, [*aliases, name.split(".")[0].strip(), str(roman_to_num[name.split(".")[0].strip()])])
+        for name, aliases in districts
+    ]
     q = '[out:json][timeout:120];rel(47.33,18.90,47.63,19.36)["boundary"="administrative"]["admin_level"="9"];out geom;'
-    return _match_overpass_relations("budapest_v2", q, districts, SPEC_BY_SCOPE["budapest_districts"], allow_substring=False)
+    return _match_overpass_relations("budapest_v2", q, enriched_districts, SPEC_BY_SCOPE["budapest_districts"], allow_substring=False)
+
+
+def build_olsztyn() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    osiedla = [
+        ("Brzeziny", ["Osiedle Brzeziny"]),
+        ("Dajtki", ["Osiedle Dajtki"]),
+        ("Generałów", ["Osiedle Generałów"]),
+        ("Grunwaldzkie", ["Osiedle Grunwaldzkie"]),
+        ("Gutkowo", ["Osiedle Gutkowo"]),
+        ("Jaroty", ["Osiedle Jaroty"]),
+        ("Kętrzyńskiego", ["Osiedle Kętrzyńskiego", "Wojciecha Kętrzyńskiego", "Osiedle Wojciecha Kętrzyńskiego"]),
+        ("Kormoran", ["Osiedle Kormoran"]),
+        ("Kortowo", ["Osiedle Kortowo"]),
+        ("Kościuszki", ["Osiedle Tadeusza Kościuszki", "Tadeusza Kościuszki", "Osiedle Kościuszki"]),
+        ("Likusy", ["Osiedle Likusy"]),
+        ("Podgrodzie", ["Osiedle Podgrodzie"]),
+        ("Podleśna", ["Osiedle Podleśna"]),
+        ("Śródmieście", ["Osiedle Śródmieście"]),
+        ("Wojska Polskiego", ["Osiedle Wojska Polskiego"]),
+        ("Zatorze", ["Osiedle Zatorze"]),
+        ("Zielona Górka", ["Osiedle Zielona Górka"]),
+    ]
+    q = '[out:json][timeout:120];rel(53.72,20.38,53.83,20.57)["boundary"="administrative"]["admin_level"~"^(9|10)$"];out geom;'
+    return _match_overpass_relations("olsztyn", q, osiedla, SPEC_BY_SCOPE["olsztyn_districts"], allow_substring=False)
 
 
 def build_sf() -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -965,6 +1002,7 @@ BUILDERS = {
     "hong_kong_districts": build_hong_kong,
     "budapest_districts": build_budapest,
     "sf_neighborhoods": build_sf,
+    "olsztyn_districts": build_olsztyn,
 }
 
 

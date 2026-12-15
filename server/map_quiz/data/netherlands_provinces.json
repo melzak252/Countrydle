@@ -1,0 +1,110 @@
+{
+  "scope": "netherlands_provinces",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Drenthe",
+      "aliases": [],
+      "latitude": 52.86255,
+      "longitude": 6.61855
+    },
+    {
+      "id": 2,
+      "name": "Flevoland",
+      "aliases": [],
+      "latitude": 52.55027,
+      "longitude": 5.51511
+    },
+    {
+      "id": 3,
+      "name": "Friesland",
+      "aliases": [
+        "Fryslân",
+        "Fryslan",
+        "Fryzja"
+      ],
+      "latitude": 53.15266,
+      "longitude": 5.69266
+    },
+    {
+      "id": 4,
+      "name": "Gelderland",
+      "aliases": [
+        "Guelders",
+        "Geldria"
+      ],
+      "latitude": 52.06172,
+      "longitude": 5.93921
+    },
+    {
+      "id": 5,
+      "name": "Groningen",
+      "aliases": [],
+      "latitude": 53.26017,
+      "longitude": 6.73154
+    },
+    {
+      "id": 6,
+      "name": "Limburg",
+      "aliases": [
+        "Limburgia"
+      ],
+      "latitude": 51.2094,
+      "longitude": 5.93371
+    },
+    {
+      "id": 7,
+      "name": "Noord-Brabant",
+      "aliases": [
+        "North Brabant",
+        "Brabancja Polnocna"
+      ],
+      "latitude": 51.56114,
+      "longitude": 5.18373
+    },
+    {
+      "id": 8,
+      "name": "Noord-Holland",
+      "aliases": [
+        "North Holland",
+        "Holandia Polnocna"
+      ],
+      "latitude": 52.66424,
+      "longitude": 4.91164
+    },
+    {
+      "id": 9,
+      "name": "Overijssel",
+      "aliases": [],
+      "latitude": 52.4447,
+      "longitude": 6.44156
+    },
+    {
+      "id": 10,
+      "name": "Utrecht",
+      "aliases": [],
+      "latitude": 52.0843,
+      "longitude": 5.16417
+    },
+    {
+      "id": 11,
+      "name": "Zeeland",
+      "aliases": [
+        "Zealand",
+        "Zelandia"
+      ],
+      "latitude": 51.47835,
+      "longitude": 3.81542
+    },
+    {
+      "id": 12,
+      "name": "Zuid-Holland",
+      "aliases": [
+        "South Holland",
+        "Holandia Poludniowa"
+      ],
+      "latitude": 51.93983,
+      "longitude": 4.44326
+    }
+  ]
+}

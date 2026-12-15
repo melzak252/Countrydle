@@ -43,6 +43,7 @@ const geographyLabels: Record<CatalogGeography, string> = {
   uk: 'England and London',
   europe: 'Europe',
   asia: 'Asia',
+  americas: 'Americas',
 };
 const gameGroupNotes: Record<ExploreGroupId, string> = {
   'true-false': 'Ask yes-or-no questions to identify a country or region.',

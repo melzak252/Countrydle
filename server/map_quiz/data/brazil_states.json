@@ -1,0 +1,264 @@
+{
+  "scope": "brazil_states",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Acre",
+      "aliases": [
+        "AC"
+      ],
+      "latitude": -9.28254,
+      "longitude": -70.46551
+    },
+    {
+      "id": 2,
+      "name": "Alagoas",
+      "aliases": [
+        "AL"
+      ],
+      "latitude": -9.51723,
+      "longitude": -36.51298
+    },
+    {
+      "id": 3,
+      "name": "Amapá",
+      "aliases": [
+        "Amapa",
+        "AP"
+      ],
+      "latitude": 1.366,
+      "longitude": -52.01258
+    },
+    {
+      "id": 4,
+      "name": "Amazonas",
+      "aliases": [
+        "AM"
+      ],
+      "latitude": -4.13953,
+      "longitude": -64.72222
+    },
+    {
+      "id": 5,
+      "name": "Bahia",
+      "aliases": [
+        "BA"
+      ],
+      "latitude": -12.49676,
+      "longitude": -41.69303
+    },
+    {
+      "id": 6,
+      "name": "Ceará",
+      "aliases": [
+        "Ceara",
+        "CE"
+      ],
+      "latitude": -5.15524,
+      "longitude": -39.60667
+    },
+    {
+      "id": 7,
+      "name": "Distrito Federal",
+      "aliases": [
+        "DF",
+        "Federal District",
+        "Brasilia",
+        "Brasília"
+      ],
+      "latitude": -15.79064,
+      "longitude": -47.80789
+    },
+    {
+      "id": 8,
+      "name": "Espírito Santo",
+      "aliases": [
+        "Espirito Santo",
+        "ES"
+      ],
+      "latitude": -19.60445,
+      "longitude": -40.69029
+    },
+    {
+      "id": 9,
+      "name": "Goiás",
+      "aliases": [
+        "Goias",
+        "GO"
+      ],
+      "latitude": -16.05436,
+      "longitude": -49.63223
+    },
+    {
+      "id": 10,
+      "name": "Maranhão",
+      "aliases": [
+        "Maranhao",
+        "MA"
+      ],
+      "latitude": -5.10285,
+      "longitude": -45.29953
+    },
+    {
+      "id": 11,
+      "name": "Mato Grosso",
+      "aliases": [
+        "MT"
+      ],
+      "latitude": -12.94758,
+      "longitude": -55.9125
+    },
+    {
+      "id": 12,
+      "name": "Mato Grosso do Sul",
+      "aliases": [
+        "MS"
+      ],
+      "latitude": -20.35394,
+      "longitude": -54.86042
+    },
+    {
+      "id": 13,
+      "name": "Minas Gerais",
+      "aliases": [
+        "MG"
+      ],
+      "latitude": -18.47411,
+      "longitude": -44.68863
+    },
+    {
+      "id": 14,
+      "name": "Pará",
+      "aliases": [
+        "Para",
+        "PA"
+      ],
+      "latitude": -4.00166,
+      "longitude": -53.07451
+    },
+    {
+      "id": 15,
+      "name": "Paraíba",
+      "aliases": [
+        "Paraiba",
+        "PB"
+      ],
+      "latitude": -7.15607,
+      "longitude": -36.76934
+    },
+    {
+      "id": 16,
+      "name": "Paraná",
+      "aliases": [
+        "Parana",
+        "PR"
+      ],
+      "latitude": -24.68443,
+      "longitude": -51.65283
+    },
+    {
+      "id": 17,
+      "name": "Pernambuco",
+      "aliases": [
+        "PE"
+      ],
+      "latitude": -8.35191,
+      "longitude": -37.92566
+    },
+    {
+      "id": 18,
+      "name": "Piauí",
+      "aliases": [
+        "Piaui",
+        "PI"
+      ],
+      "latitude": -7.43252,
+      "longitude": -42.97455
+    },
+    {
+      "id": 19,
+      "name": "Rio de Janeiro",
+      "aliases": [
+        "Rio de Jeneiro",
+        "RJ"
+      ],
+      "latitude": -22.26274,
+      "longitude": -42.73517
+    },
+    {
+      "id": 20,
+      "name": "Rio Grande do Norte",
+      "aliases": [
+        "Rio Granda do Norte",
+        "RN"
+      ],
+      "latitude": -5.89101,
+      "longitude": -36.60887
+    },
+    {
+      "id": 21,
+      "name": "Rio Grande do Sul",
+      "aliases": [
+        "RS"
+      ],
+      "latitude": -29.81033,
+      "longitude": -53.25611
+    },
+    {
+      "id": 22,
+      "name": "Rondônia",
+      "aliases": [
+        "Rondonia",
+        "RO"
+      ],
+      "latitude": -10.88161,
+      "longitude": -62.83629
+    },
+    {
+      "id": 23,
+      "name": "Roraima",
+      "aliases": [
+        "RR"
+      ],
+      "latitude": 2.10032,
+      "longitude": -61.38623
+    },
+    {
+      "id": 24,
+      "name": "Santa Catarina",
+      "aliases": [
+        "SC"
+      ],
+      "latitude": -27.30003,
+      "longitude": -50.5184
+    },
+    {
+      "id": 25,
+      "name": "São Paulo",
+      "aliases": [
+        "Sao Paulo",
+        "SP"
+      ],
+      "latitude": -22.31314,
+      "longitude": -48.76079
+    },
+    {
+      "id": 26,
+      "name": "Sergipe",
+      "aliases": [
+        "SE"
+      ],
+      "latitude": -10.59423,
+      "longitude": -37.37836
+    },
+    {
+      "id": 27,
+      "name": "Tocantins",
+      "aliases": [
+        "TO"
+      ],
+      "latitude": -10.15686,
+      "longitude": -48.34394
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "scope": "canada_provinces",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Alberta",
+      "aliases": [
+        "AB"
+      ],
+      "latitude": 55.16913,
+      "longitude": -114.51172
+    },
+    {
+      "id": 2,
+      "name": "British Columbia",
+      "aliases": [
+        "BC",
+        "Colombie-Britannique",
+        "Kolumbia Brytyjska"
+      ],
+      "latitude": 54.80753,
+      "longitude": -124.64586
+    },
+    {
+      "id": 3,
+      "name": "Manitoba",
+      "aliases": [
+        "MB"
+      ],
+      "latitude": 54.9306,
+      "longitude": -97.43032
+    },
+    {
+      "id": 4,
+      "name": "New Brunswick",
+      "aliases": [
+        "NB",
+        "Nouveau-Brunswick",
+        "Nowy Brunszwik"
+      ],
+      "latitude": 46.62292,
+      "longitude": -66.39429
+    },
+    {
+      "id": 5,
+      "name": "Newfoundland and Labrador",
+      "aliases": [
+        "NL",
+        "Terre-Neuve-et-Labrador",
+        "Nowa Fundlandia i Labrador"
+      ],
+      "latitude": 52.87769,
+      "longitude": -60.54753
+    },
+    {
+      "id": 6,
+      "name": "Northwest Territories",
+      "aliases": [
+        "NT",
+        "NWT",
+        "Territoires du Nord-Ouest",
+        "Terytoria Polnocno-Zachodnie"
+      ],
+      "latitude": 66.32521,
+      "longitude": -119.00692
+    },
+    {
+      "id": 7,
+      "name": "Nova Scotia",
+      "aliases": [
+        "NS",
+        "Nouvelle-Ecosse",
+        "Nowa Szkocja"
+      ],
+      "latitude": 45.15274,
+      "longitude": -63.33535
+    },
+    {
+      "id": 8,
+      "name": "Nunavut",
+      "aliases": [
+        "NU"
+      ],
+      "latitude": 71.04691,
+      "longitude": -88.97212
+    },
+    {
+      "id": 9,
+      "name": "Ontario",
+      "aliases": [
+        "ON"
+      ],
+      "latitude": 50.46129,
+      "longitude": -86.04286
+    },
+    {
+      "id": 10,
+      "name": "Prince Edward Island",
+      "aliases": [
+        "PE",
+        "PEI",
+        "Ile-du-Prince-Edouard",
+        "Wyspa Ksiecia Edwarda"
+      ],
+      "latitude": 46.37916,
+      "longitude": -63.2368
+    },
+    {
+      "id": 11,
+      "name": "Quebec",
+      "aliases": [
+        "QC",
+        "Québec"
+      ],
+      "latitude": 53.39751,
+      "longitude": -71.7912
+    },
+    {
+      "id": 12,
+      "name": "Saskatchewan",
+      "aliases": [
+        "SK"
+      ],
+      "latitude": 54.41665,
+      "longitude": -105.88916
+    },
+    {
+      "id": 13,
+      "name": "Yukon",
+      "aliases": [
+        "YT",
+        "Yukon Territory"
+      ],
+      "latitude": 63.63104,
+      "longitude": -135.51188
+    }
+  ]
+}

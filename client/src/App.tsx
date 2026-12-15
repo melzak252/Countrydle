@@ -38,6 +38,7 @@ const PowiatHeraldryPage = lazy(() => import('./pages/PowiatHeraldryPage'));
 const PowiatCoatsQuizPage = lazy(() => import('./pages/PowiatCoatsQuizPage'));
 const PowiatPlatesQuizPage = lazy(() => import('./pages/PowiatPlatesQuizPage'));
 const MapQuizPage = lazy(() => import('./pages/MapQuizPage'));
+const MapQuizTypingPage = lazy(() => import('./pages/MapQuizTypingPage'));
 const BorderHopPage = lazy(() => import('./pages/BorderHopPage'));
 const MapChallengePage = lazy(() => import('./pages/MapChallengePage'));
 const MapBorderHopPage = lazy(() => import('./pages/MapBorderHopPage'));
@@ -74,6 +75,13 @@ function MapQuizSlugRoute() {
   const entry = slug ? MAP_QUIZ_BY_SLUG[slug] : undefined;
   if (!entry) return <NotFoundView />;
   return <MapQuizPage key={entry.scope} scope={entry.scope} />;
+}
+
+function MapQuizTypingSlugRoute() {
+  const { slug } = useParams<{ slug: string }>();
+  const entry = slug ? MAP_QUIZ_BY_SLUG[slug] : undefined;
+  if (!entry) return <NotFoundView />;
+  return <MapQuizTypingPage key={`${entry.scope}-type`} scope={entry.scope} />;
 }
 
 function App() {
@@ -216,6 +224,7 @@ function App() {
             ];
           })}
           <Route path="map-quiz/:slug" element={<MapQuizSlugRoute />} />
+          <Route path="map-quiz/:slug/type" element={<MapQuizTypingSlugRoute />} />
           <Route path="border-hop" element={<BorderHopPage />} />
           <Route path={MAP_QUIZ_PATHS.powiaty.slice(1)} element={<MapChallengePage mode="powiaty" />} />
           <Route path={MAP_QUIZ_PATHS.us_states.slice(1)} element={<MapChallengePage mode="us_states" />} />

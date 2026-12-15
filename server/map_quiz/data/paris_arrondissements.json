@@ -8,7 +8,9 @@
         "1er",
         "Louvre",
         "1st Arrondissement",
-        "1er Arrondissement"
+        "1er Arrondissement",
+        "1",
+        "1st"
       ],
       "latitude": 48.86255,
       "longitude": 2.33644
@@ -20,7 +22,9 @@
         "2e",
         "Bourse",
         "2nd Arrondissement",
-        "2e Arrondissement"
+        "2e Arrondissement",
+        "2",
+        "2nd"
       ],
       "latitude": 48.86827,
       "longitude": 2.34278
@@ -32,7 +36,9 @@
         "3e",
         "Temple",
         "3rd Arrondissement",
-        "3e Arrondissement"
+        "3e Arrondissement",
+        "3",
+        "3rd"
       ],
       "latitude": 48.86287,
       "longitude": 2.36
@@ -44,7 +50,9 @@
         "4e",
         "Hôtel-de-Ville",
         "4th Arrondissement",
-        "4e Arrondissement"
+        "4e Arrondissement",
+        "4",
+        "4th"
       ],
       "latitude": 48.85434,
       "longitude": 2.35764
@@ -56,7 +64,9 @@
         "5e",
         "Panthéon",
         "5th Arrondissement",
-        "5e Arrondissement"
+        "5e Arrondissement",
+        "5",
+        "5th"
       ],
       "latitude": 48.84444,
       "longitude": 2.35069
@@ -68,7 +78,9 @@
         "6e",
         "Luxembourg",
         "6th Arrondissement",
-        "6e Arrondissement"
+        "6e Arrondissement",
+        "6",
+        "6th"
       ],
       "latitude": 48.84913,
       "longitude": 2.33289
@@ -80,7 +92,9 @@
         "7e",
         "Palais-Bourbon",
         "7th Arrondissement",
-        "7e Arrondissement"
+        "7e Arrondissement",
+        "7",
+        "7th"
       ],
       "latitude": 48.85617,
       "longitude": 2.3122
@@ -92,7 +106,9 @@
         "8e",
         "Élysée",
         "8th Arrondissement",
-        "8e Arrondissement"
+        "8e Arrondissement",
+        "8",
+        "8th"
       ],
       "latitude": 48.87272,
       "longitude": 2.31256
@@ -104,7 +120,9 @@
         "9e",
         "Opéra",
         "9th Arrondissement",
-        "9e Arrondissement"
+        "9e Arrondissement",
+        "9",
+        "9th"
       ],
       "latitude": 48.87717,
       "longitude": 2.33746
@@ -116,7 +134,9 @@
         "10e",
         "Entrepôt",
         "10th Arrondissement",
-        "10e Arrondissement"
+        "10e Arrondissement",
+        "10",
+        "10th"
       ],
       "latitude": 48.87613,
       "longitude": 2.36072
@@ -128,7 +148,9 @@
         "11e",
         "Popincourt",
         "11th Arrondissement",
-        "11e Arrondissement"
+        "11e Arrondissement",
+        "11",
+        "11th"
       ],
       "latitude": 48.85906,
       "longitude": 2.38007
@@ -140,7 +162,9 @@
         "12e",
         "Reuilly",
         "12th Arrondissement",
-        "12e Arrondissement"
+        "12e Arrondissement",
+        "12",
+        "12th"
       ],
       "latitude": 48.83498,
       "longitude": 2.42131
@@ -152,7 +176,9 @@
         "13e",
         "Gobelins",
         "13th Arrondissement",
-        "13e Arrondissement"
+        "13e Arrondissement",
+        "13",
+        "13th"
       ],
       "latitude": 48.8284,
       "longitude": 2.36227
@@ -164,7 +190,9 @@
         "14e",
         "Observatoire",
         "14th Arrondissement",
-        "14e Arrondissement"
+        "14e Arrondissement",
+        "14",
+        "14th"
       ],
       "latitude": 48.82925,
       "longitude": 2.32654
@@ -176,7 +204,9 @@
         "15e",
         "Vaugirard",
         "15th Arrondissement",
-        "15e Arrondissement"
+        "15e Arrondissement",
+        "15",
+        "15th"
       ],
       "latitude": 48.84008,
       "longitude": 2.29284
@@ -188,7 +218,9 @@
         "16e",
         "Passy",
         "16th Arrondissement",
-        "16e Arrondissement"
+        "16e Arrondissement",
+        "16",
+        "16th"
       ],
       "latitude": 48.86039,
       "longitude": 2.26198
@@ -200,7 +232,9 @@
         "17e",
         "Batignolles-Monceau",
         "17th Arrondissement",
-        "17e Arrondissement"
+        "17e Arrondissement",
+        "17",
+        "17th"
       ],
       "latitude": 48.88732,
       "longitude": 2.30678
@@ -212,7 +246,9 @@
         "18e",
         "Butte-Montmartre",
         "Montmartre",
-        "18th Arrondissement"
+        "18th Arrondissement",
+        "18",
+        "18th"
       ],
       "latitude": 48.89257,
       "longitude": 2.34816
@@ -224,7 +260,9 @@
         "19e",
         "Buttes-Chaumont",
         "19th Arrondissement",
-        "19e Arrondissement"
+        "19e Arrondissement",
+        "19",
+        "19th"
       ],
       "latitude": 48.88707,
       "longitude": 2.38481
@@ -236,7 +274,9 @@
         "20e",
         "Ménilmontant",
         "20th Arrondissement",
-        "20e Arrondissement"
+        "20e Arrondissement",
+        "20",
+        "20th"
       ],
       "latitude": 48.86346,
       "longitude": 2.4012

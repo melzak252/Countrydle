@@ -1,0 +1,162 @@
+{
+  "scope": "olsztyn_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Brzeziny",
+      "aliases": [
+        "Osiedle Brzeziny"
+      ],
+      "latitude": 53.75332,
+      "longitude": 20.47855
+    },
+    {
+      "id": 2,
+      "name": "Dajtki",
+      "aliases": [
+        "Osiedle Dajtki"
+      ],
+      "latitude": 53.76871,
+      "longitude": 20.41989
+    },
+    {
+      "id": 3,
+      "name": "Generałów",
+      "aliases": [
+        "Osiedle Generałów"
+      ],
+      "latitude": 53.73572,
+      "longitude": 20.47994
+    },
+    {
+      "id": 4,
+      "name": "Grunwaldzkie",
+      "aliases": [
+        "Osiedle Grunwaldzkie"
+      ],
+      "latitude": 53.7722,
+      "longitude": 20.46159
+    },
+    {
+      "id": 5,
+      "name": "Gutkowo",
+      "aliases": [
+        "Osiedle Gutkowo"
+      ],
+      "latitude": 53.80058,
+      "longitude": 20.40317
+    },
+    {
+      "id": 6,
+      "name": "Jaroty",
+      "aliases": [
+        "Osiedle Jaroty"
+      ],
+      "latitude": 53.74018,
+      "longitude": 20.49802
+    },
+    {
+      "id": 7,
+      "name": "Kętrzyńskiego",
+      "aliases": [
+        "Osiedle Kętrzyńskiego",
+        "Wojciecha Kętrzyńskiego",
+        "Osiedle Wojciecha Kętrzyńskiego"
+      ],
+      "latitude": 53.78232,
+      "longitude": 20.52467
+    },
+    {
+      "id": 8,
+      "name": "Kormoran",
+      "aliases": [
+        "Osiedle Kormoran"
+      ],
+      "latitude": 53.76882,
+      "longitude": 20.49784
+    },
+    {
+      "id": 9,
+      "name": "Kortowo",
+      "aliases": [
+        "Osiedle Kortowo"
+      ],
+      "latitude": 53.75256,
+      "longitude": 20.45609
+    },
+    {
+      "id": 10,
+      "name": "Kościuszki",
+      "aliases": [
+        "Osiedle Tadeusza Kościuszki",
+        "Tadeusza Kościuszki",
+        "Osiedle Kościuszki"
+      ],
+      "latitude": 53.77156,
+      "longitude": 20.48652
+    },
+    {
+      "id": 11,
+      "name": "Likusy",
+      "aliases": [
+        "Osiedle Likusy"
+      ],
+      "latitude": 53.78885,
+      "longitude": 20.43551
+    },
+    {
+      "id": 12,
+      "name": "Podgrodzie",
+      "aliases": [
+        "Osiedle Podgrodzie"
+      ],
+      "latitude": 53.76596,
+      "longitude": 20.47216
+    },
+    {
+      "id": 13,
+      "name": "Podleśna",
+      "aliases": [
+        "Osiedle Podleśna"
+      ],
+      "latitude": 53.80749,
+      "longitude": 20.50279
+    },
+    {
+      "id": 14,
+      "name": "Śródmieście",
+      "aliases": [
+        "Osiedle Śródmieście"
+      ],
+      "latitude": 53.77777,
+      "longitude": 20.47945
+    },
+    {
+      "id": 15,
+      "name": "Wojska Polskiego",
+      "aliases": [
+        "Osiedle Wojska Polskiego"
+      ],
+      "latitude": 53.8026,
+      "longitude": 20.47353
+    },
+    {
+      "id": 16,
+      "name": "Zatorze",
+      "aliases": [
+        "Osiedle Zatorze"
+      ],
+      "latitude": 53.78811,
+      "longitude": 20.48823
+    },
+    {
+      "id": 17,
+      "name": "Zielona Górka",
+      "aliases": [
+        "Osiedle Zielona Górka"
+      ],
+      "latitude": 53.79576,
+      "longitude": 20.54206
+    }
+  ]
+}

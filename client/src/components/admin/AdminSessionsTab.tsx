@@ -21,7 +21,7 @@ import type {
   AdminTargetStrategyStats,
 } from '../../types';
 
-import { CITY_MAP_QUIZ_CATALOG } from '../../lib/mapQuizCatalog';
+import { CITY_MAP_QUIZ_CATALOG, REGION_MAP_QUIZ_CATALOG } from '../../lib/mapQuizCatalog';
 
 interface AdminSessionsTabProps {
   onTestInQA?: (target: { mode: string; targetName?: string; questionText?: string }) => void;
@@ -75,6 +75,10 @@ const MODE_GROUPS: { label: string; items: readonly (readonly [string, string])[
       ['map_quiz:england_counties', 'English counties map quiz'],
       ['border_hop:us_states', 'Border hop: US states'],
     ],
+  },
+  {
+    label: 'Country & Region Map Quizzes',
+    items: REGION_MAP_QUIZ_CATALOG.map((region) => [`map_quiz:${region.scope}`, region.adminLabel] as const),
   },
   {
     label: 'World City Map Quizzes',

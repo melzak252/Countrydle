@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Info, Loader2, RotateCcw, Trophy, X, XCircle } from 'lucide-react';
@@ -248,9 +249,20 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                 : 'border-app-border/30'
           }`}
         >
-          <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-muted">
-            {scopeTitle}
-          </p>
+          <div className="min-w-0 flex items-center gap-2">
+            <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-muted">
+              {scopeTitle}
+            </p>
+            <div className="inline-flex shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
+              <span className="px-2 py-0.5 bg-app-accent text-white font-semibold">Click</span>
+              <Link
+                to={`${gamePath}/type`}
+                className="px-2 py-0.5 text-app-text-secondary hover:text-app-text hover:bg-app-surface transition-colors"
+              >
+                Type All
+              </Link>
+            </div>
+          </div>
 
           {targetName ? (
             <motion.h1

@@ -1,0 +1,189 @@
+{
+  "scope": "italy_regions",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Abruzzo",
+      "aliases": [
+        "Abruzja"
+      ],
+      "latitude": 42.22765,
+      "longitude": 13.85561
+    },
+    {
+      "id": 2,
+      "name": "Basilicata",
+      "aliases": [
+        "Bazylikata"
+      ],
+      "latitude": 40.49912,
+      "longitude": 16.08262
+    },
+    {
+      "id": 3,
+      "name": "Calabria",
+      "aliases": [
+        "Kalabria"
+      ],
+      "latitude": 39.06841,
+      "longitude": 16.34883
+    },
+    {
+      "id": 4,
+      "name": "Campania",
+      "aliases": [
+        "Kampania"
+      ],
+      "latitude": 40.85955,
+      "longitude": 14.83995
+    },
+    {
+      "id": 5,
+      "name": "Emilia-Romagna",
+      "aliases": [
+        "Emilia-Romania"
+      ],
+      "latitude": 44.52418,
+      "longitude": 11.04081
+    },
+    {
+      "id": 6,
+      "name": "Friuli Venezia Giulia",
+      "aliases": [
+        "Friuli-Venezia Giulia",
+        "Friuli-Wenecja Julijska"
+      ],
+      "latitude": 46.15379,
+      "longitude": 13.05299
+    },
+    {
+      "id": 7,
+      "name": "Lazio",
+      "aliases": [
+        "Latium",
+        "Lacjum"
+      ],
+      "latitude": 41.97959,
+      "longitude": 12.768
+    },
+    {
+      "id": 8,
+      "name": "Liguria",
+      "aliases": [],
+      "latitude": 44.26418,
+      "longitude": 8.70154
+    },
+    {
+      "id": 9,
+      "name": "Lombardia",
+      "aliases": [
+        "Lombardy"
+      ],
+      "latitude": 45.62041,
+      "longitude": 9.76815
+    },
+    {
+      "id": 10,
+      "name": "Marche",
+      "aliases": [
+        "Marchia"
+      ],
+      "latitude": 43.3462,
+      "longitude": 13.14181
+    },
+    {
+      "id": 11,
+      "name": "Molise",
+      "aliases": [],
+      "latitude": 41.68481,
+      "longitude": 14.59563
+    },
+    {
+      "id": 12,
+      "name": "Piemonte",
+      "aliases": [
+        "Piedmont",
+        "Piemont"
+      ],
+      "latitude": 45.06033,
+      "longitude": 7.9238
+    },
+    {
+      "id": 13,
+      "name": "Puglia",
+      "aliases": [
+        "Apulia"
+      ],
+      "latitude": 40.98521,
+      "longitude": 16.61921
+    },
+    {
+      "id": 14,
+      "name": "Sardegna",
+      "aliases": [
+        "Sardinia",
+        "Sardynia"
+      ],
+      "latitude": 40.08573,
+      "longitude": 9.0296
+    },
+    {
+      "id": 15,
+      "name": "Sicilia",
+      "aliases": [
+        "Sicily",
+        "Sycylia"
+      ],
+      "latitude": 37.58548,
+      "longitude": 14.14919
+    },
+    {
+      "id": 16,
+      "name": "Toscana",
+      "aliases": [
+        "Tuscany",
+        "Toskania"
+      ],
+      "latitude": 43.45176,
+      "longitude": 11.12697
+    },
+    {
+      "id": 17,
+      "name": "Trentino-Alto Adige",
+      "aliases": [
+        "Trentino-South Tyrol",
+        "South Tyrol",
+        "Trydent-Gorna Adyga"
+      ],
+      "latitude": 46.44203,
+      "longitude": 11.28175
+    },
+    {
+      "id": 18,
+      "name": "Umbria",
+      "aliases": [],
+      "latitude": 42.96561,
+      "longitude": 12.48989
+    },
+    {
+      "id": 19,
+      "name": "Valle d'Aosta",
+      "aliases": [
+        "Aosta Valley",
+        "Vallee d'Aoste",
+        "Dolina Aosty"
+      ],
+      "latitude": 45.72966,
+      "longitude": 7.3897
+    },
+    {
+      "id": 20,
+      "name": "Veneto",
+      "aliases": [
+        "Wenecja Euganejska"
+      ],
+      "latitude": 45.64842,
+      "longitude": 11.85338
+    }
+  ]
+}

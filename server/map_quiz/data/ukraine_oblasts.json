@@ -1,0 +1,296 @@
+{
+  "scope": "ukraine_oblasts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Cherkasy",
+      "aliases": [
+        "Cherkasy Oblast",
+        "Черкаська",
+        "Czerkasy",
+        "Cherkaska"
+      ],
+      "latitude": 49.26005,
+      "longitude": 31.35159
+    },
+    {
+      "id": 2,
+      "name": "Chernihiv",
+      "aliases": [
+        "Chernihiv Oblast",
+        "Чернігівська",
+        "Czernihow",
+        "Chernihivska"
+      ],
+      "latitude": 51.35408,
+      "longitude": 32.00402
+    },
+    {
+      "id": 3,
+      "name": "Chernivtsi",
+      "aliases": [
+        "Chernivtsi Oblast",
+        "Чернівецька",
+        "Czerniowce",
+        "Chernivetska"
+      ],
+      "latitude": 48.26876,
+      "longitude": 25.97749
+    },
+    {
+      "id": 4,
+      "name": "Crimea",
+      "aliases": [
+        "Autonomous Republic of Crimea",
+        "Krym",
+        "Крим",
+        "Respublika Krym"
+      ],
+      "latitude": 45.26695,
+      "longitude": 34.42604
+    },
+    {
+      "id": 5,
+      "name": "Dnipropetrovsk",
+      "aliases": [
+        "Dnipropetrovsk Oblast",
+        "Dnipro",
+        "Дніпропетровська",
+        "Dniepropietrowsk"
+      ],
+      "latitude": 48.30095,
+      "longitude": 34.84317
+    },
+    {
+      "id": 6,
+      "name": "Donetsk",
+      "aliases": [
+        "Donetsk Oblast",
+        "Донецька",
+        "Donieck",
+        "Donetska"
+      ],
+      "latitude": 47.95473,
+      "longitude": 37.6763
+    },
+    {
+      "id": 7,
+      "name": "Ivano-Frankivsk",
+      "aliases": [
+        "Ivano-Frankivsk Oblast",
+        "Івано-Франківська",
+        "Iwano-Frankiwsk",
+        "Stanislawow"
+      ],
+      "latitude": 48.70052,
+      "longitude": 24.61917
+    },
+    {
+      "id": 8,
+      "name": "Kharkiv",
+      "aliases": [
+        "Kharkiv Oblast",
+        "Kharkov",
+        "Харківська",
+        "Charkow"
+      ],
+      "latitude": 49.61535,
+      "longitude": 36.50442
+    },
+    {
+      "id": 9,
+      "name": "Kherson",
+      "aliases": [
+        "Kherson Oblast",
+        "Херсонська",
+        "Cherson"
+      ],
+      "latitude": 46.55058,
+      "longitude": 33.46531
+    },
+    {
+      "id": 10,
+      "name": "Khmelnytskyi",
+      "aliases": [
+        "Khmelnytskyi Oblast",
+        "Хмельницька",
+        "Chmielnicki"
+      ],
+      "latitude": 49.50721,
+      "longitude": 26.92923
+    },
+    {
+      "id": 11,
+      "name": "Kirovohrad",
+      "aliases": [
+        "Kirovohrad Oblast",
+        "Kropyvnytskyi",
+        "Кіровоградська",
+        "Kirowohrad"
+      ],
+      "latitude": 48.4723,
+      "longitude": 32.0807
+    },
+    {
+      "id": 12,
+      "name": "Kyiv",
+      "aliases": [
+        "Kyiv Oblast",
+        "Kiev",
+        "Kiev Oblast",
+        "Київська",
+        "Kijow"
+      ],
+      "latitude": 50.29806,
+      "longitude": 30.45474
+    },
+    {
+      "id": 13,
+      "name": "Luhansk",
+      "aliases": [
+        "Luhansk Oblast",
+        "Lugansk",
+        "Луганська"
+      ],
+      "latitude": 48.98609,
+      "longitude": 39.01852
+    },
+    {
+      "id": 14,
+      "name": "Lviv",
+      "aliases": [
+        "Lviv Oblast",
+        "Lvov",
+        "Львівська",
+        "Lwow"
+      ],
+      "latitude": 49.71727,
+      "longitude": 23.91697
+    },
+    {
+      "id": 15,
+      "name": "Mykolaiv",
+      "aliases": [
+        "Mykolaiv Oblast",
+        "Nikolayev",
+        "Миколаївська",
+        "Mikolajow"
+      ],
+      "latitude": 47.39465,
+      "longitude": 31.76616
+    },
+    {
+      "id": 16,
+      "name": "Odesa",
+      "aliases": [
+        "Odessa Oblast",
+        "Odessa",
+        "Одеська"
+      ],
+      "latitude": 46.58467,
+      "longitude": 29.93663
+    },
+    {
+      "id": 17,
+      "name": "Poltava",
+      "aliases": [
+        "Poltava Oblast",
+        "Полтавська",
+        "Poltawa"
+      ],
+      "latitude": 49.73262,
+      "longitude": 33.77798
+    },
+    {
+      "id": 18,
+      "name": "Rivne",
+      "aliases": [
+        "Rivne Oblast",
+        "Rovno",
+        "Рівненська",
+        "Rowne"
+      ],
+      "latitude": 51.04034,
+      "longitude": 26.39166
+    },
+    {
+      "id": 19,
+      "name": "Sumy",
+      "aliases": [
+        "Sumy Oblast",
+        "Сумська"
+      ],
+      "latitude": 51.1062,
+      "longitude": 34.12345
+    },
+    {
+      "id": 20,
+      "name": "Ternopil",
+      "aliases": [
+        "Ternopil Oblast",
+        "Тернопільська",
+        "Tarnopol"
+      ],
+      "latitude": 49.40152,
+      "longitude": 25.64798
+    },
+    {
+      "id": 21,
+      "name": "Vinnytsia",
+      "aliases": [
+        "Vinnytsia Oblast",
+        "Vinnitsa",
+        "Вінницька",
+        "Winnica"
+      ],
+      "latitude": 48.92103,
+      "longitude": 28.68482
+    },
+    {
+      "id": 22,
+      "name": "Volyn",
+      "aliases": [
+        "Volyn Oblast",
+        "Волинська",
+        "Wolyn"
+      ],
+      "latitude": 51.19181,
+      "longitude": 24.87034
+    },
+    {
+      "id": 23,
+      "name": "Zakarpattia",
+      "aliases": [
+        "Zakarpattia Oblast",
+        "Transcarpathia",
+        "Закарпатська",
+        "Zakarpacie"
+      ],
+      "latitude": 48.40364,
+      "longitude": 23.27666
+    },
+    {
+      "id": 24,
+      "name": "Zaporizhzhia",
+      "aliases": [
+        "Zaporizhia Oblast",
+        "Zaporizhia",
+        "Запорізька",
+        "Zaporoze"
+      ],
+      "latitude": 47.16931,
+      "longitude": 35.77207
+    },
+    {
+      "id": 25,
+      "name": "Zhytomyr",
+      "aliases": [
+        "Zhytomyr Oblast",
+        "Житомирська",
+        "Zytomierz"
+      ],
+      "latitude": 50.64055,
+      "longitude": 28.47631
+    }
+  ]
+}

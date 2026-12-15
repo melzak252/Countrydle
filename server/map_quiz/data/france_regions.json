@@ -1,0 +1,134 @@
+{
+  "scope": "france_regions",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Auvergne-Rhône-Alpes",
+      "aliases": [
+        "Owernia-Rodan-Alpy"
+      ],
+      "latitude": 45.51508,
+      "longitude": 4.53655
+    },
+    {
+      "id": 2,
+      "name": "Bourgogne-Franche-Comté",
+      "aliases": [
+        "Burgundy-Franche-Comte",
+        "Burgundia-Franche-Comte"
+      ],
+      "latitude": 47.23429,
+      "longitude": 4.80513
+    },
+    {
+      "id": 3,
+      "name": "Bretagne",
+      "aliases": [
+        "Brittany",
+        "Bretania"
+      ],
+      "latitude": 48.17816,
+      "longitude": -2.83948
+    },
+    {
+      "id": 4,
+      "name": "Centre-Val de Loire",
+      "aliases": [
+        "Centre",
+        "Region Centralny-Dolina Loary"
+      ],
+      "latitude": 47.48393,
+      "longitude": 1.68455
+    },
+    {
+      "id": 5,
+      "name": "Corse",
+      "aliases": [
+        "Corsica",
+        "Korsyka"
+      ],
+      "latitude": 42.1521,
+      "longitude": 9.10473
+    },
+    {
+      "id": 6,
+      "name": "Grand Est",
+      "aliases": [
+        "Great East",
+        "Alzacja-Szampania-Ardeny-Lotaryngia"
+      ],
+      "latitude": 48.68921,
+      "longitude": 5.61283
+    },
+    {
+      "id": 7,
+      "name": "Hauts-de-France",
+      "aliases": [
+        "Upper France"
+      ],
+      "latitude": 49.96906,
+      "longitude": 2.77085
+    },
+    {
+      "id": 8,
+      "name": "Île-de-France",
+      "aliases": [
+        "Ile-de-France",
+        "Paris Region"
+      ],
+      "latitude": 48.70959,
+      "longitude": 2.50439
+    },
+    {
+      "id": 9,
+      "name": "Normandie",
+      "aliases": [
+        "Normandy",
+        "Normandia"
+      ],
+      "latitude": 49.12021,
+      "longitude": 0.11099
+    },
+    {
+      "id": 10,
+      "name": "Nouvelle-Aquitaine",
+      "aliases": [
+        "New Aquitaine",
+        "Nowa Akwitania"
+      ],
+      "latitude": 45.20407,
+      "longitude": 0.21219
+    },
+    {
+      "id": 11,
+      "name": "Occitanie",
+      "aliases": [
+        "Occitania",
+        "Oksytania"
+      ],
+      "latitude": 43.70281,
+      "longitude": 2.14701
+    },
+    {
+      "id": 12,
+      "name": "Pays de la Loire",
+      "aliases": [
+        "Loire",
+        "Kraj Loary"
+      ],
+      "latitude": 47.4799,
+      "longitude": -0.81384
+    },
+    {
+      "id": 13,
+      "name": "Provence-Alpes-Côte d'Azur",
+      "aliases": [
+        "PACA",
+        "Provence",
+        "Prowansja-Alpy-Lazurowe Wybrzeze"
+      ],
+      "latitude": 43.95923,
+      "longitude": 6.06054
+    }
+  ]
+}

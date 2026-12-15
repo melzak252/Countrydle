@@ -6,7 +6,8 @@
       "name": "1. Innere Stadt",
       "aliases": [
         "Innere Stadt",
-        "1. Bezirk"
+        "1. Bezirk",
+        "1"
       ],
       "latitude": 48.20836,
       "longitude": 16.36942
@@ -16,7 +17,8 @@
       "name": "2. Leopoldstadt",
       "aliases": [
         "Leopoldstadt",
-        "2. Bezirk"
+        "2. Bezirk",
+        "2"
       ],
       "latitude": 48.20359,
       "longitude": 16.42341
@@ -26,7 +28,8 @@
       "name": "3. Landstraße",
       "aliases": [
         "Landstraße",
-        "3. Bezirk"
+        "3. Bezirk",
+        "3"
       ],
       "latitude": 48.19376,
       "longitude": 16.39609
@@ -36,7 +39,8 @@
       "name": "4. Wieden",
       "aliases": [
         "Wieden",
-        "4. Bezirk"
+        "4. Bezirk",
+        "4"
       ],
       "latitude": 48.19257,
       "longitude": 16.37037
@@ -46,7 +50,8 @@
       "name": "5. Margareten",
       "aliases": [
         "Margareten",
-        "5. Bezirk"
+        "5. Bezirk",
+        "5"
       ],
       "latitude": 48.18677,
       "longitude": 16.3559
@@ -56,7 +61,8 @@
       "name": "6. Mariahilf",
       "aliases": [
         "Mariahilf",
-        "6. Bezirk"
+        "6. Bezirk",
+        "6"
       ],
       "latitude": 48.19475,
       "longitude": 16.34981
@@ -66,7 +72,8 @@
       "name": "7. Neubau",
       "aliases": [
         "Neubau",
-        "7. Bezirk"
+        "7. Bezirk",
+        "7"
       ],
       "latitude": 48.20251,
       "longitude": 16.34699
@@ -76,7 +83,8 @@
       "name": "8. Josefstadt",
       "aliases": [
         "Josefstadt",
-        "8. Bezirk"
+        "8. Bezirk",
+        "8"
       ],
       "latitude": 48.21105,
       "longitude": 16.34782
@@ -86,7 +94,8 @@
       "name": "9. Alsergrund",
       "aliases": [
         "Alsergrund",
-        "9. Bezirk"
+        "9. Bezirk",
+        "9"
       ],
       "latitude": 48.22284,
       "longitude": 16.35652
@@ -96,7 +105,8 @@
       "name": "10. Favoriten",
       "aliases": [
         "Favoriten",
-        "10. Bezirk"
+        "10. Bezirk",
+        "10"
       ],
       "latitude": 48.1521,
       "longitude": 16.38762
@@ -106,7 +116,8 @@
       "name": "11. Simmering",
       "aliases": [
         "Simmering",
-        "11. Bezirk"
+        "11. Bezirk",
+        "11"
       ],
       "latitude": 48.16399,
       "longitude": 16.4463
@@ -116,7 +127,8 @@
       "name": "12. Meidling",
       "aliases": [
         "Meidling",
-        "12. Bezirk"
+        "12. Bezirk",
+        "12"
       ],
       "latitude": 48.17051,
       "longitude": 16.32233
@@ -126,7 +138,8 @@
       "name": "13. Hietzing",
       "aliases": [
         "Hietzing",
-        "13. Bezirk"
+        "13. Bezirk",
+        "13"
       ],
       "latitude": 48.17733,
       "longitude": 16.24558
@@ -136,7 +149,8 @@
       "name": "14. Penzing",
       "aliases": [
         "Penzing",
-        "14. Bezirk"
+        "14. Bezirk",
+        "14"
       ],
       "latitude": 48.22105,
       "longitude": 16.24161
@@ -146,7 +160,8 @@
       "name": "15. Rudolfsheim-Fünfhaus",
       "aliases": [
         "Rudolfsheim-Fünfhaus",
-        "15. Bezirk"
+        "15. Bezirk",
+        "15"
       ],
       "latitude": 48.19549,
       "longitude": 16.32606
@@ -156,7 +171,8 @@
       "name": "16. Ottakring",
       "aliases": [
         "Ottakring",
-        "16. Bezirk"
+        "16. Bezirk",
+        "16"
       ],
       "latitude": 48.2154,
       "longitude": 16.29959
@@ -166,7 +182,8 @@
       "name": "17. Hernals",
       "aliases": [
         "Hernals",
-        "17. Bezirk"
+        "17. Bezirk",
+        "17"
       ],
       "latitude": 48.23372,
       "longitude": 16.29021
@@ -176,7 +193,8 @@
       "name": "18. Währing",
       "aliases": [
         "Währing",
-        "18. Bezirk"
+        "18. Bezirk",
+        "18"
       ],
       "latitude": 48.23551,
       "longitude": 16.31907
@@ -186,7 +204,8 @@
       "name": "19. Döbling",
       "aliases": [
         "Döbling",
-        "19. Bezirk"
+        "19. Bezirk",
+        "19"
       ],
       "latitude": 48.25904,
       "longitude": 16.33367
@@ -196,7 +215,8 @@
       "name": "20. Brigittenau",
       "aliases": [
         "Brigittenau",
-        "20. Bezirk"
+        "20. Bezirk",
+        "20"
       ],
       "latitude": 48.24021,
       "longitude": 16.3773
@@ -206,7 +226,8 @@
       "name": "21. Floridsdorf",
       "aliases": [
         "Floridsdorf",
-        "21. Bezirk"
+        "21. Bezirk",
+        "21"
       ],
       "latitude": 48.28121,
       "longitude": 16.41116
@@ -216,7 +237,8 @@
       "name": "22. Donaustadt",
       "aliases": [
         "Donaustadt",
-        "22. Bezirk"
+        "22. Bezirk",
+        "22"
       ],
       "latitude": 48.2189,
       "longitude": 16.49493
@@ -226,7 +248,8 @@
       "name": "23. Liesing",
       "aliases": [
         "Liesing",
-        "23. Bezirk"
+        "23. Bezirk",
+        "23"
       ],
       "latitude": 48.14326,
       "longitude": 16.29322

@@ -53,6 +53,9 @@ interface MapQuizBoardProps {
   isCompleted: boolean;
   disabled?: boolean;
   resetSignal?: number;
+  typingSolvedIds?: ReadonlySet<number>;
+  typingMissedIds?: ReadonlySet<number>;
+  typingHighlightId?: number | null;
   onSelectEntity: (entity: { id: number; name: string }) => void;
   onRetryMap?: () => void;
   className?: string;
@@ -144,6 +147,9 @@ export default function MapQuizBoard({
   isCompleted,
   disabled = false,
   resetSignal = 0,
+  typingSolvedIds,
+  typingMissedIds,
+  typingHighlightId = null,
   onSelectEntity,
   onRetryMap,
   className,
@@ -164,8 +170,17 @@ export default function MapQuizBoard({
     if (feedback?.targetName) {
       names.add(feedback.targetName);
     }
+    if (typingSolvedIds && geoJsonData) {
+      for (const feat of geoJsonData.features) {
+        const fid = Number(feat.properties?.id);
+        const fname = feat.properties?.name;
+        if (typeof fname === 'string' && fname && (typingSolvedIds.has(fid) || typingMissedIds?.has(fid))) {
+          names.add(fname);
+        }
+      }
+    }
     return Array.from(names);
-  }, [answers, feedback]);
+  }, [answers, feedback, typingSolvedIds, typingMissedIds, geoJsonData]);
 
   const hideUnlistedTooltips = !isCompleted;
 
@@ -177,6 +192,9 @@ export default function MapQuizBoard({
     onSelectEntity,
     visibleRegionNames,
     hideUnlistedTooltips,
+    typingSolvedIds,
+    typingMissedIds,
+    typingHighlightId,
   });
   useLayoutEffect(() => {
     stateRef.current = {
@@ -187,17 +205,36 @@ export default function MapQuizBoard({
       onSelectEntity,
       visibleRegionNames,
       hideUnlistedTooltips,
+      typingSolvedIds,
+      typingMissedIds,
+      typingHighlightId,
     };
-  }, [answers, feedback, isCompleted, disabled, onSelectEntity, visibleRegionNames, hideUnlistedTooltips]);
+  }, [answers, feedback, isCompleted, disabled, onSelectEntity, visibleRegionNames, hideUnlistedTooltips, typingSolvedIds, typingMissedIds, typingHighlightId]);
 
   const getStyleFromState = useCallback(
     (
       feature: Feature | undefined,
       currentAnswers: MapQuizRoundAnswer[],
       currentFeedback: MapQuizFeedback | null,
+      solvedSet?: ReadonlySet<number>,
+      missedSet?: ReadonlySet<number>,
+      highlightId?: number | null,
     ): PathOptions => {
       const entityId = Number(feature?.properties?.id);
       if (!Number.isFinite(entityId)) return MAP_THEME.countries.available;
+
+      if (solvedSet !== undefined) {
+        if (highlightId !== null && highlightId !== undefined && entityId === highlightId) {
+          return MAP_THEME.countries.correct;
+        }
+        if (solvedSet.has(entityId)) {
+          return MAP_THEME.countries.markers.green;
+        }
+        if (missedSet?.has(entityId)) {
+          return MAP_THEME.countries.markers.red;
+        }
+        return MAP_THEME.countries.available;
+      }
 
       if (currentFeedback) {
         if (entityId === currentFeedback.targetId) {
@@ -226,6 +263,9 @@ export default function MapQuizBoard({
         feature,
         stateRef.current.answers,
         stateRef.current.feedback,
+        stateRef.current.typingSolvedIds,
+        stateRef.current.typingMissedIds,
+        stateRef.current.typingHighlightId,
       ),
     [getStyleFromState],
   );
@@ -273,7 +313,7 @@ export default function MapQuizBoard({
     };
   }, [map]);
 
-  // Update polygon styles on answer/feedback change
+  // Update polygon styles on answer/feedback/typing change
   useEffect(() => {
     const group = geoJsonLayerRef.current;
     if (!group) return;
@@ -282,13 +322,16 @@ export default function MapQuizBoard({
       const feature = layer.feature;
       if (!feature) return;
       const entityId = Number(feature.properties?.id);
-      layer.setStyle(getStyleFromState(feature, answers, feedback));
+      layer.setStyle(getStyleFromState(feature, answers, feedback, typingSolvedIds, typingMissedIds, typingHighlightId));
 
-      if (feedback && (entityId === feedback.targetId || entityId === feedback.clickedId)) {
+      if (
+        (feedback && (entityId === feedback.targetId || entityId === feedback.clickedId)) ||
+        (typingHighlightId !== null && typingHighlightId !== undefined && entityId === typingHighlightId)
+      ) {
         layer.bringToFront();
       }
     });
-  }, [answers, feedback, geoJsonData, getStyleFromState]);
+  }, [answers, feedback, geoJsonData, getStyleFromState, typingSolvedIds, typingMissedIds, typingHighlightId]);
 
   // Update tooltips: label-free during active rounds, revealed on completed/answered polygons
   useEffect(() => {
@@ -429,7 +472,7 @@ export default function MapQuizBoard({
         <MapBoundsController
           geoJsonData={geoJsonData}
           resetSignal={resetSignal}
-          highlightEntityId={feedback && !feedback.correct ? feedback.targetId : null}
+          highlightEntityId={typingHighlightId ?? (feedback && !feedback.correct ? feedback.targetId : null)}
         />
         <MapCartographicTexture />
         <MapPaperEdge bounds={WORLD_SHEET_BOUNDS} />

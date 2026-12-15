@@ -1,0 +1,166 @@
+{
+  "scope": "czechia_regions",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Jihočeský",
+      "aliases": [
+        "Jihočeský kraj",
+        "South Bohemia",
+        "South Bohemian",
+        "Kraj poludniowoczeski"
+      ],
+      "latitude": 49.09279,
+      "longitude": 14.43211
+    },
+    {
+      "id": 2,
+      "name": "Jihomoravský",
+      "aliases": [
+        "Jihomoravský kraj",
+        "South Moravia",
+        "South Moravian",
+        "Kraj poludniowomorawski"
+      ],
+      "latitude": 49.07994,
+      "longitude": 16.6351
+    },
+    {
+      "id": 3,
+      "name": "Karlovarský",
+      "aliases": [
+        "Karlovarský kraj",
+        "Karlovy Vary",
+        "Carlsbad",
+        "Kraj karlowarski"
+      ],
+      "latitude": 50.17422,
+      "longitude": 12.75322
+    },
+    {
+      "id": 4,
+      "name": "Královéhradecký",
+      "aliases": [
+        "Královéhradecký kraj",
+        "Hradec Kralove",
+        "Kraj hradecki"
+      ],
+      "latitude": 50.38357,
+      "longitude": 15.86684
+    },
+    {
+      "id": 5,
+      "name": "Liberecký",
+      "aliases": [
+        "Liberecký kraj",
+        "Liberec",
+        "Kraj liberecki"
+      ],
+      "latitude": 50.70478,
+      "longitude": 14.99907
+    },
+    {
+      "id": 6,
+      "name": "Moravskoslezský",
+      "aliases": [
+        "Moravskoslezský kraj",
+        "Moravian-Silesian",
+        "Kraj morawsko-slaski"
+      ],
+      "latitude": 49.82053,
+      "longitude": 17.97926
+    },
+    {
+      "id": 7,
+      "name": "Olomoucký",
+      "aliases": [
+        "Olomoucký kraj",
+        "Olomouc",
+        "Kraj olomuniecki"
+      ],
+      "latitude": 49.77703,
+      "longitude": 17.19089
+    },
+    {
+      "id": 8,
+      "name": "Pardubický",
+      "aliases": [
+        "Pardubický kraj",
+        "Pardubice",
+        "Kraj pardubicki"
+      ],
+      "latitude": 49.90135,
+      "longitude": 16.19192
+    },
+    {
+      "id": 9,
+      "name": "Plzeňský",
+      "aliases": [
+        "Plzeňský kraj",
+        "Plzen",
+        "Pilsen",
+        "Kraj pilznenski"
+      ],
+      "latitude": 49.59846,
+      "longitude": 13.2277
+    },
+    {
+      "id": 10,
+      "name": "Prague",
+      "aliases": [
+        "Hlavní město Praha",
+        "Praha",
+        "Praga",
+        "Hlavni mesto Praha"
+      ],
+      "latitude": 50.06674,
+      "longitude": 14.46652
+    },
+    {
+      "id": 11,
+      "name": "Středočeský",
+      "aliases": [
+        "Středočeský kraj",
+        "Central Bohemia",
+        "Central Bohemian",
+        "Kraj srodkowoczeski"
+      ],
+      "latitude": 50.00075,
+      "longitude": 14.55345
+    },
+    {
+      "id": 12,
+      "name": "Ústecký",
+      "aliases": [
+        "Ústecký kraj",
+        "Usti nad Labem",
+        "Usti",
+        "Kraj ustecki"
+      ],
+      "latitude": 50.53063,
+      "longitude": 13.84557
+    },
+    {
+      "id": 13,
+      "name": "Vysočina",
+      "aliases": [
+        "Kraj Vysočina",
+        "Highlands",
+        "Wysoczyna"
+      ],
+      "latitude": 49.41346,
+      "longitude": 15.67127
+    },
+    {
+      "id": 14,
+      "name": "Zlínský",
+      "aliases": [
+        "Zlínský kraj",
+        "Zlin",
+        "Kraj zlinski"
+      ],
+      "latitude": 49.2202,
+      "longitude": 17.74703
+    }
+  ]
+}
