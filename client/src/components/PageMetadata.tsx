@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { gameCatalog } from '../lib/gameCatalog';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
+import { MAP_QUIZ_BY_PATH } from '../lib/mapQuizCatalog';
 import { regionalSymbolGames, regionalSymbolLabels, regionalSymbolNouns, regionalSymbolPath } from '../services/api';
 import { getEditorialGuide } from '../data/editorialGuides';
 import { usePageMetadataOverride, type PageMetadataInput } from '../lib/pageMetadata';
@@ -128,6 +129,14 @@ function normalizePath(path: string): string {
 }
 
 function routeMetadata(path: string, search = ''): RouteMetadata {
+  const mapEntry = MAP_QUIZ_BY_PATH[path];
+  if (mapEntry) {
+    return {
+      title: `${mapEntry.title} | Countrydle`,
+      description: mapEntry.metaDescription,
+      noindex: true,
+    };
+  }
   const isMapQuiz = path === MAP_QUIZ_PATHS.powiaty || path === MAP_QUIZ_PATHS.us_states;
   if (isMapQuiz || path === '/map-border-hop') {
     const isUSStates = path === MAP_QUIZ_PATHS.us_states ||

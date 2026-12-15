@@ -1,0 +1,89 @@
+{
+  "scope": "berlin_boroughs",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Mitte",
+      "aliases": [],
+      "latitude": 52.53287,
+      "longitude": 13.36596
+    },
+    {
+      "id": 2,
+      "name": "Friedrichshain-Kreuzberg",
+      "aliases": [],
+      "latitude": 52.50386,
+      "longitude": 13.42836
+    },
+    {
+      "id": 3,
+      "name": "Pankow",
+      "aliases": [],
+      "latitude": 52.59722,
+      "longitude": 13.44027
+    },
+    {
+      "id": 4,
+      "name": "Charlottenburg-Wilmersdorf",
+      "aliases": [],
+      "latitude": 52.501,
+      "longitude": 13.27022
+    },
+    {
+      "id": 5,
+      "name": "Spandau",
+      "aliases": [],
+      "latitude": 52.5258,
+      "longitude": 13.17883
+    },
+    {
+      "id": 6,
+      "name": "Steglitz-Zehlendorf",
+      "aliases": [],
+      "latitude": 52.43483,
+      "longitude": 13.23908
+    },
+    {
+      "id": 7,
+      "name": "Tempelhof-Schöneberg",
+      "aliases": [],
+      "latitude": 52.44116,
+      "longitude": 13.38077
+    },
+    {
+      "id": 8,
+      "name": "Neukölln",
+      "aliases": [],
+      "latitude": 52.44109,
+      "longitude": 13.45498
+    },
+    {
+      "id": 9,
+      "name": "Treptow-Köpenick",
+      "aliases": [],
+      "latitude": 52.42958,
+      "longitude": 13.61126
+    },
+    {
+      "id": 10,
+      "name": "Marzahn-Hellersdorf",
+      "aliases": [],
+      "latitude": 52.52113,
+      "longitude": 13.57884
+    },
+    {
+      "id": 11,
+      "name": "Lichtenberg",
+      "aliases": [],
+      "latitude": 52.53491,
+      "longitude": 13.50975
+    },
+    {
+      "id": 12,
+      "name": "Reinickendorf",
+      "aliases": [],
+      "latitude": 52.59568,
+      "longitude": 13.29133
+    }
+  ]
+}

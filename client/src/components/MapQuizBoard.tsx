@@ -11,6 +11,7 @@ import { trackMapZoom } from '../lib/mapView';
 import { bindRegionTooltip, restoreRegionTooltip } from '../lib/mapRegionTooltips';
 import { MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
 import { EARTH_PAN_BOUNDS, WORLD_SHEET_BOUNDS } from '../lib/mapBounds';
+import { MAP_QUIZ_BY_SCOPE } from '../lib/mapQuizCatalog';
 import MapLoading from './MapLoading';
 import MapCartographicTexture from './MapCartographicTexture';
 import MapPaperEdge from './MapPaperEdge';
@@ -26,21 +27,15 @@ interface ScopeMapConfig {
   maxZoom: number;
 }
 
-const SCOPE_CONFIG: Record<MapQuizScope, ScopeMapConfig> = {
-  london_boroughs: {
-    geojsonUrl: '/london-boroughs.geojson',
-    center: [51.505, -0.11],
-    zoom: 10,
-    minZoom: 8,
-    maxZoom: 13,
-  },
-  england_counties: {
-    geojsonUrl: '/england-counties.geojson',
-    center: [52.85, -1.5],
-    zoom: 6,
-    minZoom: 5,
-    maxZoom: 11,
-  },
+const getScopeConfig = (scope: MapQuizScope): ScopeMapConfig => {
+  const entry = MAP_QUIZ_BY_SCOPE[scope];
+  return {
+    geojsonUrl: entry.geojsonUrl,
+    center: entry.center,
+    zoom: entry.zoom,
+    minZoom: entry.minZoom,
+    maxZoom: entry.maxZoom,
+  };
 };
 
 export interface MapQuizFeedback {
@@ -153,7 +148,7 @@ export default function MapQuizBoard({
   onRetryMap,
   className,
 }: MapQuizBoardProps) {
-  const config = SCOPE_CONFIG[scope];
+  const config = getScopeConfig(scope);
   const { data: geoJsonData, error: mapError, retry: retryMap } = useMapData(config.geojsonUrl);
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);

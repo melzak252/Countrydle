@@ -1,0 +1,264 @@
+{
+  "scope": "sf_neighborhoods",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Bayview",
+      "aliases": [],
+      "latitude": 37.73088,
+      "longitude": -122.38563
+    },
+    {
+      "id": 2,
+      "name": "Bernal Heights",
+      "aliases": [],
+      "latitude": 37.74005,
+      "longitude": -122.41679
+    },
+    {
+      "id": 3,
+      "name": "Castro/Upper Market",
+      "aliases": [],
+      "latitude": 37.76235,
+      "longitude": -122.43505
+    },
+    {
+      "id": 4,
+      "name": "Chinatown",
+      "aliases": [],
+      "latitude": 37.79409,
+      "longitude": -122.40714
+    },
+    {
+      "id": 5,
+      "name": "Crocker Amazon",
+      "aliases": [],
+      "latitude": 37.71084,
+      "longitude": -122.43751
+    },
+    {
+      "id": 6,
+      "name": "Diamond Heights",
+      "aliases": [],
+      "latitude": 37.74231,
+      "longitude": -122.44253
+    },
+    {
+      "id": 7,
+      "name": "Downtown/Civic Center",
+      "aliases": [],
+      "latitude": 37.78335,
+      "longitude": -122.41603
+    },
+    {
+      "id": 8,
+      "name": "Excelsior",
+      "aliases": [],
+      "latitude": 37.72489,
+      "longitude": -122.42086
+    },
+    {
+      "id": 9,
+      "name": "Financial District",
+      "aliases": [],
+      "latitude": 37.79134,
+      "longitude": -122.39911
+    },
+    {
+      "id": 10,
+      "name": "Glen Park",
+      "aliases": [],
+      "latitude": 37.73793,
+      "longitude": -122.43183
+    },
+    {
+      "id": 11,
+      "name": "Golden Gate Park",
+      "aliases": [],
+      "latitude": 37.7689,
+      "longitude": -122.48294
+    },
+    {
+      "id": 12,
+      "name": "Haight Ashbury",
+      "aliases": [],
+      "latitude": 37.76929,
+      "longitude": -122.44633
+    },
+    {
+      "id": 13,
+      "name": "Inner Richmond",
+      "aliases": [],
+      "latitude": 37.77989,
+      "longitude": -122.46509
+    },
+    {
+      "id": 14,
+      "name": "Inner Sunset",
+      "aliases": [],
+      "latitude": 37.75848,
+      "longitude": -122.46543
+    },
+    {
+      "id": 15,
+      "name": "Lakeshore",
+      "aliases": [],
+      "latitude": 37.72259,
+      "longitude": -122.48858
+    },
+    {
+      "id": 16,
+      "name": "Marina",
+      "aliases": [],
+      "latitude": 37.80165,
+      "longitude": -122.4366
+    },
+    {
+      "id": 17,
+      "name": "Mission",
+      "aliases": [],
+      "latitude": 37.75898,
+      "longitude": -122.41536
+    },
+    {
+      "id": 18,
+      "name": "Nob Hill",
+      "aliases": [],
+      "latitude": 37.79294,
+      "longitude": -122.41611
+    },
+    {
+      "id": 19,
+      "name": "Noe Valley",
+      "aliases": [],
+      "latitude": 37.74934,
+      "longitude": -122.4333
+    },
+    {
+      "id": 20,
+      "name": "North Beach",
+      "aliases": [],
+      "latitude": 37.80427,
+      "longitude": -122.40811
+    },
+    {
+      "id": 21,
+      "name": "Ocean View",
+      "aliases": [],
+      "latitude": 37.71795,
+      "longitude": -122.46236
+    },
+    {
+      "id": 22,
+      "name": "Outer Mission",
+      "aliases": [],
+      "latitude": 37.72411,
+      "longitude": -122.44411
+    },
+    {
+      "id": 23,
+      "name": "Outer Richmond",
+      "aliases": [],
+      "latitude": 37.7778,
+      "longitude": -122.49281
+    },
+    {
+      "id": 24,
+      "name": "Outer Sunset",
+      "aliases": [],
+      "latitude": 37.75543,
+      "longitude": -122.4938
+    },
+    {
+      "id": 25,
+      "name": "Pacific Heights",
+      "aliases": [],
+      "latitude": 37.79242,
+      "longitude": -122.435
+    },
+    {
+      "id": 26,
+      "name": "Parkside",
+      "aliases": [],
+      "latitude": 37.74129,
+      "longitude": -122.48965
+    },
+    {
+      "id": 27,
+      "name": "Potrero Hill",
+      "aliases": [],
+      "latitude": 37.75824,
+      "longitude": -122.39334
+    },
+    {
+      "id": 28,
+      "name": "Presidio",
+      "aliases": [],
+      "latitude": 37.79732,
+      "longitude": -122.46633
+    },
+    {
+      "id": 29,
+      "name": "Presidio Heights",
+      "aliases": [],
+      "latitude": 37.78642,
+      "longitude": -122.45368
+    },
+    {
+      "id": 30,
+      "name": "Russian Hill",
+      "aliases": [],
+      "latitude": 37.80117,
+      "longitude": -122.41846
+    },
+    {
+      "id": 31,
+      "name": "Seacliff",
+      "aliases": [],
+      "latitude": 37.78382,
+      "longitude": -122.50107
+    },
+    {
+      "id": 32,
+      "name": "South of Market",
+      "aliases": [],
+      "latitude": 37.77619,
+      "longitude": -122.39998
+    },
+    {
+      "id": 33,
+      "name": "Treasure Island/YBI",
+      "aliases": [],
+      "latitude": 37.82066,
+      "longitude": -122.36955
+    },
+    {
+      "id": 34,
+      "name": "Twin Peaks",
+      "aliases": [],
+      "latitude": 37.75214,
+      "longitude": -122.45022
+    },
+    {
+      "id": 35,
+      "name": "Visitacion Valley",
+      "aliases": [],
+      "latitude": 37.71478,
+      "longitude": -122.41207
+    },
+    {
+      "id": 36,
+      "name": "West of Twin Peaks",
+      "aliases": [],
+      "latitude": 37.73755,
+      "longitude": -122.45929
+    },
+    {
+      "id": 37,
+      "name": "Western Addition",
+      "aliases": [],
+      "latitude": 37.78038,
+      "longitude": -122.43346
+    }
+  ]
+}

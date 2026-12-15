@@ -1,0 +1,229 @@
+{
+  "scope": "rome_rioni",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Monti",
+      "aliases": [
+        "Rione I Monti",
+        "R. I Monti"
+      ],
+      "latitude": 41.89263,
+      "longitude": 12.4958
+    },
+    {
+      "id": 2,
+      "name": "Trevi",
+      "aliases": [
+        "Rione II Trevi",
+        "R. II Trevi"
+      ],
+      "latitude": 41.90082,
+      "longitude": 12.48634
+    },
+    {
+      "id": 3,
+      "name": "Colonna",
+      "aliases": [
+        "Rione III Colonna",
+        "R. III Colonna"
+      ],
+      "latitude": 41.9023,
+      "longitude": 12.48138
+    },
+    {
+      "id": 4,
+      "name": "Campo Marzio",
+      "aliases": [
+        "Rione IV Campo Marzio",
+        "R. IV Campo Marzio"
+      ],
+      "latitude": 41.90734,
+      "longitude": 12.47932
+    },
+    {
+      "id": 5,
+      "name": "Ponte",
+      "aliases": [
+        "Rione V Ponte",
+        "R. V Ponte"
+      ],
+      "latitude": 41.90012,
+      "longitude": 12.46877
+    },
+    {
+      "id": 6,
+      "name": "Parione",
+      "aliases": [
+        "Rione VI Parione",
+        "R. VI Parione"
+      ],
+      "latitude": 41.89763,
+      "longitude": 12.4718
+    },
+    {
+      "id": 7,
+      "name": "Regola",
+      "aliases": [
+        "Rione VII Regola",
+        "R. VII Regola"
+      ],
+      "latitude": 41.89439,
+      "longitude": 12.47158
+    },
+    {
+      "id": 8,
+      "name": "Sant'Eustachio",
+      "aliases": [
+        "Rione VIII Sant'Eustachio",
+        "R. VIII Sant'Eustachio",
+        "Sant’Eustachio",
+        "Sant' Eustachio"
+      ],
+      "latitude": 41.898,
+      "longitude": 12.47524
+    },
+    {
+      "id": 9,
+      "name": "Pigna",
+      "aliases": [
+        "Rione IX Pigna",
+        "R. IX Pigna"
+      ],
+      "latitude": 41.89706,
+      "longitude": 12.47908
+    },
+    {
+      "id": 10,
+      "name": "Campitelli",
+      "aliases": [
+        "Rione X Campitelli",
+        "R. X Campitelli"
+      ],
+      "latitude": 41.89081,
+      "longitude": 12.48572
+    },
+    {
+      "id": 11,
+      "name": "Sant'Angelo",
+      "aliases": [
+        "Rione XI Sant'Angelo",
+        "R. XI Sant'Angelo",
+        "Sant’Angelo",
+        "Sant' Angelo"
+      ],
+      "latitude": 41.89325,
+      "longitude": 12.47836
+    },
+    {
+      "id": 12,
+      "name": "Ripa",
+      "aliases": [
+        "Rione XII Ripa",
+        "R. XII Ripa"
+      ],
+      "latitude": 41.88487,
+      "longitude": 12.48186
+    },
+    {
+      "id": 13,
+      "name": "Trastevere",
+      "aliases": [
+        "Rione XIII Trastevere",
+        "R. XIII Trastevere"
+      ],
+      "latitude": 41.88992,
+      "longitude": 12.467
+    },
+    {
+      "id": 14,
+      "name": "Borgo",
+      "aliases": [
+        "Rione XIV Borgo",
+        "R. XIV Borgo"
+      ],
+      "latitude": 41.90264,
+      "longitude": 12.46157
+    },
+    {
+      "id": 15,
+      "name": "Esquilino",
+      "aliases": [
+        "Rione XV Esquilino",
+        "R. XV Esquilino"
+      ],
+      "latitude": 41.89342,
+      "longitude": 12.50752
+    },
+    {
+      "id": 16,
+      "name": "Ludovisi",
+      "aliases": [
+        "Rione XVI Ludovisi",
+        "R. XVI Ludovisi"
+      ],
+      "latitude": 41.90817,
+      "longitude": 12.49103
+    },
+    {
+      "id": 17,
+      "name": "Sallustiano",
+      "aliases": [
+        "Rione XVII Sallustiano",
+        "R. XVII Sallustiano"
+      ],
+      "latitude": 41.90759,
+      "longitude": 12.49594
+    },
+    {
+      "id": 18,
+      "name": "Castro Pretorio",
+      "aliases": [
+        "Rione XVIII Castro Pretorio",
+        "R. XVIII Castro Pretorio"
+      ],
+      "latitude": 41.90368,
+      "longitude": 12.50171
+    },
+    {
+      "id": 19,
+      "name": "Celio",
+      "aliases": [
+        "Rione XIX Celio",
+        "R. XIX Celio"
+      ],
+      "latitude": 41.88406,
+      "longitude": 12.49574
+    },
+    {
+      "id": 20,
+      "name": "Testaccio",
+      "aliases": [
+        "Rione XX Testaccio",
+        "R. XX Testaccio"
+      ],
+      "latitude": 41.87755,
+      "longitude": 12.47504
+    },
+    {
+      "id": 21,
+      "name": "San Saba",
+      "aliases": [
+        "Rione XXI San Saba",
+        "R. XXI San Saba"
+      ],
+      "latitude": 41.87818,
+      "longitude": 12.49089
+    },
+    {
+      "id": 22,
+      "name": "Prati",
+      "aliases": [
+        "Rione XXII Prati",
+        "R. XXII Prati"
+      ],
+      "latitude": 41.90838,
+      "longitude": 12.46507
+    }
+  ]
+}

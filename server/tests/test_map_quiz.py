@@ -299,3 +299,50 @@ async def test_completed_guest_claim_counts_once_in_shared_stats(map_quiz_client
         assert len(quiz_rows) == 1
         assert quiz_rows[0].user_id == 1 and quiz_rows[0].completed_at is not None
         assert mode_results == []
+
+
+def test_city_map_quiz_scopes_parity_scoring_and_registries():
+    import json
+    from pathlib import Path
+
+    from admin.extra_sessions import MAP_QUIZ_ADMIN_MODES
+    from map_quiz.catalog import CITY_MAP_QUIZ_SCOPES, load_city_entities
+    from stats.registry import resolve_mode_spec
+
+    assert len(CITY_MAP_QUIZ_SCOPES) == 15
+    repo_root = Path(__file__).resolve().parents[2]
+    day_a = date(2026, 12, 15)
+    day_b = date(2026, 12, 16)
+
+    for cfg in CITY_MAP_QUIZ_SCOPES:
+        entities = load_city_entities(cfg.scope)
+        assert len(entities) >= DAILY_ROUND_COUNT, cfg.scope
+
+        geojson_path = repo_root / "client" / "public" / "map-quiz" / f"{cfg.slug}.geojson"
+        assert geojson_path.is_file(), f"Missing GeoJSON for {cfg.scope}"
+        fc = json.loads(geojson_path.read_text(encoding="utf-8"))
+        geo_pairs = {(feat["properties"]["id"], feat["properties"]["name"]) for feat in fc["features"]}
+        entity_pairs = {(eid, ent["name"]) for eid, ent in entities.items()}
+        assert geo_pairs == entity_pairs, f"Parity mismatch for {cfg.scope}"
+
+        first = select_daily_targets(cfg.scope, day_a)
+        second = select_daily_targets(cfg.scope, day_a)
+        other_day = select_daily_targets(cfg.scope, day_b)
+        assert first == second
+        assert len(first) == DAILY_ROUND_COUNT
+        assert len(set(first)) == DAILY_ROUND_COUNT
+        assert first != other_day
+
+        exact = score_map_quiz_round(cfg.scope, True, 0.0)
+        close = score_map_quiz_round(cfg.scope, False, round(cfg.scale_km * 0.4, 1))
+        mid = score_map_quiz_round(cfg.scope, False, round(cfg.scale_km * 1.4, 1))
+        far = score_map_quiz_round(cfg.scope, False, round(cfg.max_km + 1.0, 1))
+        assert exact == 100
+        assert 85 >= close > mid > far == 0
+
+        stats_spec = resolve_mode_spec(f"map_quiz_{cfg.scope}")
+        assert stats_spec is not None and stats_spec.entity_scope == cfg.scope
+        admin_key = f"map_quiz:{cfg.scope}"
+        assert admin_key in MAP_QUIZ_ADMIN_MODES
+        assert MAP_QUIZ_ADMIN_MODES[admin_key]["scope"] == cfg.scope
+

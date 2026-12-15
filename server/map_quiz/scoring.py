@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import math
 
+from map_quiz.catalog import MAP_QUIZ_CATALOG
+
 DAILY_ROUND_COUNT = 10
 
 # (scale_km, max_km): misses closer than max_km earn up to 85 pts via exponential decay.
 MAP_QUIZ_DISTANCE_PARAMS: dict[str, tuple[float, float]] = {
     "powiaty": (100.0, 400.0),
-    "england_counties": (100.0, 400.0),
-    "london_boroughs": (10.0, 35.0),
-    "us_states": (700.0, 2800.0),
+    **{cfg.scope: (cfg.scale_km, cfg.max_km) for cfg in MAP_QUIZ_CATALOG},
 }
 
 _EARTH_RADIUS_KM = 6371.0088

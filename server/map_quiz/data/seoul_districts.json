@@ -1,0 +1,255 @@
+{
+  "scope": "seoul_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Jongno",
+      "aliases": [
+        "Jongno-gu",
+        "종로구"
+      ],
+      "latitude": 37.59147,
+      "longitude": 126.97984
+    },
+    {
+      "id": 2,
+      "name": "Jung",
+      "aliases": [
+        "Jung-gu",
+        "중구"
+      ],
+      "latitude": 37.55726,
+      "longitude": 126.99786
+    },
+    {
+      "id": 3,
+      "name": "Yongsan",
+      "aliases": [
+        "Yongsan-gu",
+        "용산구"
+      ],
+      "latitude": 37.52963,
+      "longitude": 126.98226
+    },
+    {
+      "id": 4,
+      "name": "Seongdong",
+      "aliases": [
+        "Seongdong-gu",
+        "성동구"
+      ],
+      "latitude": 37.54846,
+      "longitude": 127.04338
+    },
+    {
+      "id": 5,
+      "name": "Gwangjin",
+      "aliases": [
+        "Gwangjin-gu",
+        "광진구"
+      ],
+      "latitude": 37.54382,
+      "longitude": 127.08878
+    },
+    {
+      "id": 6,
+      "name": "Dongdaemun",
+      "aliases": [
+        "Dongdaemun-gu",
+        "동대문구"
+      ],
+      "latitude": 37.57919,
+      "longitude": 127.05742
+    },
+    {
+      "id": 7,
+      "name": "Jungnang",
+      "aliases": [
+        "Jungnang-gu",
+        "중랑구"
+      ],
+      "latitude": 37.59517,
+      "longitude": 127.09511
+    },
+    {
+      "id": 8,
+      "name": "Seongbuk",
+      "aliases": [
+        "Seongbuk-gu",
+        "성북구"
+      ],
+      "latitude": 37.60303,
+      "longitude": 127.02008
+    },
+    {
+      "id": 9,
+      "name": "Gangbuk",
+      "aliases": [
+        "Gangbuk-gu",
+        "강북구"
+      ],
+      "latitude": 37.64073,
+      "longitude": 127.01319
+    },
+    {
+      "id": 10,
+      "name": "Dobong",
+      "aliases": [
+        "Dobong-gu",
+        "도봉구"
+      ],
+      "latitude": 37.66637,
+      "longitude": 127.03449
+    },
+    {
+      "id": 11,
+      "name": "Nowon",
+      "aliases": [
+        "Nowon-gu",
+        "노원구"
+      ],
+      "latitude": 37.64933,
+      "longitude": 127.07743
+    },
+    {
+      "id": 12,
+      "name": "Eunpyeong",
+      "aliases": [
+        "Eunpyeong-gu",
+        "은평구"
+      ],
+      "latitude": 37.61702,
+      "longitude": 126.93098
+    },
+    {
+      "id": 13,
+      "name": "Seodaemun",
+      "aliases": [
+        "Seodaemun-gu",
+        "서대문구"
+      ],
+      "latitude": 37.57464,
+      "longitude": 126.94111
+    },
+    {
+      "id": 14,
+      "name": "Mapo",
+      "aliases": [
+        "Mapo-gu",
+        "마포구"
+      ],
+      "latitude": 37.55544,
+      "longitude": 126.91192
+    },
+    {
+      "id": 15,
+      "name": "Yangcheon",
+      "aliases": [
+        "Yangcheon-gu",
+        "양천구"
+      ],
+      "latitude": 37.522,
+      "longitude": 126.85834
+    },
+    {
+      "id": 16,
+      "name": "Gangseo",
+      "aliases": [
+        "Gangseo-gu",
+        "강서구"
+      ],
+      "latitude": 37.55827,
+      "longitude": 126.82656
+    },
+    {
+      "id": 17,
+      "name": "Guro",
+      "aliases": [
+        "Guro-gu",
+        "구로구"
+      ],
+      "latitude": 37.49176,
+      "longitude": 126.85893
+    },
+    {
+      "id": 18,
+      "name": "Geumcheon",
+      "aliases": [
+        "Geumcheon-gu",
+        "금천구"
+      ],
+      "latitude": 37.45769,
+      "longitude": 126.90337
+    },
+    {
+      "id": 19,
+      "name": "Yeongdeungpo",
+      "aliases": [
+        "Yeongdeungpo-gu",
+        "영등포구"
+      ],
+      "latitude": 37.5174,
+      "longitude": 126.91206
+    },
+    {
+      "id": 20,
+      "name": "Dongjak",
+      "aliases": [
+        "Dongjak-gu",
+        "동작구"
+      ],
+      "latitude": 37.49685,
+      "longitude": 126.95433
+    },
+    {
+      "id": 21,
+      "name": "Gwanak",
+      "aliases": [
+        "Gwanak-gu",
+        "관악구"
+      ],
+      "latitude": 37.46443,
+      "longitude": 126.94807
+    },
+    {
+      "id": 22,
+      "name": "Seocho",
+      "aliases": [
+        "Seocho-gu",
+        "서초구"
+      ],
+      "latitude": 37.47096,
+      "longitude": 127.03322
+    },
+    {
+      "id": 23,
+      "name": "Gangnam",
+      "aliases": [
+        "Gangnam-gu",
+        "강남구"
+      ],
+      "latitude": 37.49446,
+      "longitude": 127.06481
+    },
+    {
+      "id": 24,
+      "name": "Songpa",
+      "aliases": [
+        "Songpa-gu",
+        "송파구"
+      ],
+      "latitude": 37.50227,
+      "longitude": 127.11741
+    },
+    {
+      "id": 25,
+      "name": "Gangdong",
+      "aliases": [
+        "Gangdong-gu",
+        "강동구"
+      ],
+      "latitude": 37.54838,
+      "longitude": 127.14906
+    }
+  ]
+}

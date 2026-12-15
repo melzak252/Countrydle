@@ -1,0 +1,256 @@
+{
+  "scope": "budapest_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "I. Budavár",
+      "aliases": [
+        "I. kerület",
+        "Budapest I. kerület",
+        "Budavár"
+      ],
+      "latitude": 47.49697,
+      "longitude": 19.0358
+    },
+    {
+      "id": 2,
+      "name": "II. Rózsadomb",
+      "aliases": [
+        "II. kerület",
+        "Budapest II. kerület"
+      ],
+      "latitude": 47.54216,
+      "longitude": 18.97954
+    },
+    {
+      "id": 3,
+      "name": "III. Óbuda-Békásmegyer",
+      "aliases": [
+        "III. kerület",
+        "Budapest III. kerület",
+        "Óbuda-Békásmegyer"
+      ],
+      "latitude": 47.56993,
+      "longitude": 19.03355
+    },
+    {
+      "id": 4,
+      "name": "IV. Újpest",
+      "aliases": [
+        "IV. kerület",
+        "Budapest IV. kerület",
+        "Újpest"
+      ],
+      "latitude": 47.57962,
+      "longitude": 19.09576
+    },
+    {
+      "id": 5,
+      "name": "V. Belváros-Lipótváros",
+      "aliases": [
+        "V. kerület",
+        "Budapest V. kerület",
+        "Belváros-Lipótváros"
+      ],
+      "latitude": 47.50039,
+      "longitude": 19.05066
+    },
+    {
+      "id": 6,
+      "name": "VI. Terézváros",
+      "aliases": [
+        "VI. kerület",
+        "Budapest VI. kerület",
+        "Terézváros"
+      ],
+      "latitude": 47.5096,
+      "longitude": 19.06528
+    },
+    {
+      "id": 7,
+      "name": "VII. Erzsébetváros",
+      "aliases": [
+        "VII. kerület",
+        "Budapest VII. kerület",
+        "Erzsébetváros"
+      ],
+      "latitude": 47.50234,
+      "longitude": 19.07346
+    },
+    {
+      "id": 8,
+      "name": "VIII. Józsefváros",
+      "aliases": [
+        "VIII. kerület",
+        "Budapest VIII. kerület",
+        "Józsefváros"
+      ],
+      "latitude": 47.49057,
+      "longitude": 19.08834
+    },
+    {
+      "id": 9,
+      "name": "IX. Ferencváros",
+      "aliases": [
+        "IX. kerület",
+        "Budapest IX. kerület",
+        "Ferencváros"
+      ],
+      "latitude": 47.46537,
+      "longitude": 19.0903
+    },
+    {
+      "id": 10,
+      "name": "X. Kőbánya",
+      "aliases": [
+        "X. kerület",
+        "Budapest X. kerület",
+        "Kőbánya"
+      ],
+      "latitude": 47.48333,
+      "longitude": 19.15862
+    },
+    {
+      "id": 11,
+      "name": "XI. Újbuda",
+      "aliases": [
+        "XI. kerület",
+        "Budapest XI. kerület",
+        "Újbuda"
+      ],
+      "latitude": 47.46028,
+      "longitude": 19.0189
+    },
+    {
+      "id": 12,
+      "name": "XII. Hegyvidék",
+      "aliases": [
+        "XII. kerület",
+        "Budapest XII. kerület",
+        "Hegyvidék"
+      ],
+      "latitude": 47.50129,
+      "longitude": 18.97745
+    },
+    {
+      "id": 13,
+      "name": "XIII. Angyalföld",
+      "aliases": [
+        "XIII. kerület",
+        "Budapest XIII. kerület",
+        "Angyalföld"
+      ],
+      "latitude": 47.53671,
+      "longitude": 19.07173
+    },
+    {
+      "id": 14,
+      "name": "XIV. Zugló",
+      "aliases": [
+        "XIV. kerület",
+        "Budapest XIV. kerület",
+        "Zugló"
+      ],
+      "latitude": 47.51813,
+      "longitude": 19.11363
+    },
+    {
+      "id": 15,
+      "name": "XV. Rákospalota",
+      "aliases": [
+        "XV. kerület",
+        "Budapest XV. kerület",
+        "Rákospalota"
+      ],
+      "latitude": 47.55895,
+      "longitude": 19.13818
+    },
+    {
+      "id": 16,
+      "name": "XVI. Mátyásföld",
+      "aliases": [
+        "XVI. kerület",
+        "Budapest XVI. kerület"
+      ],
+      "latitude": 47.51832,
+      "longitude": 19.20407
+    },
+    {
+      "id": 17,
+      "name": "XVII. Rákosmente",
+      "aliases": [
+        "XVII. kerület",
+        "Budapest XVII. kerület",
+        "Rákosmente"
+      ],
+      "latitude": 47.47572,
+      "longitude": 19.26926
+    },
+    {
+      "id": 18,
+      "name": "XVIII. Pestszentlőrinc",
+      "aliases": [
+        "XVIII. kerület",
+        "Budapest XVIII. kerület",
+        "Pestszentlőrinc-Pestszentimre"
+      ],
+      "latitude": 47.43024,
+      "longitude": 19.20171
+    },
+    {
+      "id": 19,
+      "name": "XIX. Kispest",
+      "aliases": [
+        "XIX. kerület",
+        "Budapest XIX. kerület",
+        "Kispest"
+      ],
+      "latitude": 47.44929,
+      "longitude": 19.1439
+    },
+    {
+      "id": 20,
+      "name": "XX. Pesterzsébet",
+      "aliases": [
+        "XX. kerület",
+        "Budapest XX. kerület",
+        "Pesterzsébet"
+      ],
+      "latitude": 47.43332,
+      "longitude": 19.12089
+    },
+    {
+      "id": 21,
+      "name": "XXI. Csepel",
+      "aliases": [
+        "XXI. kerület",
+        "Budapest XXI. kerület",
+        "Csepel"
+      ],
+      "latitude": 47.41963,
+      "longitude": 19.06864
+    },
+    {
+      "id": 22,
+      "name": "XXII. Budafok-Tétény",
+      "aliases": [
+        "XXII. kerület",
+        "Budapest XXII. kerület",
+        "Budafok-Tétény"
+      ],
+      "latitude": 47.41018,
+      "longitude": 18.99954
+    },
+    {
+      "id": 23,
+      "name": "XXIII. Soroksár",
+      "aliases": [
+        "XXIII. kerület",
+        "Budapest XXIII. kerület",
+        "Soroksár"
+      ],
+      "latitude": 47.38931,
+      "longitude": 19.14417
+    }
+  ]
+}

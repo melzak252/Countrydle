@@ -1,0 +1,258 @@
+{
+  "scope": "tokyo_wards",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Chiyoda",
+      "aliases": [
+        "Chiyoda Ku",
+        "Chiyoda City",
+        "千代田区"
+      ],
+      "latitude": 35.68764,
+      "longitude": 139.75472
+    },
+    {
+      "id": 2,
+      "name": "Chuo",
+      "aliases": [
+        "Chuo Ku",
+        "Chuo City",
+        "中央区"
+      ],
+      "latitude": 35.66994,
+      "longitude": 139.77704
+    },
+    {
+      "id": 3,
+      "name": "Minato",
+      "aliases": [
+        "Minato Ku",
+        "Minato City",
+        "港区"
+      ],
+      "latitude": 35.65153,
+      "longitude": 139.73969
+    },
+    {
+      "id": 4,
+      "name": "Shinjuku",
+      "aliases": [
+        "Shinjuku Ku",
+        "Shinjuku City",
+        "新宿区"
+      ],
+      "latitude": 35.70104,
+      "longitude": 139.70899
+    },
+    {
+      "id": 5,
+      "name": "Bunkyo",
+      "aliases": [
+        "Bunkyo Ku",
+        "Bunkyo City",
+        "文京区"
+      ],
+      "latitude": 35.71746,
+      "longitude": 139.74727
+    },
+    {
+      "id": 6,
+      "name": "Taito",
+      "aliases": [
+        "Taito Ku",
+        "Taito City",
+        "台東区"
+      ],
+      "latitude": 35.71546,
+      "longitude": 139.78596
+    },
+    {
+      "id": 7,
+      "name": "Sumida",
+      "aliases": [
+        "Sumida Ku",
+        "Sumida City",
+        "墨田区"
+      ],
+      "latitude": 35.71224,
+      "longitude": 139.81548
+    },
+    {
+      "id": 8,
+      "name": "Koto",
+      "aliases": [
+        "Koto Ku",
+        "Koto City",
+        "江東区"
+      ],
+      "latitude": 35.65939,
+      "longitude": 139.81429
+    },
+    {
+      "id": 9,
+      "name": "Shinagawa",
+      "aliases": [
+        "Shinagawa Ku",
+        "Shinagawa City",
+        "品川区"
+      ],
+      "latitude": 35.60971,
+      "longitude": 139.73352
+    },
+    {
+      "id": 10,
+      "name": "Meguro",
+      "aliases": [
+        "Meguro Ku",
+        "Meguro City",
+        "目黒区"
+      ],
+      "latitude": 35.62998,
+      "longitude": 139.68825
+    },
+    {
+      "id": 11,
+      "name": "Ota",
+      "aliases": [
+        "Ota Ku",
+        "Ota City",
+        "大田区"
+      ],
+      "latitude": 35.5665,
+      "longitude": 139.73462
+    },
+    {
+      "id": 12,
+      "name": "Setagaya",
+      "aliases": [
+        "Setagaya Ku",
+        "Setagaya City",
+        "世田谷区"
+      ],
+      "latitude": 35.6397,
+      "longitude": 139.63508
+    },
+    {
+      "id": 13,
+      "name": "Shibuya",
+      "aliases": [
+        "Shibuya Ku",
+        "Shibuya City",
+        "渋谷区"
+      ],
+      "latitude": 35.66787,
+      "longitude": 139.69629
+    },
+    {
+      "id": 14,
+      "name": "Nakano",
+      "aliases": [
+        "Nakano Ku",
+        "Nakano City",
+        "中野区"
+      ],
+      "latitude": 35.7109,
+      "longitude": 139.66244
+    },
+    {
+      "id": 15,
+      "name": "Suginami",
+      "aliases": [
+        "Suginami Ku",
+        "Suginami City",
+        "杉並区"
+      ],
+      "latitude": 35.69681,
+      "longitude": 139.62541
+    },
+    {
+      "id": 16,
+      "name": "Toshima",
+      "aliases": [
+        "Toshima Ku",
+        "Toshima City",
+        "豊島区"
+      ],
+      "latitude": 35.73154,
+      "longitude": 139.71158
+    },
+    {
+      "id": 17,
+      "name": "Kita",
+      "aliases": [
+        "Kita Ku",
+        "Kita City",
+        "北区"
+      ],
+      "latitude": 35.76589,
+      "longitude": 139.72893
+    },
+    {
+      "id": 18,
+      "name": "Arakawa",
+      "aliases": [
+        "Arakawa Ku",
+        "Arakawa City",
+        "荒川区"
+      ],
+      "latitude": 35.73993,
+      "longitude": 139.78131
+    },
+    {
+      "id": 19,
+      "name": "Itabashi",
+      "aliases": [
+        "Itabashi Ku",
+        "Itabashi City",
+        "板橋区"
+      ],
+      "latitude": 35.77257,
+      "longitude": 139.67646
+    },
+    {
+      "id": 20,
+      "name": "Nerima",
+      "aliases": [
+        "Nerima Ku",
+        "Nerima City",
+        "練馬区"
+      ],
+      "latitude": 35.74785,
+      "longitude": 139.61767
+    },
+    {
+      "id": 21,
+      "name": "Adachi",
+      "aliases": [
+        "Adachi Ku",
+        "Adachi City",
+        "足立区"
+      ],
+      "latitude": 35.77882,
+      "longitude": 139.79508
+    },
+    {
+      "id": 22,
+      "name": "Katsushika",
+      "aliases": [
+        "Katsushika Ku",
+        "Katsushika City",
+        "葛飾区"
+      ],
+      "latitude": 35.75326,
+      "longitude": 139.85568
+    },
+    {
+      "id": 23,
+      "name": "Edogawa",
+      "aliases": [
+        "Edogawa Ku",
+        "Edogawa City",
+        "江戸川区"
+      ],
+      "latitude": 35.69248,
+      "longitude": 139.87567
+    }
+  ]
+}

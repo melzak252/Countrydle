@@ -1,11 +1,12 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useParams } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Layout from './components/Layout';
 import PageMetadata from './components/PageMetadata';
 import { isPrerenderCapture } from './lib/pageMetadata';
 import HomePage from './pages/HomePage';
 import { MAP_QUIZ_PATHS } from './lib/mapGameMode';
+import { MAP_QUIZ_BY_SLUG } from './lib/mapQuizCatalog';
 import { useAuthStore } from './stores/authStore';
 import { countyFlagsService, mapQuizScopes, mapQuizService, regionalSymbolGames, regionalSymbolPath, regionalSymbolsService, usStateMapQuizService } from './services/api';
 import {
@@ -57,6 +58,23 @@ const ExplorePage = lazy(() => import('./pages/ExplorePage'));
 const ModeGuidePage = lazy(() => import('./pages/ModeGuidePage'));
 const GuidesListPage = lazy(() => import('./pages/GuidesListPage'));
 const GuideArticlePage = lazy(() => import('./pages/GuideArticlePage'));
+
+function NotFoundView() {
+  return (
+    <section className="mx-auto max-w-3xl px-4 py-12">
+      <h1 className="text-3xl font-bold text-app-text">Page not found</h1>
+      <p className="mt-4 text-app-text-secondary">This page does not exist. Explore the daily geography games or return to the homepage.</p>
+      <Link to="/" className="mt-6 inline-block text-app-accent underline">Return to Countrydle</Link>
+    </section>
+  );
+}
+
+function MapQuizSlugRoute() {
+  const { slug } = useParams<{ slug: string }>();
+  const entry = slug ? MAP_QUIZ_BY_SLUG[slug] : undefined;
+  if (!entry) return <NotFoundView />;
+  return <MapQuizPage key={entry.scope} scope={entry.scope} />;
+}
 
 function App() {
   const { user, setUser, isAuthenticated, isLoading: authLoading } = useAuthStore();
@@ -197,8 +215,7 @@ function App() {
               <Route key={`${path}/quiz`} path={`${path}/quiz`} element={<PowiatCoatsQuizPage scope={scope} flags={flags} />} />,
             ];
           })}
-          <Route path="map-quiz/london-boroughs" element={<MapQuizPage scope="london_boroughs" />} />
-          <Route path="map-quiz/england-counties" element={<MapQuizPage scope="england_counties" />} />
+          <Route path="map-quiz/:slug" element={<MapQuizSlugRoute />} />
           <Route path="border-hop" element={<BorderHopPage />} />
           <Route path={MAP_QUIZ_PATHS.powiaty.slice(1)} element={<MapChallengePage mode="powiaty" />} />
           <Route path={MAP_QUIZ_PATHS.us_states.slice(1)} element={<MapChallengePage mode="us_states" />} />
@@ -221,13 +238,7 @@ function App() {
           <Route path="admin" element={authLoading ? <p role="status">Loading account…</p> : user?.is_admin ? <AdminDashboard /> : <Navigate to="/" replace />} />
           
           {/* Fallback */}
-          <Route path="*" element={
-            <section className="mx-auto max-w-3xl px-4 py-12">
-              <h1 className="text-3xl font-bold text-app-text">Page not found</h1>
-              <p className="mt-4 text-app-text-secondary">This page does not exist. Explore the daily geography games or return to the homepage.</p>
-              <Link to="/" className="mt-6 inline-block text-app-accent underline">Return to Countrydle</Link>
-            </section>
-          } />
+          <Route path="*" element={<NotFoundView />} />
         </Route>
       </Routes>
       </Suspense>

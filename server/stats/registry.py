@@ -11,6 +11,7 @@ from db.models.powiat_map_quiz import PowiatMapQuizSession
 from db.models.powiatdle import PowiatdleDay, PowiatdleState
 from db.models.us_statedle import USStatedleDay, USStatedleState
 from db.models.wojewodztwodle import WojewodztwodleDay, WojewodztwodleState
+from map_quiz.catalog import MAP_QUIZ_CATALOG
 from game_logic import (
     CONTINENTAL_CONFIG,
     COUNTRYDLE_CONFIG,
@@ -192,28 +193,6 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             symbol_mode="plates",
             entity_scope="county",
         ),
-        "map_quiz_london_boroughs": ModeStatsSpec(
-            mode="map_quiz_london_boroughs",
-            adapter="map_quiz_session",
-            mode_kind="quiz_run",
-            is_daily=True,
-            max_score=10,
-            session_model=MapQuizDailySession,
-            entity_scope="london_boroughs",
-            win_score_threshold=7,
-            points_per_score=100,
-        ),
-        "map_quiz_england_counties": ModeStatsSpec(
-            mode="map_quiz_england_counties",
-            adapter="map_quiz_session",
-            mode_kind="quiz_run",
-            is_daily=True,
-            max_score=10,
-            session_model=MapQuizDailySession,
-            entity_scope="england_counties",
-            win_score_threshold=7,
-            points_per_score=100,
-        ),
         "map_quiz_powiaty": ModeStatsSpec(
             mode="map_quiz_powiaty",
             adapter="map_quiz_session",
@@ -224,17 +203,20 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             win_score_threshold=6,
             points_per_score=100,
         ),
-        "map_quiz_us_states": ModeStatsSpec(
-            mode="map_quiz_us_states",
-            adapter="map_quiz_session",
-            mode_kind="quiz_run",
-            is_daily=True,
-            max_score=10,
-            session_model=MapQuizDailySession,
-            entity_scope="us_states",
-            win_score_threshold=7,
-            points_per_score=100,
-        ),
+        **{
+            f"map_quiz_{cfg.scope}": ModeStatsSpec(
+                mode=f"map_quiz_{cfg.scope}",
+                adapter="map_quiz_session",
+                mode_kind="quiz_run",
+                is_daily=True,
+                max_score=cfg.round_count,
+                session_model=MapQuizDailySession,
+                entity_scope=cfg.scope,
+                win_score_threshold=cfg.win_threshold,
+                points_per_score=100,
+            )
+            for cfg in MAP_QUIZ_CATALOG
+        },
     }
 
     # 4 Continental modes

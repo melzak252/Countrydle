@@ -3,6 +3,7 @@ import { ArrowRight, Compass, Swords } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useDailyClock } from '../../hooks/useDailyClock';
 import { MAP_QUIZ_PATHS, parseMapGameMode } from '../../lib/mapGameMode';
+import { CITY_MAP_QUIZ_CATALOG } from '../../lib/mapQuizCatalog';
 import { hasDailyPlay } from '../../lib/dailyPlay';
 
 interface NextModeShelfProps {
@@ -160,6 +161,15 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     progress: 'game',
     storageKey: (d) => `guess_game_europe_${d}`,
   },
+  ...CITY_MAP_QUIZ_CATALOG.map((city): DailyModeCard => ({
+    path: city.path,
+    name: city.title,
+    tag: city.shelfTag,
+    accent: city.shelfAccent,
+    group: 'other-daily',
+    progress: 'marker',
+    storageKey: (d) => `map_quiz_${city.scope}_daily_${d}`,
+  })),
   {
     path: '/border-hop',
     name: 'Border Hop',

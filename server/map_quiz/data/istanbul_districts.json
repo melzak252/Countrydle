@@ -1,0 +1,280 @@
+{
+  "scope": "istanbul_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Adalar",
+      "aliases": [],
+      "latitude": 40.87103,
+      "longitude": 29.09641
+    },
+    {
+      "id": 2,
+      "name": "Arnavutköy",
+      "aliases": [],
+      "latitude": 41.23532,
+      "longitude": 28.67379
+    },
+    {
+      "id": 3,
+      "name": "Ataşehir",
+      "aliases": [],
+      "latitude": 40.98625,
+      "longitude": 29.12764
+    },
+    {
+      "id": 4,
+      "name": "Avcılar",
+      "aliases": [],
+      "latitude": 41.02419,
+      "longitude": 28.71898
+    },
+    {
+      "id": 5,
+      "name": "Bağcılar",
+      "aliases": [],
+      "latitude": 41.04442,
+      "longitude": 28.83634
+    },
+    {
+      "id": 6,
+      "name": "Bahçelievler",
+      "aliases": [],
+      "latitude": 41.00745,
+      "longitude": 28.84082
+    },
+    {
+      "id": 7,
+      "name": "Bakırköy",
+      "aliases": [],
+      "latitude": 40.97993,
+      "longitude": 28.83392
+    },
+    {
+      "id": 8,
+      "name": "Başakşehir",
+      "aliases": [],
+      "latitude": 41.09849,
+      "longitude": 28.7588
+    },
+    {
+      "id": 9,
+      "name": "Bayrampaşa",
+      "aliases": [],
+      "latitude": 41.04911,
+      "longitude": 28.8991
+    },
+    {
+      "id": 10,
+      "name": "Beşiktaş",
+      "aliases": [],
+      "latitude": 41.07061,
+      "longitude": 29.02193
+    },
+    {
+      "id": 11,
+      "name": "Beykoz",
+      "aliases": [],
+      "latitude": 41.14643,
+      "longitude": 29.19801
+    },
+    {
+      "id": 12,
+      "name": "Beylikdüzü",
+      "aliases": [],
+      "latitude": 40.98508,
+      "longitude": 28.64551
+    },
+    {
+      "id": 13,
+      "name": "Beyoğlu",
+      "aliases": [],
+      "latitude": 41.04012,
+      "longitude": 28.96633
+    },
+    {
+      "id": 14,
+      "name": "Büyükçekmece",
+      "aliases": [],
+      "latitude": 41.05423,
+      "longitude": 28.53692
+    },
+    {
+      "id": 15,
+      "name": "Çatalca",
+      "aliases": [],
+      "latitude": 41.32534,
+      "longitude": 28.35601
+    },
+    {
+      "id": 16,
+      "name": "Çekmeköy",
+      "aliases": [],
+      "latitude": 41.0742,
+      "longitude": 29.28211
+    },
+    {
+      "id": 17,
+      "name": "Esenler",
+      "aliases": [],
+      "latitude": 41.06268,
+      "longitude": 28.86712
+    },
+    {
+      "id": 18,
+      "name": "Esenyurt",
+      "aliases": [],
+      "latitude": 41.04304,
+      "longitude": 28.65864
+    },
+    {
+      "id": 19,
+      "name": "Eyüpsultan",
+      "aliases": [
+        "Eyüp"
+      ],
+      "latitude": 41.19514,
+      "longitude": 28.8826
+    },
+    {
+      "id": 20,
+      "name": "Fatih",
+      "aliases": [],
+      "latitude": 41.01249,
+      "longitude": 28.94846
+    },
+    {
+      "id": 21,
+      "name": "Gaziosmanpaşa",
+      "aliases": [],
+      "latitude": 41.07398,
+      "longitude": 28.9066
+    },
+    {
+      "id": 22,
+      "name": "Güngören",
+      "aliases": [],
+      "latitude": 41.01878,
+      "longitude": 28.87928
+    },
+    {
+      "id": 23,
+      "name": "Kadıköy",
+      "aliases": [],
+      "latitude": 40.97996,
+      "longitude": 29.06179
+    },
+    {
+      "id": 24,
+      "name": "Kağıthane",
+      "aliases": [],
+      "latitude": 41.08354,
+      "longitude": 28.97805
+    },
+    {
+      "id": 25,
+      "name": "Kartal",
+      "aliases": [],
+      "latitude": 40.9131,
+      "longitude": 29.20762
+    },
+    {
+      "id": 26,
+      "name": "Küçükçekmece",
+      "aliases": [],
+      "latitude": 41.02573,
+      "longitude": 28.77676
+    },
+    {
+      "id": 27,
+      "name": "Maltepe",
+      "aliases": [],
+      "latitude": 40.94657,
+      "longitude": 29.16026
+    },
+    {
+      "id": 28,
+      "name": "Pendik",
+      "aliases": [],
+      "latitude": 40.95889,
+      "longitude": 29.35185
+    },
+    {
+      "id": 29,
+      "name": "Sancaktepe",
+      "aliases": [],
+      "latitude": 41.00801,
+      "longitude": 29.26506
+    },
+    {
+      "id": 30,
+      "name": "Sarıyer",
+      "aliases": [],
+      "latitude": 41.18468,
+      "longitude": 29.01743
+    },
+    {
+      "id": 31,
+      "name": "Şile",
+      "aliases": [],
+      "latitude": 41.09746,
+      "longitude": 29.61149
+    },
+    {
+      "id": 32,
+      "name": "Silivri",
+      "aliases": [],
+      "latitude": 41.18059,
+      "longitude": 28.18247
+    },
+    {
+      "id": 33,
+      "name": "Şişli",
+      "aliases": [],
+      "latitude": 41.05985,
+      "longitude": 28.98873
+    },
+    {
+      "id": 34,
+      "name": "Sultanbeyli",
+      "aliases": [],
+      "latitude": 40.96437,
+      "longitude": 29.27408
+    },
+    {
+      "id": 35,
+      "name": "Sultangazi",
+      "aliases": [],
+      "latitude": 41.11988,
+      "longitude": 28.87401
+    },
+    {
+      "id": 36,
+      "name": "Tuzla",
+      "aliases": [],
+      "latitude": 40.89113,
+      "longitude": 29.36758
+    },
+    {
+      "id": 37,
+      "name": "Ümraniye",
+      "aliases": [],
+      "latitude": 41.02224,
+      "longitude": 29.13196
+    },
+    {
+      "id": 38,
+      "name": "Üsküdar",
+      "aliases": [],
+      "latitude": 41.03039,
+      "longitude": 29.05528
+    },
+    {
+      "id": 39,
+      "name": "Zeytinburnu",
+      "aliases": [],
+      "latitude": 41.00513,
+      "longitude": 28.90805
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Info, Loader2, RotateCcw, Trophy, X, XCircle } from 'lucide-react';
 import type { MapQuizDailyState, MapQuizRoundAnswer, MapQuizScope } from '../types';
+import { MAP_QUIZ_BY_SCOPE } from '../lib/mapQuizCatalog';
 import { mapQuizService } from '../services/api';
 import MapQuizBoard, { type MapQuizFeedback } from '../components/MapQuizBoard';
 import CountdownTimer from '../components/CountdownTimer';
@@ -39,15 +40,20 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
   const rulesInfoButton = useRef<HTMLButtonElement>(null);
   const wasRulesOpen = useRef(false);
 
+  const catalogEntry = MAP_QUIZ_BY_SCOPE[scope];
   const scopeTitle =
     scope === 'london_boroughs'
-      ? t('mapQuiz.londonBoroughsTitle', 'London Boroughs Map Quiz')
-      : t('mapQuiz.englandCountiesTitle', 'English Counties Map Quiz');
+      ? t('mapQuiz.londonBoroughsTitle', catalogEntry.title)
+      : scope === 'england_counties'
+        ? t('mapQuiz.englandCountiesTitle', catalogEntry.title)
+        : catalogEntry.title;
 
   const entityLabel =
     scope === 'london_boroughs'
-      ? t('mapQuiz.boroughLabel', 'Borough')
-      : t('mapQuiz.countyLabel', 'County');
+      ? t('mapQuiz.boroughLabel', catalogEntry.entityLabel)
+      : scope === 'england_counties'
+        ? t('mapQuiz.countyLabel', catalogEntry.entityLabel)
+        : catalogEntry.entityLabel;
 
   const clearFeedbackTimer = useCallback(() => {
     if (feedbackTimerRef.current !== null) {
@@ -195,10 +201,9 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
     ? lastResult.round
     : displayedState?.current_round ?? 1;
 
-  const gamePath =
-    scope === 'london_boroughs' ? '/map-quiz/london-boroughs' : '/map-quiz/england-counties';
-  const statsMode =
-    scope === 'london_boroughs' ? 'map_quiz_london_boroughs' : 'map_quiz_england_counties';
+  const gamePath = catalogEntry.path;
+  const statsMode = `map_quiz_${scope}`;
+  const formatDistanceKm = (km: number) => (km < 10 ? km.toFixed(1) : String(Math.round(km)));
   const shareText = displayedState
     ? `${scopeTitle} ${displayedState.date}\n${displayedState.score}/${displayedState.total_rounds}${
         displayedState.points !== null ? ` · ${displayedState.points} pts` : ''
@@ -385,12 +390,12 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                 {isCloseFeedback
                   ? `Close! +${lastResult.points ?? 0} pts (${
                       lastResult.distance_km != null
-                        ? `${Math.round(lastResult.distance_km)} km away; `
+                        ? `${formatDistanceKm(lastResult.distance_km)} km away; `
                         : ''
                     }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`
                   : `Not quite. +0 pts (${
                       lastResult.distance_km != null
-                        ? `${Math.round(lastResult.distance_km)} km away; `
+                        ? `${formatDistanceKm(lastResult.distance_km)} km away; `
                         : ''
                     }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`}
               </span>
@@ -463,12 +468,14 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                 {scope === 'london_boroughs'
                   ? t(
                       'mapQuiz.londonRule1',
-                      'Find the 10 London boroughs in today’s daily run. The current target is shown in the top HUD.',
+                      catalogEntry.rule1Text,
                     )
-                  : t(
-                      'mapQuiz.englandRule1',
-                      'Find the 10 English ceremonial counties in today’s daily run. The current target is shown in the top HUD.',
-                    )}
+                  : scope === 'england_counties'
+                    ? t(
+                        'mapQuiz.englandRule1',
+                        catalogEntry.rule1Text,
+                      )
+                    : catalogEntry.rule1Text}
               </li>
               <li>
                 {t(
@@ -562,7 +569,7 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                     {ans.correct
                       ? `+${ans.points ?? 100} pts`
                       : ans.distance_km != null
-                        ? `${Math.round(ans.distance_km)} km · +${ans.points ?? 0} pts`
+                        ? `${formatDistanceKm(ans.distance_km)} km · +${ans.points ?? 0} pts`
                         : `+${ans.points ?? 0} pts`}
                   </span>
                 </div>

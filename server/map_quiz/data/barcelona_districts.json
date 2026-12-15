@@ -1,0 +1,75 @@
+{
+  "scope": "barcelona_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Ciutat Vella",
+      "aliases": [],
+      "latitude": 41.38114,
+      "longitude": 2.18074
+    },
+    {
+      "id": 2,
+      "name": "Eixample",
+      "aliases": [],
+      "latitude": 41.39161,
+      "longitude": 2.16449
+    },
+    {
+      "id": 3,
+      "name": "Sants-Montjuïc",
+      "aliases": [],
+      "latitude": 41.3498,
+      "longitude": 2.14446
+    },
+    {
+      "id": 4,
+      "name": "Les Corts",
+      "aliases": [],
+      "latitude": 41.38693,
+      "longitude": 2.11825
+    },
+    {
+      "id": 5,
+      "name": "Sarrià-Sant Gervasi",
+      "aliases": [],
+      "latitude": 41.41259,
+      "longitude": 2.10651
+    },
+    {
+      "id": 6,
+      "name": "Gràcia",
+      "aliases": [],
+      "latitude": 41.41026,
+      "longitude": 2.15223
+    },
+    {
+      "id": 7,
+      "name": "Horta-Guinardó",
+      "aliases": [],
+      "latitude": 41.42918,
+      "longitude": 2.15056
+    },
+    {
+      "id": 8,
+      "name": "Nou Barris",
+      "aliases": [],
+      "latitude": 41.44632,
+      "longitude": 2.17508
+    },
+    {
+      "id": 9,
+      "name": "Sant Andreu",
+      "aliases": [],
+      "latitude": 41.43502,
+      "longitude": 2.19329
+    },
+    {
+      "id": 10,
+      "name": "Sant Martí",
+      "aliases": [],
+      "latitude": 41.40761,
+      "longitude": 2.20105
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "scope": "manhattan_neighborhoods",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Chelsea-Hudson Yards",
+      "aliases": [],
+      "latitude": 40.74937,
+      "longitude": -74.00115
+    },
+    {
+      "id": 2,
+      "name": "Chinatown-Two Bridges",
+      "aliases": [],
+      "latitude": 40.71286,
+      "longitude": -73.99367
+    },
+    {
+      "id": 3,
+      "name": "East Harlem North",
+      "aliases": [
+        "East Harlem (North)"
+      ],
+      "latitude": 40.80161,
+      "longitude": -73.93744
+    },
+    {
+      "id": 4,
+      "name": "East Harlem South",
+      "aliases": [
+        "East Harlem (South)"
+      ],
+      "latitude": 40.79001,
+      "longitude": -73.94575
+    },
+    {
+      "id": 5,
+      "name": "East Midtown-Turtle Bay",
+      "aliases": [],
+      "latitude": 40.75613,
+      "longitude": -73.96851
+    },
+    {
+      "id": 6,
+      "name": "East Village",
+      "aliases": [],
+      "latitude": 40.72596,
+      "longitude": -73.98213
+    },
+    {
+      "id": 7,
+      "name": "Financial District-Battery Park City",
+      "aliases": [],
+      "latitude": 40.70809,
+      "longitude": -74.01024
+    },
+    {
+      "id": 8,
+      "name": "Gramercy",
+      "aliases": [],
+      "latitude": 40.73682,
+      "longitude": -73.98403
+    },
+    {
+      "id": 9,
+      "name": "Greenwich Village",
+      "aliases": [],
+      "latitude": 40.73067,
+      "longitude": -73.99567
+    },
+    {
+      "id": 10,
+      "name": "Hamilton Heights-Sugar Hill",
+      "aliases": [],
+      "latitude": 40.82703,
+      "longitude": -73.94847
+    },
+    {
+      "id": 11,
+      "name": "Harlem North",
+      "aliases": [
+        "Harlem (North)"
+      ],
+      "latitude": 40.81894,
+      "longitude": -73.94091
+    },
+    {
+      "id": 12,
+      "name": "Harlem South",
+      "aliases": [
+        "Harlem (South)"
+      ],
+      "latitude": 40.80433,
+      "longitude": -73.9513
+    },
+    {
+      "id": 13,
+      "name": "Hell's Kitchen",
+      "aliases": [],
+      "latitude": 40.76417,
+      "longitude": -73.99239
+    },
+    {
+      "id": 14,
+      "name": "Inwood",
+      "aliases": [],
+      "latitude": 40.86606,
+      "longitude": -73.91932
+    },
+    {
+      "id": 15,
+      "name": "Lower East Side",
+      "aliases": [],
+      "latitude": 40.71698,
+      "longitude": -73.98385
+    },
+    {
+      "id": 16,
+      "name": "Manhattanville-West Harlem",
+      "aliases": [],
+      "latitude": 40.81802,
+      "longitude": -73.95383
+    },
+    {
+      "id": 17,
+      "name": "Midtown South-Flatiron-Union Square",
+      "aliases": [],
+      "latitude": 40.74404,
+      "longitude": -73.98976
+    },
+    {
+      "id": 18,
+      "name": "Midtown-Times Square",
+      "aliases": [],
+      "latitude": 40.75779,
+      "longitude": -73.98161
+    },
+    {
+      "id": 19,
+      "name": "Morningside Heights",
+      "aliases": [],
+      "latitude": 40.80945,
+      "longitude": -73.96176
+    },
+    {
+      "id": 20,
+      "name": "Murray Hill-Kips Bay",
+      "aliases": [],
+      "latitude": 40.74427,
+      "longitude": -73.97597
+    },
+    {
+      "id": 21,
+      "name": "SoHo-Little Italy-Hudson Square",
+      "aliases": [],
+      "latitude": 40.72355,
+      "longitude": -74.00173
+    },
+    {
+      "id": 22,
+      "name": "Stuyvesant Town-Peter Cooper Village",
+      "aliases": [],
+      "latitude": 40.73183,
+      "longitude": -73.9766
+    },
+    {
+      "id": 23,
+      "name": "Tribeca-Civic Center",
+      "aliases": [],
+      "latitude": 40.71729,
+      "longitude": -74.00723
+    },
+    {
+      "id": 24,
+      "name": "Upper East Side-Carnegie Hill",
+      "aliases": [],
+      "latitude": 40.77474,
+      "longitude": -73.96117
+    },
+    {
+      "id": 25,
+      "name": "Upper East Side-Lenox Hill-Roosevelt Island",
+      "aliases": [],
+      "latitude": 40.76497,
+      "longitude": -73.95508
+    },
+    {
+      "id": 26,
+      "name": "Upper East Side-Yorkville",
+      "aliases": [],
+      "latitude": 40.77732,
+      "longitude": -73.94869
+    },
+    {
+      "id": 27,
+      "name": "Upper West Side Central",
+      "aliases": [
+        "Upper West Side (Central)"
+      ],
+      "latitude": 40.7877,
+      "longitude": -73.97594
+    },
+    {
+      "id": 28,
+      "name": "Upper West Side-Lincoln Square",
+      "aliases": [],
+      "latitude": 40.77485,
+      "longitude": -73.9847
+    },
+    {
+      "id": 29,
+      "name": "Upper West Side-Manhattan Valley",
+      "aliases": [],
+      "latitude": 40.79924,
+      "longitude": -73.96731
+    },
+    {
+      "id": 30,
+      "name": "Washington Heights North",
+      "aliases": [
+        "Washington Heights (North)"
+      ],
+      "latitude": 40.85647,
+      "longitude": -73.93346
+    },
+    {
+      "id": 31,
+      "name": "Washington Heights South",
+      "aliases": [
+        "Washington Heights (South)"
+      ],
+      "latitude": 40.84091,
+      "longitude": -73.94153
+    },
+    {
+      "id": 32,
+      "name": "West Village",
+      "aliases": [],
+      "latitude": 40.73479,
+      "longitude": -74.00589
+    }
+  ]
+}

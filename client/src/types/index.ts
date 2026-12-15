@@ -382,7 +382,24 @@ export interface PowiatHeraldrySourceAttribution {
   component_credits?: RegionalSymbolComponentCredit[];
 }
 export type RegionalSymbolScope = 'voivodeships' | 'london_boroughs' | 'england_counties';
-export type MapQuizScope = 'london_boroughs' | 'england_counties';
+export type MapQuizScope =
+  | 'london_boroughs'
+  | 'england_counties'
+  | 'warsaw_districts'
+  | 'krakow_districts'
+  | 'paris_arrondissements'
+  | 'berlin_boroughs'
+  | 'rome_rioni'
+  | 'madrid_districts'
+  | 'barcelona_districts'
+  | 'manhattan_neighborhoods'
+  | 'tokyo_wards'
+  | 'vienna_districts'
+  | 'seoul_districts'
+  | 'istanbul_districts'
+  | 'hong_kong_districts'
+  | 'budapest_districts'
+  | 'sf_neighborhoods';
 
 export interface MapQuizEntity {
   id: number;

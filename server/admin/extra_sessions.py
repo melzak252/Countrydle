@@ -16,6 +16,7 @@ from db.models.mode_result import ModeResultRecord
 from db.models.powiat import Powiat
 from db.models.powiat_map_quiz import PowiatMapQuizSession
 from db.models.user import User
+from map_quiz.catalog import MAP_QUIZ_CATALOG
 from schemas.admin import (
     AdminGameSessionItem,
     AdminGameSessionTimelineEvent,
@@ -31,26 +32,15 @@ MAP_QUIZ_ADMIN_MODES: dict[str, dict[str, Any]] = {
         "scope": None,
         "win_threshold": 6,
     },
-    "map_quiz:us_states": {
-        "label": "US States Map Quiz",
-        "target": "10 US states",
-        "model": MapQuizDailySession,
-        "scope": "us_states",
-        "win_threshold": 7,
-    },
-    "map_quiz:london_boroughs": {
-        "label": "London Boroughs Map Quiz",
-        "target": "10 London boroughs",
-        "model": MapQuizDailySession,
-        "scope": "london_boroughs",
-        "win_threshold": 7,
-    },
-    "map_quiz:england_counties": {
-        "label": "English Counties Map Quiz",
-        "target": "10 English counties",
-        "model": MapQuizDailySession,
-        "scope": "england_counties",
-        "win_threshold": 7,
+    **{
+        f"map_quiz:{cfg.scope}": {
+            "label": cfg.title,
+            "target": cfg.target_label,
+            "model": MapQuizDailySession,
+            "scope": cfg.scope,
+            "win_threshold": cfg.win_threshold,
+        }
+        for cfg in MAP_QUIZ_CATALOG
     },
 }
 

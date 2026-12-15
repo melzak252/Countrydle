@@ -1,0 +1,168 @@
+{
+  "scope": "krakow_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Stare Miasto",
+      "aliases": [
+        "Dzielnica I Stare Miasto"
+      ],
+      "latitude": 50.06317,
+      "longitude": 19.94109
+    },
+    {
+      "id": 2,
+      "name": "Grzegórzki",
+      "aliases": [
+        "Dzielnica II Grzegórzki"
+      ],
+      "latitude": 50.06324,
+      "longitude": 19.96606
+    },
+    {
+      "id": 3,
+      "name": "Prądnik Czerwony",
+      "aliases": [
+        "Dzielnica III Prądnik Czerwony"
+      ],
+      "latitude": 50.08637,
+      "longitude": 19.97344
+    },
+    {
+      "id": 4,
+      "name": "Prądnik Biały",
+      "aliases": [
+        "Dzielnica IV Prądnik Biały"
+      ],
+      "latitude": 50.10082,
+      "longitude": 19.91817
+    },
+    {
+      "id": 5,
+      "name": "Krowodrza",
+      "aliases": [
+        "Dzielnica V Krowodrza"
+      ],
+      "latitude": 50.07178,
+      "longitude": 19.91631
+    },
+    {
+      "id": 6,
+      "name": "Bronowice",
+      "aliases": [
+        "Dzielnica VI Bronowice"
+      ],
+      "latitude": 50.08244,
+      "longitude": 19.87222
+    },
+    {
+      "id": 7,
+      "name": "Zwierzyniec",
+      "aliases": [
+        "Dzielnica VII Zwierzyniec"
+      ],
+      "latitude": 50.05831,
+      "longitude": 19.85459
+    },
+    {
+      "id": 8,
+      "name": "Dębniki",
+      "aliases": [
+        "Dzielnica VIII Dębniki"
+      ],
+      "latitude": 50.01518,
+      "longitude": 19.86629
+    },
+    {
+      "id": 9,
+      "name": "Łagiewniki-Borek Fałęcki",
+      "aliases": [
+        "Dzielnica IX Łagiewniki-Borek Fałęcki"
+      ],
+      "latitude": 50.01648,
+      "longitude": 19.92997
+    },
+    {
+      "id": 10,
+      "name": "Swoszowice",
+      "aliases": [
+        "Dzielnica X Swoszowice"
+      ],
+      "latitude": 49.98911,
+      "longitude": 19.95393
+    },
+    {
+      "id": 11,
+      "name": "Podgórze Duchackie",
+      "aliases": [
+        "Dzielnica XI Podgórze Duchackie"
+      ],
+      "latitude": 50.01341,
+      "longitude": 19.96551
+    },
+    {
+      "id": 12,
+      "name": "Bieżanów-Prokocim",
+      "aliases": [
+        "Dzielnica XII Bieżanów-Prokocim"
+      ],
+      "latitude": 50.01718,
+      "longitude": 20.02741
+    },
+    {
+      "id": 13,
+      "name": "Podgórze",
+      "aliases": [
+        "Dzielnica XIII Podgórze"
+      ],
+      "latitude": 50.04083,
+      "longitude": 20.00941
+    },
+    {
+      "id": 14,
+      "name": "Czyżyny",
+      "aliases": [
+        "Dzielnica XIV Czyżyny"
+      ],
+      "latitude": 50.06572,
+      "longitude": 20.01066
+    },
+    {
+      "id": 15,
+      "name": "Mistrzejowice",
+      "aliases": [
+        "Dzielnica XV Mistrzejowice"
+      ],
+      "latitude": 50.09798,
+      "longitude": 20.00694
+    },
+    {
+      "id": 16,
+      "name": "Bieńczyce",
+      "aliases": [
+        "Dzielnica XVI Bieńczyce"
+      ],
+      "latitude": 50.08644,
+      "longitude": 20.02726
+    },
+    {
+      "id": 17,
+      "name": "Wzgórza Krzesławickie",
+      "aliases": [
+        "Dzielnica XVII Wzgórza Krzesławickie",
+        "Dzielnica XVII Wzgórza Krzeszławickie"
+      ],
+      "latitude": 50.10073,
+      "longitude": 20.09075
+    },
+    {
+      "id": 18,
+      "name": "Nowa Huta",
+      "aliases": [
+        "Dzielnica XVIII Nowa Huta"
+      ],
+      "latitude": 50.07256,
+      "longitude": 20.13148
+    }
+  ]
+}

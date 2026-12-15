@@ -45,6 +45,7 @@ import type {
 } from '../types';
 import type { CountryCostReport } from '../types/countryCostReport';
 import { isCountryAvailable } from '../lib/countryEligibility';
+import { MAP_QUIZ_SCOPES, mapQuizPath as catalogMapQuizPath } from '../lib/mapQuizCatalog';
 
 export const API_URL = typeof window !== 'undefined' && window.__COUNTRYDLE_PRERENDER__ === true
   ? '/api'
@@ -643,15 +644,10 @@ export function regionalSymbolsService(scope: RegionalSymbolScope, flags: boolea
   return regionalServices[scope][flags ? 'flag' : 'coat'];
 }
 
-export const mapQuizScopes: ReadonlyArray<MapQuizScope> = [
-  'london_boroughs',
-  'england_counties',
-];
+export const mapQuizScopes: ReadonlyArray<MapQuizScope> = MAP_QUIZ_SCOPES;
 
 export function mapQuizPath(scope: MapQuizScope): string {
-  return scope === 'london_boroughs'
-    ? '/map-quiz/london-boroughs'
-    : '/map-quiz/england-counties';
+  return catalogMapQuizPath(scope);
 }
 
 function createMapQuizService(scope: MapQuizScope | 'us_states') {
@@ -670,10 +666,9 @@ function createMapQuizService(scope: MapQuizScope | 'us_states') {
   };
 }
 
-const mapQuizServices: Record<MapQuizScope, ReturnType<typeof createMapQuizService>> = {
-  london_boroughs: createMapQuizService('london_boroughs'),
-  england_counties: createMapQuizService('england_counties'),
-};
+const mapQuizServices: Record<MapQuizScope, ReturnType<typeof createMapQuizService>> = Object.fromEntries(
+  MAP_QUIZ_SCOPES.map((scope) => [scope, createMapQuizService(scope)]),
+) as Record<MapQuizScope, ReturnType<typeof createMapQuizService>>;
 
 export const usStateMapQuizService = createMapQuizService('us_states');
 

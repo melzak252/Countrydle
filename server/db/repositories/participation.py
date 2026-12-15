@@ -17,6 +17,7 @@ from db.models.heraldry_quiz import QuizRun
 from db.models.map_quiz import MapQuizDailySession
 from db.models.mode_result import ModeResultRecord
 from db.models.powiat_map_quiz import PowiatMapQuizSession
+from map_quiz.catalog import MAP_QUIZ_SCOPES
 
 
 MODE_RESULT_PARTICIPATION_MODES = (
@@ -148,7 +149,7 @@ def _participants(start_date=None, end_date=None, mode=None):
             identity.label("identity"), literal(0).label("questions"), guesses.label("guesses"),
             won.label("won"),
         ).where(*filters))
-    for scope in ("london_boroughs", "england_counties", "us_states"):
+    for scope in sorted(MAP_QUIZ_SCOPES):
         key = f"map_quiz:{scope}"
         if mode is not None and mode != key:
             continue

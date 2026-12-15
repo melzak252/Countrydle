@@ -3,6 +3,7 @@ import { assetUrl, regionalSymbolGames, regionalSymbolLabels, regionalSymbolPath
 import { isPrerenderCapture } from './pageMetadata';
 import type { RegionalSymbolScope } from '../types';
 import { MAP_QUIZ_PATHS } from './mapGameMode';
+import { CITY_MAP_QUIZ_CATALOG } from './mapQuizCatalog';
 
 export interface AvailableRegionalGame {
   scope: RegionalSymbolScope;
@@ -38,7 +39,7 @@ export function useAvailableRegionalGames(): AvailableRegionalGame[] {
   return available;
 }
 
-export type CatalogGeography = 'worldwide' | 'continents' | 'poland' | 'united-states' | 'uk';
+export type CatalogGeography = 'worldwide' | 'continents' | 'poland' | 'united-states' | 'uk' | 'europe' | 'asia';
 
 interface CatalogGame {
   path: string;
@@ -94,6 +95,11 @@ export const gameCatalog: CatalogGroup[] = [
     { path: MAP_QUIZ_PATHS.us_states, name: 'US State Map Quiz', geography: 'united-states' },
     { path: '/map-quiz/london-boroughs', name: 'London Boroughs Map Quiz', geography: 'uk' },
     { path: '/map-quiz/england-counties', name: 'English Counties Map Quiz', geography: 'uk' },
+    ...CITY_MAP_QUIZ_CATALOG.map((city) => ({
+      path: city.path,
+      name: city.title,
+      geography: city.geography,
+    })),
   ] },
   { id: 'more', title: 'More ways to play', games: [
     { path: '/map-border-hop?mode=powiaty', name: 'Map Border Hop · Powiaty', geography: 'poland' },

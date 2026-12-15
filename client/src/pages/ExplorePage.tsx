@@ -23,6 +23,7 @@ import ExploreGameArtwork from '../components/ExploreGameArtwork';
 import { exploreService } from '../services/api';
 import { setPageEditorialEligibility } from '../advertising';
 import { gameCatalog as baseGameCatalog, useGameCatalog, type CatalogGeography } from '../lib/gameCatalog';
+import { MAP_QUIZ_CATALOG } from '../lib/mapQuizCatalog';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 
 type TabType = 'index' | 'powiats' | 'voivodeships' | 'countries' | 'us_states';
@@ -40,6 +41,8 @@ const geographyLabels: Record<CatalogGeography, string> = {
   poland: 'Poland',
   'united-states': 'United States',
   uk: 'England and London',
+  europe: 'Europe',
+  asia: 'Asia',
 };
 const gameGroupNotes: Record<ExploreGroupId, string> = {
   'true-false': 'Ask yes-or-no questions to identify a country or region.',
@@ -78,6 +81,15 @@ const gameIndexFacts: Record<string, { scope: string; rules?: string }> = {
   [MAP_QUIZ_PATHS.us_states]: { scope: 'United States · 50 states', rules: 'Daily · 10 states · one attempt per UTC day' },
   '/map-border-hop?mode=powiaty': { scope: 'Poland · 380 counties', rules: 'Type a neighboring county to extend the chain' },
   '/map-border-hop?mode=us_states': { scope: 'United States · 50 states', rules: 'Type a neighboring state to extend the chain' },
+  ...Object.fromEntries(
+    MAP_QUIZ_CATALOG.map((entry) => [
+      entry.path,
+      {
+        scope: `${entry.shortName} · ${entry.entityCount} ${entry.entityLabel.toLowerCase()}s`,
+        rules: `Daily · 10 ${entry.entityLabel.toLowerCase()}s · click the current target`,
+      },
+    ]),
+  ),
   '/friends': { scope: 'Worldwide · friend duels' },
 };
 const confirmedMapGameGroups: ExploreCatalogGroup[] = [

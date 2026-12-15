@@ -25,11 +25,11 @@ from map_quiz.scoring import (
     score_map_quiz_round,
     sum_answer_points,
 )
+from map_quiz.catalog import MAP_QUIZ_CONFIG_BY_SCOPE, MAP_QUIZ_SCOPES, load_city_entities
 from regional_symbols.catalog import load_entities as _load_regional_entities
 from schemas.countrydle import LeaderboardEntry
 from utils.guest_session import get_guest_identity, read_guest_identity
 
-MAP_QUIZ_SCOPES = frozenset({"london_boroughs", "england_counties", "us_states"})
 DAILY_ROUND_COUNT = 10
 WIN_SCORE_THRESHOLD = 7
 
@@ -132,8 +132,11 @@ def _load_us_state_entities() -> dict[int, dict]:
 
 def load_map_quiz_entities(scope: str) -> dict[int, dict]:
     validate_scope(scope)
-    if scope == "us_states":
+    cfg = MAP_QUIZ_CONFIG_BY_SCOPE[scope]
+    if cfg.source == "us_states":
         return _load_us_state_entities()
+    if cfg.source == "city_data":
+        return load_city_entities(scope)
     return _load_regional_entities(scope)
 
 

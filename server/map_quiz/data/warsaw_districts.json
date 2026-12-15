@@ -1,0 +1,131 @@
+{
+  "scope": "warsaw_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Bemowo",
+      "aliases": [],
+      "latitude": 52.24591,
+      "longitude": 20.90394
+    },
+    {
+      "id": 2,
+      "name": "Białołęka",
+      "aliases": [],
+      "latitude": 52.33193,
+      "longitude": 21.00395
+    },
+    {
+      "id": 3,
+      "name": "Bielany",
+      "aliases": [],
+      "latitude": 52.29324,
+      "longitude": 20.9263
+    },
+    {
+      "id": 4,
+      "name": "Mokotów",
+      "aliases": [],
+      "latitude": 52.19277,
+      "longitude": 21.04184
+    },
+    {
+      "id": 5,
+      "name": "Ochota",
+      "aliases": [],
+      "latitude": 52.21074,
+      "longitude": 20.97382
+    },
+    {
+      "id": 6,
+      "name": "Praga-Południe",
+      "aliases": [],
+      "latitude": 52.23941,
+      "longitude": 21.08462
+    },
+    {
+      "id": 7,
+      "name": "Praga-Północ",
+      "aliases": [],
+      "latitude": 52.26482,
+      "longitude": 21.0274
+    },
+    {
+      "id": 8,
+      "name": "Rembertów",
+      "aliases": [],
+      "latitude": 52.26202,
+      "longitude": 21.15007
+    },
+    {
+      "id": 9,
+      "name": "Śródmieście",
+      "aliases": [],
+      "latitude": 52.23285,
+      "longitude": 21.01905
+    },
+    {
+      "id": 10,
+      "name": "Targówek",
+      "aliases": [],
+      "latitude": 52.28267,
+      "longitude": 21.06348
+    },
+    {
+      "id": 11,
+      "name": "Ursus",
+      "aliases": [],
+      "latitude": 52.19497,
+      "longitude": 20.88213
+    },
+    {
+      "id": 12,
+      "name": "Ursynów",
+      "aliases": [],
+      "latitude": 52.13331,
+      "longitude": 21.0323
+    },
+    {
+      "id": 13,
+      "name": "Wawer",
+      "aliases": [],
+      "latitude": 52.19297,
+      "longitude": 21.17803
+    },
+    {
+      "id": 14,
+      "name": "Wesoła",
+      "aliases": [],
+      "latitude": 52.23247,
+      "longitude": 21.22525
+    },
+    {
+      "id": 15,
+      "name": "Wilanów",
+      "aliases": [],
+      "latitude": 52.15193,
+      "longitude": 21.10506
+    },
+    {
+      "id": 16,
+      "name": "Włochy",
+      "aliases": [],
+      "latitude": 52.18066,
+      "longitude": 20.94767
+    },
+    {
+      "id": 17,
+      "name": "Wola",
+      "aliases": [],
+      "latitude": 52.2345,
+      "longitude": 20.95699
+    },
+    {
+      "id": 18,
+      "name": "Żoliborz",
+      "aliases": [],
+      "latitude": 52.26874,
+      "longitude": 20.98194
+    }
+  ]
+}

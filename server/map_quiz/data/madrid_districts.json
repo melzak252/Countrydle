@@ -1,0 +1,154 @@
+{
+  "scope": "madrid_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Centro",
+      "aliases": [],
+      "latitude": 40.41847,
+      "longitude": -3.70391
+    },
+    {
+      "id": 2,
+      "name": "Arganzuela",
+      "aliases": [],
+      "latitude": 40.3992,
+      "longitude": -3.69548
+    },
+    {
+      "id": 3,
+      "name": "Retiro",
+      "aliases": [],
+      "latitude": 40.41244,
+      "longitude": -3.67524
+    },
+    {
+      "id": 4,
+      "name": "Salamanca",
+      "aliases": [],
+      "latitude": 40.43135,
+      "longitude": -3.67252
+    },
+    {
+      "id": 5,
+      "name": "Chamartín",
+      "aliases": [],
+      "latitude": 40.45865,
+      "longitude": -3.6768
+    },
+    {
+      "id": 6,
+      "name": "Tetuán",
+      "aliases": [],
+      "latitude": 40.46183,
+      "longitude": -3.69868
+    },
+    {
+      "id": 7,
+      "name": "Chamberí",
+      "aliases": [],
+      "latitude": 40.43874,
+      "longitude": -3.70223
+    },
+    {
+      "id": 8,
+      "name": "Fuencarral-El Pardo",
+      "aliases": [],
+      "latitude": 40.54597,
+      "longitude": -3.75225
+    },
+    {
+      "id": 9,
+      "name": "Moncloa-Aravaca",
+      "aliases": [],
+      "latitude": 40.44659,
+      "longitude": -3.75587
+    },
+    {
+      "id": 10,
+      "name": "Latina",
+      "aliases": [],
+      "latitude": 40.38641,
+      "longitude": -3.77736
+    },
+    {
+      "id": 11,
+      "name": "Carabanchel",
+      "aliases": [],
+      "latitude": 40.38003,
+      "longitude": -3.73582
+    },
+    {
+      "id": 12,
+      "name": "Usera",
+      "aliases": [],
+      "latitude": 40.37709,
+      "longitude": -3.70176
+    },
+    {
+      "id": 13,
+      "name": "Puente de Vallecas",
+      "aliases": [],
+      "latitude": 40.38474,
+      "longitude": -3.6585
+    },
+    {
+      "id": 14,
+      "name": "Moratalaz",
+      "aliases": [],
+      "latitude": 40.40783,
+      "longitude": -3.64003
+    },
+    {
+      "id": 15,
+      "name": "Ciudad Lineal",
+      "aliases": [],
+      "latitude": 40.44046,
+      "longitude": -3.64869
+    },
+    {
+      "id": 16,
+      "name": "Hortaleza",
+      "aliases": [],
+      "latitude": 40.48329,
+      "longitude": -3.63649
+    },
+    {
+      "id": 17,
+      "name": "Villaverde",
+      "aliases": [],
+      "latitude": 40.34368,
+      "longitude": -3.69373
+    },
+    {
+      "id": 18,
+      "name": "Villa de Vallecas",
+      "aliases": [],
+      "latitude": 40.35113,
+      "longitude": -3.61473
+    },
+    {
+      "id": 19,
+      "name": "Vicálvaro",
+      "aliases": [],
+      "latitude": 40.3947,
+      "longitude": -3.5714
+    },
+    {
+      "id": 20,
+      "name": "San Blas-Canillejas",
+      "aliases": [
+        "San Blas"
+      ],
+      "latitude": 40.43571,
+      "longitude": -3.59743
+    },
+    {
+      "id": 21,
+      "name": "Barajas",
+      "aliases": [],
+      "latitude": 40.47693,
+      "longitude": -3.57335
+    }
+  ]
+}

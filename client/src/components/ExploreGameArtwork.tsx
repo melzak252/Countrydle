@@ -4,11 +4,12 @@ import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 import { MAP_THEME } from '../lib/mapTheme';
 import { useMapData } from '../hooks/useMapData';
 import type { CatalogGeography } from '../lib/gameCatalog';
+import { MAP_QUIZ_BY_PATH } from '../lib/mapQuizCatalog';
 import { isPrerenderCapture } from '../lib/pageMetadata';
 
 type ExploreGame = { name: string; path: string; geography: CatalogGeography; artworkUrl?: string; artworkFallbackUrl?: string; artworkUrls?: readonly string[] };
-type MapUrl = '/countries_50m.geojson' | '/europe.geojson' | '/asia.geojson' | '/africa.geojson' | '/americas.geojson' | '/powiaty-min.geojson' | '/wojewodztwa.geojson' | '/us-states.geojson' | '/england-counties.geojson' | '/london-boroughs.geojson';
-type MapFrameId = 'worldwide' | 'europe' | 'asia' | 'africa' | 'americas' | 'united-states' | 'poland' | 'england' | 'london';
+type MapUrl = string;
+type MapFrameId = 'worldwide' | 'europe' | 'asia' | 'africa' | 'americas' | 'united-states' | 'poland' | 'england' | 'london' | (string & {});
 type MapBounds = readonly [west: number, south: number, east: number, north: number];
 type MapFrame = { id: MapFrameId; bounds?: MapBounds; longitudeScale: number };
 type MapViewportId = 'full' | 'duel-top' | 'duel-bottom';
@@ -50,13 +51,15 @@ function isFlagArtwork(game: ExploreGame): boolean {
 function mapUrlForGame(game: ExploreGame): MapUrl {
   const route = game.path.split('?')[0].toLowerCase();
   const query = game.path.split('?')[1] ?? '';
+  const mapEntry = MAP_QUIZ_BY_PATH[route];
+  if (mapEntry) return mapEntry.geojsonUrl;
   if (route === MAP_QUIZ_PATHS.us_states || route === '/map-border-hop' && query.includes('mode=us_states') || game.geography === 'united-states') {
     return '/us-states.geojson';
   }
-  if (route === '/map-quiz/london-boroughs' || route.includes('london-boroughs') || route.includes('london_boroughs') || query.includes('mode=london_boroughs')) {
+  if (route.includes('london-boroughs') || route.includes('london_boroughs') || query.includes('mode=london_boroughs')) {
     return '/london-boroughs.geojson';
   }
-  if (route === '/countydle' || route === '/map-quiz/england-counties' || route.includes('england-counties') || route.includes('england_counties') || query.includes('mode=england_counties') || game.geography === 'uk') {
+  if (route === '/countydle' || route.includes('england-counties') || route.includes('england_counties') || query.includes('mode=england_counties') || game.geography === 'uk') {
     return '/england-counties.geojson';
   }
   if (route === '/wojewodztwa' || route.includes('voivodeship')) return '/wojewodztwa.geojson';
@@ -71,6 +74,13 @@ function mapUrlForGame(game: ExploreGame): MapUrl {
 }
 
 function mapFrameForGame(game: ExploreGame): MapFrame {
+  const route = game.path.split('?')[0].toLowerCase();
+  const mapEntry = MAP_QUIZ_BY_PATH[route];
+  if (mapEntry) {
+    if (mapEntry.frameId === 'london') return mapFrames.london;
+    if (mapEntry.frameId === 'england') return mapFrames.england;
+    return { id: mapEntry.frameId, longitudeScale: longitudeScaleAt(mapEntry.center[0]) };
+  }
   switch (mapUrlForGame(game)) {
     case '/europe.geojson': return mapFrames.europe;
     case '/asia.geojson': return mapFrames.asia;
