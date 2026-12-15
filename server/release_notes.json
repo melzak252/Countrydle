@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
-  "title": "30 New City & Country Region Map Quizzes + Multilingual Typing Mode",
-  "body": "- Added 16 daily world city map quizzes: Warsaw, Krakow, Olsztyn, Paris, Berlin, Rome (Rioni), Madrid, Barcelona, Manhattan, Tokyo 23 Wards, Vienna, Seoul, Istanbul, Hong Kong, Budapest, and San Francisco.\n- Added 14 daily country region map quizzes: Poland, France, Germany, Italy, Spain, Ukraine, Turkey, Japan, Canada, Brazil, Mexico, Switzerland, Netherlands, and Czechia.\n- Added Fill-the-Map Type All mode (/map-quiz/:slug/type) on all 32 map quizzes with a one-click Click (Daily) / Type All switcher, timer, pause/give-up controls, and personal best tracking.\n- Added Latin-folded multilingual matching across English, local languages, Polish region names, numeric district formats, and ASCII inputs without diacritics."
+  "version": "2.3.1",
+  "title": "Complete 23-Osiedla Olsztyn Map & Label-Free Satellite Basemap",
+  "body": "- Replaced the incomplete 17-district Olsztyn map with all 23 official MSIPMO osiedla (adding Redykajny, Nad Jeziorem Długim, Pojezierze, Nagórki, Pieczewo, and Mazurskie).\n- Added a 100% label-free satellite basemap (Esri World Imagery) underneath all 32 map quizzes with high-contrast semi-transparent borders and a Satellite / Atlas background toggle."
 }
