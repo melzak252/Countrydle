@@ -1,5 +1,5 @@
 {
-  "version": "2.2.4",
-  "title": "Accurate Majority-Hemisphere Question Handling",
-  "body": "- Fixed Countrydle and Continental questions asking whether the majority of a country's territory lies in a given hemisphere (English or Polish, including common misspellings) to route consistently to general-knowledge evaluation instead of being rejected as invalid or rewritten to 'entirely in that hemisphere'."
+  "version": "2.2.6",
+  "title": "Better Question Accuracy, Flag & Fact Fixes, and Clearer Explanations",
+  "body": "- Added Union Jack flag symbol recognition and guarded unknown flag attributes across Countrydle and Flagdle.\n- Expanded English county city aliases in Countydle and added Turkish name variants (\"Turkiye\" / \"Türkiye\") in Countrydle.\n- Corrected country and US state geographic, flag, and historical union facts (including Fiji flag colors, Moldova subregions, Kuwait and Mauritania historical unions, Denmark/Lithuania/Germany reference coordinates, and the Mississippi River for Arkansas).\n- Improved question routing and evaluation across Countrydle, US Statedle, Powiatdle, and Countydle (including landlocked US state templates, no-space US state names, Powiatdle name prefix handling, and self-border guards).\n- Polished question clarifications and factual explanations to eliminate duplicate wording, partial OR/AND phrasing issues, and overly precise coordinate decimals."
 }
