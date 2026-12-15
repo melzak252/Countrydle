@@ -284,6 +284,10 @@ FLAG_SYMBOLS_MAP: dict[str, str] = {
     "kolo": "circle", "koło": "circle",
     "orzel": "eagle", "orzeł": "eagle",
     "herb": "coat_of_arms", "godlo": "coat_of_arms", "godło": "coat_of_arms",
+    "union jack": "union_jack", "union_jack": "union_jack", "union flag": "union_jack",
+    "flaga wielkiej brytanii": "union_jack", "flage wielkiej brytanii": "union_jack",
+    "flagi wielkiej brytanii": "union_jack", "brytyjska flaga": "union_jack",
+    "brytyjska flage": "union_jack", "brytyjskiej flagi": "union_jack",
 }
 _SORTED_FLAG_SYMBOLS = sorted(FLAG_SYMBOLS_MAP.keys(), key=len, reverse=True)
 _FLAG_SYMBOL_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(s) for s in _SORTED_FLAG_SYMBOLS) + r")\b")
@@ -835,12 +839,16 @@ def _build_country_flag_color(slots: dict[str, Any], mode: str):
     [
         "does its flag contain a [SYMBOL]",
         "does its flag contain [SYMBOL]",
+        "does its flag contain the [SYMBOL]",
         "does the flag contain a [SYMBOL]",
         "does the flag contain [SYMBOL]",
+        "does the flag contain the [SYMBOL]",
         "does its flag have a [SYMBOL]",
         "does its flag have [SYMBOL]",
+        "does its flag have the [SYMBOL]",
         "does the flag have a [SYMBOL]",
         "does the flag have [SYMBOL]",
+        "does the flag have the [SYMBOL]",
         "does it have a [SYMBOL] in a flag",
         "does it have a [SYMBOL] in the flag",
         "does it have a [SYMBOL] in its flag",
@@ -848,18 +856,25 @@ def _build_country_flag_color(slots: dict[str, Any], mode: str):
         "does it have a [SYMBOL] on the flag",
         "does it have a [SYMBOL] on flag",
         "does it have a [SYMBOL] in flag",
+        "does it have the [SYMBOL] on its flag",
+        "does it have the [SYMBOL] in its flag",
         "does it have [SYMBOL] on its flag",
         "does it have [SYMBOL] in its flag",
         "does the country have a [SYMBOL] on its flag",
         "does the country have a [SYMBOL] in its flag",
         "does the country have a [SYMBOL] on the flag",
         "does the country have a [SYMBOL] in a flag",
+        "does the country have the [SYMBOL] on its flag",
+        "does the country have the [SYMBOL] in its flag",
         "is there a [SYMBOL] on its flag",
         "is there a [SYMBOL] on the flag",
         "is there a [SYMBOL] in its flag",
         "is there a [SYMBOL] in the flag",
         "is there a [SYMBOL] on flag",
         "is there a [SYMBOL] in flag",
+        "is there the [SYMBOL] on its flag",
+        "is the [SYMBOL] on its flag",
+        "is the [SYMBOL] on the flag",
         "czy na fladze jest [SYMBOL]",
         "czy w fladze jest [SYMBOL]",
         "czy flaga ma [SYMBOL]",
@@ -871,7 +886,8 @@ def _build_country_flag_symbol(slots: dict[str, Any], mode: str):
     ast = [
         {"operator": "contains", "left": {"entity": "target_country", "relation": "flag_symbol"}, "right": {"value": symbol}}
     ]
-    return ast, f"Does the country's flag contain {symbol}?"
+    display_symbol = str(symbol).replace("_", " ")
+    return ast, f"Does the country's flag contain {display_symbol}?"
 
 
 @register_skeleton(

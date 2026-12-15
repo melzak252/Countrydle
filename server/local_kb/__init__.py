@@ -1,6 +1,7 @@
 """Modular Gemini planner and SQLite executor package for local game fact databases."""
 
 from .aliases import (
+    ENGLISH_CITY_ALIASES,
     ENGLISH_COUNTY_ALIASES,
     POLISH_CITY_ALIASES,
     POLISH_HISTORICAL_PARTITION_ALIASES,
@@ -10,6 +11,7 @@ from .aliases import (
     UK_NEIGHBORING_COUNTRIES_ALIASES,
     _REGIONAL_DISPLAY,
     _canonical_us_region,
+    _resolve_english_city_alias,
     _resolve_english_county_alias,
     fold_polish,
     is_self_reference,
@@ -74,6 +76,8 @@ __all__ = [
     "POLISH_HISTORICAL_PARTITION_ALIASES",
     "POLISH_NEIGHBORING_COUNTRIES_ALIASES",
     "POLISH_RIVER_ALIASES",
+    "ENGLISH_CITY_ALIASES",
     "ENGLISH_COUNTY_ALIASES",
     "UK_NEIGHBORING_COUNTRIES_ALIASES",
+    "_resolve_english_city_alias",
 ]

@@ -192,6 +192,46 @@ ENGLISH_COUNTY_ALIASES: dict[str, str] = {
     "kornwalia": "Cornwall",
 }
 
+ENGLISH_CITY_ALIASES: dict[str, str] = {
+    "newcastle": "Newcastle upon Tyne",
+    "newcastle upon tyne": "Newcastle upon Tyne",
+    "hull": "Kingston upon Hull",
+    "kingston upon hull": "Kingston upon Hull",
+    "hove": "Brighton and Hove",
+    "brighton and hove": "Brighton and Hove",
+    "stoke": "Stoke-on-Trent",
+    "stoke on trent": "Stoke-on-Trent",
+    "southend": "Southend-on-Sea",
+    "southend on sea": "Southend-on-Sea",
+    "stratford": "Stratford-upon-Avon",
+    "stratford upon avon": "Stratford-upon-Avon",
+    "stratford on avon": "Stratford-upon-Avon",
+    "leamington": "Royal Leamington Spa",
+    "leamington spa": "Royal Leamington Spa",
+    "royal leamington spa": "Royal Leamington Spa",
+    "barrow": "Barrow-in-Furness",
+    "barrow in furness": "Barrow-in-Furness",
+    "stockton": "Stockton-on-Tees",
+    "stockton on tees": "Stockton-on-Tees",
+    "burton": "Burton upon Trent",
+    "burton upon trent": "Burton upon Trent",
+    "burton on trent": "Burton upon Trent",
+    "berwick": "Berwick-upon-Tweed",
+    "berwick upon tweed": "Berwick-upon-Tweed",
+    "berwick on tweed": "Berwick-upon-Tweed",
+    "newark": "Newark-on-Trent",
+    "newark on trent": "Newark-on-Trent",
+    "ross on wye": "Ross-on-Wye",
+    "weston": "Weston-super-Mare",
+    "weston super mare": "Weston-super-Mare",
+    "royal tunbridge wells": "Tunbridge Wells",
+    "st albans": "St Albans",
+    "st austell": "St Austell",
+    "st helens": "St Helens",
+    "bury st edmunds": "Bury St Edmunds",
+    "londyn": "London",
+}
+
 UK_NEIGHBORING_COUNTRIES_ALIASES: dict[str, str] = {
     "scotland": "Scotland",
     "szkocja": "Scotland",
@@ -218,6 +258,17 @@ def text_value(value: Any) -> str:
 def _resolve_english_county_alias(value: Any) -> Any:
     if isinstance(value, str):
         return ENGLISH_COUNTY_ALIASES.get(norm(value), value)
+    return value
+
+
+def _resolve_english_city_alias(value: Any) -> Any:
+    if isinstance(value, str):
+        cleaned = value.casefold()
+        cleaned = re.sub(r"[\-\u2010-\u2015]+", " ", cleaned)
+        cleaned = cleaned.replace("&", " and ")
+        cleaned = re.sub(r"\bsaint\b|\bst\.", "st", cleaned)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        return ENGLISH_CITY_ALIASES.get(cleaned, value)
     return value
 
 

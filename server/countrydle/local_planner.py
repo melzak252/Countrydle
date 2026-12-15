@@ -248,9 +248,10 @@ Semantic mapping:
   dates/years, and unlisted historical groups require fallback. Never swap current and past.
 - `flag_color` values red, white, blue, green, yellow, black, orange; `flag_symbol` values
   star, stars, cross, crescent (crescent moon/moon/księżyc/półksiężyc maps to crescent),
-  sun, stripes, circle, eagle, coat_of_arms. Use contains
-  for asked color/design presence only; majority/proportion/layout/exclusive colors
-  require fallback.
+  sun, stripes, circle, eagle, coat_of_arms, union_jack. Use contains
+  for asked color/design presence only; unlisted colors (e.g. purple, brown, pink, gold),
+  unlisted symbols (e.g. maple leaf, dragon, crown, sword, bird, tree), or
+  majority/proportion/layout/exclusive colors require fallback.
 - Numeric operators preserve exact strict/inclusive thresholds: >/< are strict;
   at least/co najmniej is >=; at most/does not exceed/nie przekracza is <=.
   Name character counts ignore spaces and hyphens; use word_count_* or char_count_*.

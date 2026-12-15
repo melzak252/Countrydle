@@ -18,6 +18,7 @@ from .aliases import (
     POLISH_RIVER_ALIASES,
     UK_NEIGHBORING_COUNTRIES_ALIASES,
     _canonical_us_region,
+    _resolve_english_city_alias,
     _resolve_english_county_alias,
     fold_polish,
     is_self_reference,
@@ -87,6 +88,8 @@ def evaluate(
             return None
         if config.mode_name == "Countydle" and rel_name == "borders_county":
             right_val = _resolve_english_county_alias(right_val)
+        if config.mode_name == "Countydle" and rel_name == "major_cities":
+            right_val = _resolve_english_city_alias(right_val)
         if rel_name.startswith("borders_") and is_self_reference(right_val, row, config):
             return False
         if isinstance(rel_items, list):
@@ -207,6 +210,14 @@ def evaluate(
         and isinstance(right, str)
     ):
         right = _resolve_english_county_alias(right)
+    if (
+        config.mode_name == "Countydle"
+        and isinstance(left_node, dict)
+        and left_node.get("relation") in {"major_cities", "county_town"}
+        and op in {"contains", "contains_exact", "contains_partial", "equals", "exists"}
+        and isinstance(right, str)
+    ):
+        right = _resolve_english_city_alias(right)
     left_row = _reference_row(conn, config, row, left_node, item_value)
     if config.mode_name in {"Wojewodztwodle", "Powiatdle"} and isinstance(left_node, dict) and left_node.get("relation") in {"water_access", "is_coastal"}:
         if config.mode_name == "Wojewodztwodle":

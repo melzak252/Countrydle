@@ -444,3 +444,28 @@ def test_border_count_templates_and_facts_for_uae_and_philippines():
     assert ans_ec is not None
     assert ans_ec.answer is False
     assert ans_ec.clarification == "The country does not border more than 2 countries."
+
+
+def test_flag_symbol_union_jack_matching():
+    from countrydle.local_planner import analyze_question_for_local_plan
+    from countrydle.local_answering import execute_local_plan
+
+    uj_queries = (
+        "does the country have a union jack on its flag?",
+        "does it have the union jack on its flag?",
+        "czy flaga ma flagę wielkiej brytanii",
+    )
+    for q in uj_queries:
+        plan = analyze_question_for_local_plan(q)
+        assert plan.valid is True
+        assert plan.supported is True
+        assert plan.plan is not None
+        assert plan.plan.get("operator") == "contains"
+        assert plan.plan.get("left", {}).get("relation") == "flag_symbol"
+        assert plan.plan.get("right", {}).get("value") == "union_jack"
+        ans_fiji = execute_local_plan(plan.plan, "Fiji", q)
+        assert ans_fiji is not None
+        assert ans_fiji.answer is True
+        ans_pol = execute_local_plan(plan.plan, "Poland", q)
+        assert ans_pol is not None
+        assert ans_pol.answer is False

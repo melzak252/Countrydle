@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT_DIR / "server"))
 DB_PATH = ROOT_DIR / "data" / "country_facts.sqlite"
 
 # Canonical color names: red, white, blue, green, yellow, black, orange
-# Canonical symbols: star, stars, cross, crescent, sun, stripes, circle, eagle, coat_of_arms
+# Canonical symbols: star, stars, cross, crescent, sun, stripes, circle, eagle, coat_of_arms, union_jack
 
 FLAG_DATA = {
     "XKX": (["blue", "yellow", "white"], ["star", "stars"]),
@@ -25,7 +25,7 @@ FLAG_DATA = {
     "ATG": (["red", "black", "blue", "white", "yellow"], ["sun"]),
     "ARG": (["blue", "white", "yellow"], ["sun", "stripes"]),
     "ARM": (["red", "blue", "orange"], ["stripes"]),
-    "AUS": (["blue", "white", "red"], ["star", "stars", "cross"]),
+    "AUS": (["blue", "white", "red"], ["star", "stars", "cross", "union_jack"]),
     "AUT": (["red", "white"], ["stripes"]),
     "AZE": (["blue", "red", "green", "white"], ["star", "crescent", "stripes"]),
     "BHS": (["blue", "yellow", "black"], ["stripes"]),
@@ -75,7 +75,7 @@ FLAG_DATA = {
     "EST": (["blue", "black", "white"], ["stripes"]),
     "SWZ": (["blue", "yellow", "red", "black", "white"], ["stripes"]),
     "ETH": (["green", "yellow", "red", "blue"], ["star", "stripes"]),
-    "FJI": (["blue", "red", "white"], ["cross", "coat_of_arms"]),
+    "FJI": (["blue", "red", "white"], ["cross", "coat_of_arms", "union_jack"]),
     "FIN": (["white", "blue"], ["cross"]),
     "FRA": (["blue", "white", "red"], ["stripes"]),
     "GAB": (["green", "yellow", "blue"], ["stripes"]),
@@ -141,7 +141,7 @@ FLAG_DATA = {
     "NRU": (["blue", "yellow", "white"], ["star", "stripes"]),
     "NPL": (["red", "blue", "white"], ["sun", "crescent"]),
     "NLD": (["red", "white", "blue"], ["stripes"]),
-    "NZL": (["blue", "red", "white"], ["star", "stars", "cross"]),
+    "NZL": (["blue", "red", "white"], ["star", "stars", "cross", "union_jack"]),
     "NIC": (["blue", "white"], ["coat_of_arms", "stripes"]),
     "NER": (["orange", "white", "green"], ["circle", "stripes"]),
     "NGA": (["green", "white"], ["stripes"]),
@@ -198,11 +198,11 @@ FLAG_DATA = {
     "TUN": (["red", "white"], ["star", "crescent", "circle"]),
     "TUR": (["red", "white"], ["star", "crescent"]),
     "TKM": (["green", "red", "white", "yellow"], ["star", "stars", "crescent", "stripes"]),
-    "TUV": (["blue", "red", "white", "yellow"], ["star", "stars", "cross"]),
+    "TUV": (["blue", "red", "white", "yellow"], ["star", "stars", "cross", "union_jack"]),
     "UGA": (["black", "yellow", "red", "white"], ["circle", "stripes"]),
     "UKR": (["blue", "yellow"], ["stripes"]),
     "ARE": (["red", "green", "white", "black"], ["stripes"]),
-    "GBR": (["red", "white", "blue"], ["cross"]),
+    "GBR": (["red", "white", "blue"], ["cross", "union_jack"]),
     "USA": (["red", "white", "blue"], ["star", "stars", "stripes"]),
     "URY": (["white", "blue", "yellow"], ["sun", "stripes"]),
     "UZB": (["blue", "white", "green", "red"], ["star", "stars", "crescent", "stripes"]),

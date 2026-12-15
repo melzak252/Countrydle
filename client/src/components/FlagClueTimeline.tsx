@@ -26,6 +26,7 @@ const SYMBOL_LABELS: Record<string, string> = {
   circle: '● Circle',
   eagle: '🦅 Eagle',
   coat_of_arms: '🛡️ Coat of arms',
+  union_jack: '🇬🇧 Union Jack',
 };
 
 function getDistanceBadgeClass(distanceKm: number): string {

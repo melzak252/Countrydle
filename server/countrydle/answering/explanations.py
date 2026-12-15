@@ -330,10 +330,12 @@ def generate_factual_explanation(
 
     if rel == "flag_symbol":
         symbols = [r[0] for r in conn.execute("SELECT symbol FROM country_flag_symbols WHERE country_id=?", (country["id"],))]
-        if target_val and answer:
-            return f"The flag of {name} features {target_val}."
-        actual = f"The flag of {name} features {', '.join(symbols)}." if symbols else f"No flag symbols are recorded for {name}."
-        return actual if target_val is None else f"The flag of {name} does not feature {target_val}. {actual}"
+        display_target = str(target_val).replace("_", " ") if target_val is not None else None
+        display_symbols = [s.replace("_", " ") for s in symbols]
+        if display_target and answer:
+            return f"The flag of {name} features {display_target}."
+        actual = f"The flag of {name} features {', '.join(display_symbols)}." if display_symbols else f"No flag symbols are recorded for {name}."
+        return actual if display_target is None else f"The flag of {name} does not feature {display_target}. {actual}"
 
     if rel == "driving_side":
         side_en = "left" if country["driving_side"] == "left" else "right"

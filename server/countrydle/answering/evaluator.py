@@ -6,6 +6,8 @@ import sqlite3
 
 from countrydle.answering.aliases import (
     CURRENCY_ALIASES,
+    FLAG_COLOR_ALIASES,
+    FLAG_SYMBOL_ALIASES,
     GEOGRAPHIC_AREA_ALIASES,
     RELIGION_ALIASES,
     _hyphenated_country_alias,
@@ -25,6 +27,23 @@ from countrydle.answering.db import (
     resolve_entity,
     resolve_ref,
 )
+
+
+def _known_normalized_values(
+    conn: sqlite3.Connection,
+    table: str,
+    column: str,
+    list_cache: dict[tuple[int, str], list] | None = None,
+) -> frozenset[str]:
+    """Return the normalized vocabulary present in a local KB lookup table."""
+    cache_key = (-1, f"__vocab__{table}_{column}")
+    if list_cache is not None and cache_key in list_cache:
+        return frozenset(list_cache[cache_key])
+    rows = conn.execute(f"SELECT DISTINCT {column} FROM {table}").fetchall()
+    values = frozenset(normalize_value(row[0]) for row in rows if row[0] is not None)
+    if list_cache is not None:
+        list_cache[cache_key] = list(values)
+    return values
 
 
 def evaluate_plan_node(
@@ -181,6 +200,20 @@ def evaluate_plan_node(
                 if right_norm == "ocean":
                     return "Ocean" in left or any("ocean" in normalize_value(w) for w in left)
                 return any(normalize_value(value) == right_norm for value in left)
+            if relation == "flag_symbol":
+                canonical = FLAG_SYMBOL_ALIASES.get(right_norm, right_norm)
+                target_norm = normalize_value(canonical)
+                known = _known_normalized_values(conn, "country_flag_symbols", "symbol", list_cache)
+                if target_norm not in known:
+                    return None
+                return any(normalize_value(value) == target_norm for value in left)
+            if relation == "flag_color":
+                canonical = FLAG_COLOR_ALIASES.get(right_norm, right_norm)
+                target_norm = normalize_value(canonical)
+                known = _known_normalized_values(conn, "country_flag_colors", "color", list_cache)
+                if target_norm not in known:
+                    return None
+                return any(normalize_value(value) == target_norm for value in left)
             return any(normalize_value(value) == right_norm for value in left)
         if operator == "equals":
             refs = (left_ref, node.get("right", {}))

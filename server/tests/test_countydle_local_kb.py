@@ -499,3 +499,51 @@ def test_countydle_production_rejected_questions_compile_and_execute(target_coun
     result = execute_plan(LOCAL_CONFIG, target_county, plan)
     assert result is not None
     assert result.answer is expected
+
+
+@pytest.mark.parametrize(
+    ("target_county", "relation", "operator", "city", "expected"),
+    [
+        ("Tyne and Wear", "major_cities", "contains", "Newcastle", True),
+        ("Tyne and Wear", "major_cities", "contains_exact", "Newcastle", True),
+        ("Tyne and Wear", "major_cities", "major_cities", "Newcastle", True),
+        ("Tyne and Wear", "county_town", "equals", "Newcastle", True),
+        ("Cornwall", "major_cities", "contains", "Newcastle", False),
+        ("East Riding of Yorkshire", "major_cities", "contains", "Hull", True),
+        ("East Sussex", "major_cities", "contains", "Hove", True),
+        ("Staffordshire", "major_cities", "contains", "Stoke", True),
+        ("Essex", "major_cities", "contains", "Southend", True),
+        ("Warwickshire", "major_cities", "contains", "Stratford", True),
+        ("Warwickshire", "major_cities", "contains", "Leamington Spa", True),
+        ("Hertfordshire", "major_cities", "contains", "Saint Albans", True),
+        ("Hertfordshire", "major_cities", "contains", "St. Albans", True),
+        ("Suffolk", "major_cities", "contains", "Bury St. Edmunds", True),
+    ],
+)
+def test_countydle_english_city_aliases(target_county, relation, operator, city, expected):
+    if operator == "major_cities":
+        ast = {"operator": "major_cities", "right": {"value": city}}
+    else:
+        ast = {
+            "operator": operator,
+            "left": {"entity": "target_county", "relation": relation},
+            "right": {"value": city},
+        }
+    plan = _make_plan(f"Is it home to {city}?", ast)
+    result = execute_plan(LOCAL_CONFIG, target_county, plan)
+    assert result is not None
+    assert result.answer is expected
+
+
+def test_countydle_city_alias_map_highlight_includes_tyne_and_wear():
+    ast = {
+        "operator": "contains",
+        "left": {"entity": "target_county", "relation": "major_cities"},
+        "right": {"value": "Newcastle"},
+    }
+    plan = _make_plan("Is it home to Newcastle?", ast)
+    result = execute_plan(LOCAL_CONFIG, "Tyne and Wear", plan)
+    assert result is not None
+    assert result.answer is True
+    assert result.map_highlight is not None
+    assert "Tyne and Wear" in result.map_highlight["matched"]
