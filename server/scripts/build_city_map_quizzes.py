@@ -15,6 +15,7 @@ import argparse
 from dataclasses import dataclass
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
@@ -82,7 +83,7 @@ CITY_SPECS: tuple[CityBuildSpec, ...] = (
     CityBuildSpec("hong_kong_districts", "hong-kong-districts", (113.80, 22.13, 114.52, 22.58), 18, precision=4, epsilon=0.00025),
     CityBuildSpec("budapest_districts", "budapest-districts", (18.90, 47.33, 19.36, 47.63), 23, precision=4, epsilon=0.00018),
     CityBuildSpec("sf_neighborhoods", "sf-neighborhoods", (-122.55, 37.69, -122.34, 37.85), 37, precision=5, epsilon=0.00008),
-    CityBuildSpec("olsztyn_districts", "olsztyn-districts", (20.36, 53.71, 20.59, 53.84), 17, precision=5, epsilon=0.00010),
+    CityBuildSpec("olsztyn_districts", "olsztyn-districts", (20.36, 53.71, 20.59, 53.84), 23, precision=5, epsilon=0.00010),
 )
 SPEC_BY_SCOPE = {spec.scope: spec for spec in CITY_SPECS}
 
@@ -944,6 +945,49 @@ def build_budapest() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return _match_overpass_relations("budapest_v2", q, enriched_districts, SPEC_BY_SCOPE["budapest_districts"], allow_substring=False)
 
 
+def _epsg2178_to_wgs84(x: float, y: float) -> list[float]:
+    """Convert Poland CS2000 zone 7 (EPSG:2178) easting/northing meters to WGS84 [lon, lat]."""
+    a = 6378137.0
+    f = 1.0 / 298.257222101
+    e2 = 2.0 * f - f * f
+    e4 = e2 * e2
+    e6 = e4 * e2
+    ep2 = e2 / (1.0 - e2)
+    k0 = 0.999923
+    lon0 = math.radians(21.0)
+    fe = 7500000.0
+
+    m = y / k0
+    mu = m / (a * (1.0 - e2 / 4.0 - 3.0 * e4 / 64.0 - 5.0 * e6 / 256.0))
+    e1 = (1.0 - math.sqrt(1.0 - e2)) / (1.0 + math.sqrt(1.0 - e2))
+    phi1 = (
+        mu
+        + (3.0 * e1 / 2.0 - 27.0 * (e1**3) / 32.0) * math.sin(2.0 * mu)
+        + (21.0 * (e1**2) / 16.0 - 55.0 * (e1**4) / 32.0) * math.sin(4.0 * mu)
+        + (151.0 * (e1**3) / 96.0) * math.sin(6.0 * mu)
+        + (1097.0 * (e1**4) / 512.0) * math.sin(8.0 * mu)
+    )
+    sin_p = math.sin(phi1)
+    cos_p = math.cos(phi1)
+    tan_p = math.tan(phi1)
+    n1 = a / math.sqrt(1.0 - e2 * sin_p * sin_p)
+    t1 = tan_p * tan_p
+    c1 = ep2 * cos_p * cos_p
+    r1 = a * (1.0 - e2) / ((1.0 - e2 * sin_p * sin_p) ** 1.5)
+    d = (x - fe) / (n1 * k0)
+    lat = phi1 - (n1 * tan_p / r1) * (
+        d * d / 2.0
+        - (5.0 + 3.0 * t1 + 10.0 * c1 - 4.0 * c1 * c1 - 9.0 * ep2) * (d**4) / 24.0
+        + (61.0 + 90.0 * t1 + 298.0 * c1 + 45.0 * t1 * t1 - 252.0 * ep2 - 3.0 * c1 * c1) * (d**6) / 720.0
+    )
+    lon = lon0 + (
+        d
+        - (1.0 + 2.0 * t1 + c1) * (d**3) / 6.0
+        + (5.0 - 2.0 * c1 + 28.0 * t1 - 3.0 * c1 * c1 + 8.0 * ep2 + 24.0 * t1 * t1) * (d**5) / 120.0
+    ) / cos_p
+    return [math.degrees(lon), math.degrees(lat)]
+
+
 def build_olsztyn() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     osiedla = [
         ("Brzeziny", ["Osiedle Brzeziny"]),
@@ -957,15 +1001,48 @@ def build_olsztyn() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         ("Kortowo", ["Osiedle Kortowo"]),
         ("Kościuszki", ["Osiedle Tadeusza Kościuszki", "Tadeusza Kościuszki", "Osiedle Kościuszki"]),
         ("Likusy", ["Osiedle Likusy"]),
+        ("Mazurskie", ["Osiedle Mazurskie"]),
+        ("Nad Jeziorem Długim", ["Osiedle nad Jeziorem Długim", "Jezioro Długie"]),
+        ("Nagórki", ["Osiedle Nagórki"]),
+        ("Pieczewo", ["Osiedle Pieczewo"]),
         ("Podgrodzie", ["Osiedle Podgrodzie"]),
         ("Podleśna", ["Osiedle Podleśna"]),
+        ("Pojezierze", ["Osiedle Pojezierze"]),
+        ("Redykajny", ["Osiedle Redykajny"]),
         ("Śródmieście", ["Osiedle Śródmieście"]),
         ("Wojska Polskiego", ["Osiedle Wojska Polskiego"]),
         ("Zatorze", ["Osiedle Zatorze"]),
         ("Zielona Górka", ["Osiedle Zielona Górka"]),
     ]
-    q = '[out:json][timeout:120];rel(53.72,20.38,53.83,20.57)["boundary"="administrative"]["admin_level"~"^(9|10)$"];out geom;'
-    return _match_overpass_relations("olsztyn", q, osiedla, SPEC_BY_SCOPE["olsztyn_districts"], allow_substring=False)
+    source_path = Path(os.environ.get("OLSZTYN_MSIPMO_JSON") or (CACHE_DIR / "olsztyn_msipmo.json"))
+    if not source_path.is_file():
+        raise RuntimeError(
+            f"Missing {source_path}; export msipmo_identy_public/MapServer/3 features JSON first"
+        )
+    payload = json.loads(source_path.read_text(encoding="utf-8"))
+    by_norm = {fold_text(name): idx for idx, (name, _) in enumerate(osiedla)}
+    geoms: dict[int, dict[str, Any]] = {}
+    for feat in payload.get("features") or []:
+        attrs = feat.get("attributes") or {}
+        raw_name = str(attrs.get("OSIEDLE") or attrs.get("ID") or "").strip()
+        idx = by_norm.get(fold_text(raw_name))
+        if idx is None:
+            continue
+        rings = []
+        for raw_ring in (feat.get("geometry") or {}).get("rings") or []:
+            wgs_ring = [_epsg2178_to_wgs84(float(pt[0]), float(pt[1])) for pt in raw_ring]
+            if len(wgs_ring) >= 3 and wgs_ring[0] != wgs_ring[-1]:
+                wgs_ring.append(wgs_ring[0])
+            if _ring_signed_area_and_centroid(wgs_ring)[0] < 0:
+                wgs_ring = list(reversed(wgs_ring))
+            if len(wgs_ring) >= 4:
+                rings.append(wgs_ring)
+        if rings:
+            geoms[idx] = {"type": "Polygon", "coordinates": rings}
+    if len(geoms) != len(osiedla):
+        missing = [name for i, (name, _) in enumerate(osiedla) if i not in geoms]
+        raise RuntimeError(f"olsztyn_districts: expected {len(osiedla)} features, got {len(geoms)}, missing={missing}")
+    return _finalize_features(SPEC_BY_SCOPE["olsztyn_districts"], osiedla, geoms)
 
 
 def build_sf() -> tuple[dict[str, Any], list[dict[str, Any]]]:

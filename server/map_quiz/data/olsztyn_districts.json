@@ -7,8 +7,8 @@
       "aliases": [
         "Osiedle Brzeziny"
       ],
-      "latitude": 53.75332,
-      "longitude": 20.47855
+      "latitude": 53.75349,
+      "longitude": 20.47841
     },
     {
       "id": 2,
@@ -16,8 +16,8 @@
       "aliases": [
         "Osiedle Dajtki"
       ],
-      "latitude": 53.76871,
-      "longitude": 20.41989
+      "latitude": 53.76928,
+      "longitude": 20.42248
     },
     {
       "id": 3,
@@ -25,8 +25,8 @@
       "aliases": [
         "Osiedle Generałów"
       ],
-      "latitude": 53.73572,
-      "longitude": 20.47994
+      "latitude": 53.73597,
+      "longitude": 20.4797
     },
     {
       "id": 4,
@@ -34,8 +34,8 @@
       "aliases": [
         "Osiedle Grunwaldzkie"
       ],
-      "latitude": 53.7722,
-      "longitude": 20.46159
+      "latitude": 53.77252,
+      "longitude": 20.46158
     },
     {
       "id": 5,
@@ -43,8 +43,8 @@
       "aliases": [
         "Osiedle Gutkowo"
       ],
-      "latitude": 53.80058,
-      "longitude": 20.40317
+      "latitude": 53.80067,
+      "longitude": 20.40326
     },
     {
       "id": 6,
@@ -52,8 +52,8 @@
       "aliases": [
         "Osiedle Jaroty"
       ],
-      "latitude": 53.74018,
-      "longitude": 20.49802
+      "latitude": 53.74015,
+      "longitude": 20.4981
     },
     {
       "id": 7,
@@ -63,8 +63,8 @@
         "Wojciecha Kętrzyńskiego",
         "Osiedle Wojciecha Kętrzyńskiego"
       ],
-      "latitude": 53.78232,
-      "longitude": 20.52467
+      "latitude": 53.78214,
+      "longitude": 20.52451
     },
     {
       "id": 8,
@@ -72,8 +72,8 @@
       "aliases": [
         "Osiedle Kormoran"
       ],
-      "latitude": 53.76882,
-      "longitude": 20.49784
+      "latitude": 53.76881,
+      "longitude": 20.49802
     },
     {
       "id": 9,
@@ -81,8 +81,8 @@
       "aliases": [
         "Osiedle Kortowo"
       ],
-      "latitude": 53.75256,
-      "longitude": 20.45609
+      "latitude": 53.75293,
+      "longitude": 20.45585
     },
     {
       "id": 10,
@@ -92,8 +92,8 @@
         "Tadeusza Kościuszki",
         "Osiedle Kościuszki"
       ],
-      "latitude": 53.77156,
-      "longitude": 20.48652
+      "latitude": 53.77002,
+      "longitude": 20.4869
     },
     {
       "id": 11,
@@ -101,62 +101,117 @@
       "aliases": [
         "Osiedle Likusy"
       ],
-      "latitude": 53.78885,
-      "longitude": 20.43551
+      "latitude": 53.7886,
+      "longitude": 20.43555
     },
     {
       "id": 12,
+      "name": "Mazurskie",
+      "aliases": [
+        "Osiedle Mazurskie"
+      ],
+      "latitude": 53.76043,
+      "longitude": 20.52452
+    },
+    {
+      "id": 13,
+      "name": "Nad Jeziorem Długim",
+      "aliases": [
+        "Osiedle nad Jeziorem Długim",
+        "Jezioro Długie"
+      ],
+      "latitude": 53.78997,
+      "longitude": 20.45984
+    },
+    {
+      "id": 14,
+      "name": "Nagórki",
+      "aliases": [
+        "Osiedle Nagórki"
+      ],
+      "latitude": 53.75517,
+      "longitude": 20.49477
+    },
+    {
+      "id": 15,
+      "name": "Pieczewo",
+      "aliases": [
+        "Osiedle Pieczewo"
+      ],
+      "latitude": 53.74342,
+      "longitude": 20.51737
+    },
+    {
+      "id": 16,
       "name": "Podgrodzie",
       "aliases": [
         "Osiedle Podgrodzie"
       ],
-      "latitude": 53.76596,
-      "longitude": 20.47216
+      "latitude": 53.76603,
+      "longitude": 20.472
     },
     {
-      "id": 13,
+      "id": 17,
       "name": "Podleśna",
       "aliases": [
         "Osiedle Podleśna"
       ],
-      "latitude": 53.80749,
-      "longitude": 20.50279
+      "latitude": 53.80752,
+      "longitude": 20.50275
     },
     {
-      "id": 14,
+      "id": 18,
+      "name": "Pojezierze",
+      "aliases": [
+        "Osiedle Pojezierze"
+      ],
+      "latitude": 53.77606,
+      "longitude": 20.51158
+    },
+    {
+      "id": 19,
+      "name": "Redykajny",
+      "aliases": [
+        "Osiedle Redykajny"
+      ],
+      "latitude": 53.81185,
+      "longitude": 20.4387
+    },
+    {
+      "id": 20,
       "name": "Śródmieście",
       "aliases": [
         "Osiedle Śródmieście"
       ],
-      "latitude": 53.77777,
-      "longitude": 20.47945
+      "latitude": 53.77778,
+      "longitude": 20.47935
     },
     {
-      "id": 15,
+      "id": 21,
       "name": "Wojska Polskiego",
       "aliases": [
         "Osiedle Wojska Polskiego"
       ],
-      "latitude": 53.8026,
-      "longitude": 20.47353
+      "latitude": 53.80268,
+      "longitude": 20.4735
     },
     {
-      "id": 16,
+      "id": 22,
       "name": "Zatorze",
       "aliases": [
         "Osiedle Zatorze"
       ],
-      "latitude": 53.78811,
-      "longitude": 20.48823
+      "latitude": 53.78817,
+      "longitude": 20.48826
     },
     {
-      "id": 17,
+      "id": 23,
       "name": "Zielona Górka",
       "aliases": [
         "Osiedle Zielona Górka"
       ],
-      "latitude": 53.79576,
-      "longitude": 20.54206
+      "latitude": 53.79559,
+      "longitude": 20.54192
     }
   ]
 }

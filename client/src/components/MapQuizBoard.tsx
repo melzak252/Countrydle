@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { GeoJSON, MapContainer, useMap } from 'react-leaflet';
+import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L, { type PathOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -18,6 +18,54 @@ import MapPaperEdge from './MapPaperEdge';
 import ParchmentWorldBackdrop from './ParchmentWorldBackdrop';
 
 type FeatureLayer = L.Path & { feature?: Feature };
+type MapQuizBasemap = 'satellite' | 'atlas';
+
+const BASEMAP_STORAGE_KEY = 'map_quiz_basemap';
+
+const SATELLITE_STYLES = {
+  available: {
+    color: '#f8fafc',
+    weight: 1.5,
+    opacity: 0.9,
+    fillColor: '#0f172a',
+    fillOpacity: 0.16,
+  } satisfies PathOptions,
+  green: {
+    color: '#dcfce7',
+    weight: 1.8,
+    opacity: 0.95,
+    fillColor: '#16a34a',
+    fillOpacity: 0.56,
+  } satisfies PathOptions,
+  red: {
+    color: '#fee2e2',
+    weight: 1.8,
+    opacity: 0.95,
+    fillColor: '#dc2626',
+    fillOpacity: 0.58,
+  } satisfies PathOptions,
+  correct: {
+    color: '#ffffff',
+    weight: 2.5,
+    opacity: 1,
+    fillColor: '#22c55e',
+    fillOpacity: 0.68,
+  } satisfies PathOptions,
+  hover: {
+    weight: 2.5,
+    color: '#fbbf24',
+    fillColor: '#fbbf24',
+    fillOpacity: 0.30,
+  } satisfies PathOptions,
+};
+
+function readInitialBasemap(): MapQuizBasemap {
+  try {
+    return localStorage.getItem(BASEMAP_STORAGE_KEY) === 'atlas' ? 'atlas' : 'satellite';
+  } catch {
+    return 'satellite';
+  }
+}
 
 interface ScopeMapConfig {
   geojsonUrl: string;
@@ -158,9 +206,19 @@ export default function MapQuizBoard({
   const { data: geoJsonData, error: mapError, retry: retryMap } = useMapData(config.geojsonUrl);
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
+  const [basemap, setBasemap] = useState<MapQuizBasemap>(readInitialBasemap);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const hoverLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
+
+  const handleSelectBasemap = useCallback((next: MapQuizBasemap) => {
+    setBasemap(next);
+    try {
+      localStorage.setItem(BASEMAP_STORAGE_KEY, next);
+    } catch {
+      /* ignore storage failure in private/test environments */
+    }
+  }, []);
 
   const visibleRegionNames = useMemo(() => {
     const names = new Set<string>();
@@ -195,6 +253,7 @@ export default function MapQuizBoard({
     typingSolvedIds,
     typingMissedIds,
     typingHighlightId,
+    basemap,
   });
   useLayoutEffect(() => {
     stateRef.current = {
@@ -208,8 +267,9 @@ export default function MapQuizBoard({
       typingSolvedIds,
       typingMissedIds,
       typingHighlightId,
+      basemap,
     };
-  }, [answers, feedback, isCompleted, disabled, onSelectEntity, visibleRegionNames, hideUnlistedTooltips, typingSolvedIds, typingMissedIds, typingHighlightId]);
+  }, [answers, feedback, isCompleted, disabled, onSelectEntity, visibleRegionNames, hideUnlistedTooltips, typingSolvedIds, typingMissedIds, typingHighlightId, basemap]);
 
   const getStyleFromState = useCallback(
     (
@@ -219,40 +279,49 @@ export default function MapQuizBoard({
       solvedSet?: ReadonlySet<number>,
       missedSet?: ReadonlySet<number>,
       highlightId?: number | null,
+      currentBasemap: MapQuizBasemap = 'satellite',
     ): PathOptions => {
+      const palette =
+        currentBasemap === 'satellite'
+          ? SATELLITE_STYLES
+          : {
+              available: MAP_THEME.countries.available,
+              green: MAP_THEME.countries.markers.green,
+              red: MAP_THEME.countries.markers.red,
+              correct: MAP_THEME.countries.correct,
+            };
+
       const entityId = Number(feature?.properties?.id);
-      if (!Number.isFinite(entityId)) return MAP_THEME.countries.available;
+      if (!Number.isFinite(entityId)) return palette.available;
 
       if (solvedSet !== undefined) {
         if (highlightId !== null && highlightId !== undefined && entityId === highlightId) {
-          return MAP_THEME.countries.correct;
+          return palette.correct;
         }
         if (solvedSet.has(entityId)) {
-          return MAP_THEME.countries.markers.green;
+          return palette.green;
         }
         if (missedSet?.has(entityId)) {
-          return MAP_THEME.countries.markers.red;
+          return palette.red;
         }
-        return MAP_THEME.countries.available;
+        return palette.available;
       }
 
       if (currentFeedback) {
         if (entityId === currentFeedback.targetId) {
-          return MAP_THEME.countries.correct;
+          return palette.correct;
         }
         if (!currentFeedback.correct && entityId === currentFeedback.clickedId) {
-          return MAP_THEME.countries.markers.red;
+          return palette.red;
         }
       }
 
       const prevAnswer = currentAnswers.find((ans) => ans.target_id === entityId);
       if (prevAnswer) {
-        return prevAnswer.correct
-          ? MAP_THEME.countries.markers.green
-          : MAP_THEME.countries.markers.red;
+        return prevAnswer.correct ? palette.green : palette.red;
       }
 
-      return MAP_THEME.countries.available;
+      return palette.available;
     },
     [],
   );
@@ -266,6 +335,7 @@ export default function MapQuizBoard({
         stateRef.current.typingSolvedIds,
         stateRef.current.typingMissedIds,
         stateRef.current.typingHighlightId,
+        stateRef.current.basemap,
       ),
     [getStyleFromState],
   );
@@ -313,7 +383,20 @@ export default function MapQuizBoard({
     };
   }, [map]);
 
-  // Update polygon styles on answer/feedback/typing change
+  useEffect(() => {
+    hoverLayerRef.current?.setStyle(
+      basemap === 'satellite'
+        ? SATELLITE_STYLES.hover
+        : {
+            weight: 2,
+            color: MAP_THEME.controls.strongInk,
+            fillColor: MAP_THEME.controls.ink,
+            fillOpacity: 0.12,
+          },
+    );
+  }, [basemap]);
+
+  // Update polygon styles on answer/feedback/typing/basemap change
   useEffect(() => {
     const group = geoJsonLayerRef.current;
     if (!group) return;
@@ -322,7 +405,7 @@ export default function MapQuizBoard({
       const feature = layer.feature;
       if (!feature) return;
       const entityId = Number(feature.properties?.id);
-      layer.setStyle(getStyleFromState(feature, answers, feedback, typingSolvedIds, typingMissedIds, typingHighlightId));
+      layer.setStyle(getStyleFromState(feature, answers, feedback, typingSolvedIds, typingMissedIds, typingHighlightId, basemap));
 
       if (
         (feedback && (entityId === feedback.targetId || entityId === feedback.clickedId)) ||
@@ -331,7 +414,7 @@ export default function MapQuizBoard({
         layer.bringToFront();
       }
     });
-  }, [answers, feedback, geoJsonData, getStyleFromState, typingSolvedIds, typingMissedIds, typingHighlightId]);
+  }, [answers, feedback, geoJsonData, getStyleFromState, typingSolvedIds, typingMissedIds, typingHighlightId, basemap]);
 
   // Update tooltips: label-free during active rounds, revealed on completed/answered polygons
   useEffect(() => {
@@ -441,7 +524,7 @@ export default function MapQuizBoard({
 
       <MapContainer
         key={scope}
-        className="antique-map-surface"
+        className={basemap === 'satellite' ? undefined : 'antique-map-surface'}
         center={config.center}
         zoom={config.zoom}
         minZoom={config.minZoom}
@@ -449,7 +532,11 @@ export default function MapQuizBoard({
         maxBounds={EARTH_PAN_BOUNDS}
         maxBoundsViscosity={0}
         worldCopyJump={false}
-        style={{ height: '100%', width: '100%', background: MAP_THEME.map.backgroundColor }}
+        style={{
+          height: '100%',
+          width: '100%',
+          background: basemap === 'satellite' ? '#0f172a' : MAP_THEME.map.backgroundColor,
+        }}
         attributionControl={false}
         wheelDebounceTime={40}
         wheelPxPerZoomLevel={60}
@@ -459,7 +546,16 @@ export default function MapQuizBoard({
         ref={setMap}
         renderer={renderer}
       >
-        <ParchmentWorldBackdrop />
+        {basemap === 'satellite' ? (
+          <TileLayer
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            maxNativeZoom={17}
+            maxZoom={18}
+            opacity={0.92}
+          />
+        ) : (
+          <ParchmentWorldBackdrop />
+        )}
 
         <GeoJSON
           key={`${scope}-layer`}
@@ -474,9 +570,51 @@ export default function MapQuizBoard({
           resetSignal={resetSignal}
           highlightEntityId={typingHighlightId ?? (feedback && !feedback.correct ? feedback.targetId : null)}
         />
-        <MapCartographicTexture />
-        <MapPaperEdge bounds={WORLD_SHEET_BOUNDS} />
+        {basemap === 'atlas' && (
+          <>
+            <MapCartographicTexture />
+            <MapPaperEdge bounds={WORLD_SHEET_BOUNDS} />
+          </>
+        )}
       </MapContainer>
+
+      <div className="absolute bottom-3 right-3 z-[600] flex flex-col items-end gap-1">
+        <div
+          role="group"
+          aria-label="Map background style"
+          className="inline-flex border border-app-border/45 bg-app-surface/95 shadow-sm text-[11px] font-mono"
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectBasemap('satellite')}
+            aria-pressed={basemap === 'satellite'}
+            className={`px-2.5 py-1 transition-colors cursor-pointer ${
+              basemap === 'satellite'
+                ? 'bg-app-accent text-white font-semibold'
+                : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
+            }`}
+          >
+            Satellite
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectBasemap('atlas')}
+            aria-pressed={basemap === 'atlas'}
+            className={`px-2.5 py-1 transition-colors cursor-pointer ${
+              basemap === 'atlas'
+                ? 'bg-app-accent text-white font-semibold'
+                : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
+            }`}
+          >
+            Atlas
+          </button>
+        </div>
+        {basemap === 'satellite' && (
+          <span className="rounded bg-black/55 px-1.5 py-0.5 font-mono text-[9px] text-white/80">
+            Imagery © Esri
+          </span>
+        )}
+      </div>
     </div>
   );
 }
