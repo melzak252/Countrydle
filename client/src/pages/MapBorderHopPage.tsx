@@ -307,15 +307,15 @@ export default function MapBorderHopPage() {
     : <ControlledUSStatesMap className={mapClassName} interaction={mapInteraction} hideUnlistedTooltips visibleRegionNames={path} showMapToolbar={false} />;
 
   return (
-    <main className="relative flex h-full min-h-0 flex-1 w-full overflow-hidden bg-app-canvas text-app-text">
-      <section aria-label="Border Hop route map" className="absolute inset-0 z-0 w-full">
+    <main className="relative flex h-full min-h-0 flex-1 w-full flex-col overflow-hidden bg-app-canvas text-app-text">
+      <section aria-label="Border Hop route map" className="absolute inset-0 z-0 w-full max-md:relative max-md:inset-auto max-md:order-2 max-md:flex-1 max-md:min-h-0">
         {mapElement}
       </section>
 
-      <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col justify-between gap-2 px-2 py-2 sm:px-3 sm:py-3">
+      <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col justify-between gap-2 px-2 py-2 sm:px-3 sm:py-3 max-md:contents">
         <header
           aria-label="Border Hop status"
-          className="pointer-events-auto mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-x-4 gap-y-2 border border-app-border/30 bg-app-surface/95 px-3 py-2 shadow-sm sm:px-4 md:grid-cols-[minmax(0,1fr)_auto]"
+          className="pointer-events-auto mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-x-4 gap-y-2 border border-app-border/30 bg-app-surface/95 px-3 py-2 shadow-sm sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] max-md:order-1 max-md:shrink-0 max-md:z-[500]"
         >
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <div className="min-w-0">
@@ -363,7 +363,7 @@ export default function MapBorderHopPage() {
         {challenge && !routeError && (
           <section
             aria-label="Border Hop controls"
-            className="pointer-events-auto mx-auto mt-auto max-h-[45vh] w-full max-w-5xl overflow-y-auto border border-app-border/30 bg-app-surface/95 px-3 py-2.5 shadow-sm sm:px-4 md:max-h-[38vh]"
+            className="pointer-events-auto mx-auto mt-auto max-h-[45vh] w-full max-w-5xl overflow-y-auto border border-app-border/30 bg-app-surface/95 px-3 py-2.5 shadow-sm sm:px-4 md:max-h-[38vh] max-md:order-3 max-md:mt-0 max-md:shrink-0 max-md:z-[500]"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">
@@ -422,7 +422,7 @@ export default function MapBorderHopPage() {
                     placeholder="Type the next bordering region"
                     readOnly={loadingNeighbors || !currentLocation}
                     aria-busy={loadingNeighbors}
-                    className="w-full border border-app-border/35 bg-app-surface px-3 py-2 text-sm text-app-text placeholder:text-app-text-muted focus:border-app-focus focus:outline-none focus:ring-2 focus:ring-app-focus/25 read-only:opacity-60"
+                    className="w-full border border-app-border/35 bg-app-surface px-3 py-2 text-base sm:text-sm text-app-text placeholder:text-app-text-muted focus:border-app-focus focus:outline-none focus:ring-2 focus:ring-app-focus/25 read-only:opacity-60"
                   />
                 </div>
                 <button

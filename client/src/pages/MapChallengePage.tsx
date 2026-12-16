@@ -499,12 +499,12 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
         : undefined;
 
   return (
-    <main className="relative flex h-full min-h-0 flex-1 w-full overflow-hidden bg-app-canvas text-app-text">
-      <section aria-label="Clickable region map" className="absolute inset-0 z-0 w-full">
+    <main className="relative flex h-full min-h-0 flex-1 w-full flex-col overflow-hidden bg-app-canvas text-app-text">
+      <section aria-label="Clickable region map" className="absolute inset-0 z-0 w-full max-md:relative max-md:inset-auto max-md:order-2 max-md:flex-1 max-md:min-h-0">
         {mapElement}
       </section>
 
-      <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col px-2 py-2 sm:px-3 sm:py-3">
+      <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col px-2 py-2 sm:px-3 sm:py-3 max-md:order-1 max-md:h-auto max-md:shrink-0 max-md:p-0">
         <motion.header
           aria-label={`${title} status`}
           animate={
@@ -515,7 +515,7 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
                 : { x: 0, scale: 1 }
           }
           transition={{ duration: 0.34, ease: 'easeOut' }}
-          className={`pointer-events-auto relative mx-auto mt-0 grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 overflow-hidden border bg-app-surface/95 px-3 py-2 shadow-sm transition-colors sm:px-4 md:grid-cols-[auto_minmax(0,1fr)_auto] ${
+          className={`pointer-events-auto relative mx-auto mt-0 grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 overflow-hidden border bg-app-surface/95 px-3 py-2 shadow-sm transition-colors sm:px-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-3 ${
             isIncorrectFeedback
               ? 'border-rose-500/70'
               : isCorrectFeedback
@@ -523,7 +523,7 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
                 : 'border-app-border/30'
           }`}
         >
-          <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-muted">
+          <p className="col-start-1 row-start-1 min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">
             {title}
           </p>
           {target ? (
@@ -533,18 +533,18 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="col-span-2 row-start-2 min-w-0 break-words text-center text-lg font-bold leading-tight text-app-text sm:text-xl md:col-span-1 md:col-start-2 md:row-start-1"
+              className="col-span-2 row-start-2 min-w-0 break-words text-center text-base font-bold leading-snug text-app-text sm:text-lg md:col-span-1 md:col-start-2 md:row-start-1 md:text-xl"
             >
               {target}
             </motion.h1>
           ) : finished ? (
-            <h1 className="col-span-2 row-start-2 text-center text-lg font-bold leading-tight text-app-text sm:text-xl md:col-span-1 md:col-start-2 md:row-start-1">
+            <h1 className="col-span-2 row-start-2 text-center text-base font-bold leading-snug text-app-text sm:text-lg md:col-span-1 md:col-start-2 md:row-start-1 md:text-xl">
               Run complete
             </h1>
           ) : (
             <p
               role="status"
-              className="col-span-2 row-start-2 flex items-center justify-center gap-2 text-sm text-app-text-secondary md:col-span-1 md:col-start-2 md:row-start-1"
+              className="col-span-2 row-start-2 flex items-center justify-center gap-2 text-xs sm:text-sm text-app-text-secondary md:col-span-1 md:col-start-2 md:row-start-1"
             >
               <Loader2 size={15} className="animate-spin" aria-hidden="true" />
               {mode === 'powiaty'
@@ -553,8 +553,8 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             </p>
           )}
 
-          <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-self-end gap-2 md:col-start-3 md:row-start-1">
-            <p className="whitespace-nowrap font-mono text-xs text-app-text sm:text-sm">
+          <div className="contents md:col-start-3 md:row-start-1 md:flex md:min-w-0 md:items-center md:justify-self-end md:gap-2">
+            <p className="col-span-2 row-start-3 text-center whitespace-nowrap font-mono text-[11px] tabular-nums text-app-text sm:text-xs md:text-sm">
               <span className="font-semibold">Score {score}</span>
               <span className="text-app-text-muted"> / {roundCount}</span>
               <span className="text-app-accent font-semibold">
@@ -568,27 +568,29 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
                 </span>
               )}
             </p>
-            {finished && (
+            <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5">
+              {finished && (
+                <button
+                  type="button"
+                  onClick={() => setDashboardOpen(true)}
+                  className="inline-flex h-8 md:h-9 items-center gap-1.5 border border-app-accent/40 bg-app-accent/10 px-2.5 text-xs font-semibold text-app-accent hover:bg-app-accent/15 cursor-pointer"
+                >
+                  <Trophy size={14} aria-hidden="true" />
+                  <span className="hidden sm:inline">Results</span>
+                </button>
+              )}
               <button
+                ref={rulesInfoButton}
                 type="button"
-                onClick={() => setDashboardOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 border border-app-accent/40 bg-app-accent/10 px-2.5 text-xs font-semibold text-app-accent hover:bg-app-accent/15 cursor-pointer"
+                aria-label="Map quiz rules"
+                aria-haspopup="dialog"
+                aria-expanded={rulesOpen}
+                onClick={() => setRulesOpen(true)}
+                className="inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent cursor-pointer"
               >
-                <Trophy size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Results</span>
+                <Info size={16} aria-hidden="true" />
               </button>
-            )}
-            <button
-              ref={rulesInfoButton}
-              type="button"
-              aria-label="Map quiz rules"
-              aria-haspopup="dialog"
-              aria-expanded={rulesOpen}
-              onClick={() => setRulesOpen(true)}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent cursor-pointer"
-            >
-              <Info size={17} aria-hidden="true" />
-            </button>
+            </div>
           </div>
 
           {dailyError && (

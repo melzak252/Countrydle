@@ -213,9 +213,98 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
         .join('')}\nhttps://countrydle.online${gamePath}`
     : undefined;
 
+  const feedbackBanner = (
+    <>
+      {!loading && error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm" role="alert">
+          <p className="text-app-text-secondary">{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadDaily()}
+            className="shrink-0 border border-app-border/35 bg-app-surface px-3 py-1.5 text-app-text hover:bg-app-surface-muted cursor-pointer"
+          >
+            {t('mapQuiz.retryDaily', 'Retry daily run')}
+          </button>
+        </div>
+      )}
+
+      {answerError && (
+        <p className="text-xs sm:text-sm text-rose-700 dark:text-rose-300" role="alert">
+          {answerError}
+        </p>
+      )}
+
+      {submitting && (
+        <p className="text-xs sm:text-sm text-app-text-secondary" role="status">
+          {t('mapQuiz.saving', 'Saving your answer...')}
+        </p>
+      )}
+
+      {isCorrectFeedback && lastResult && (
+        <div role="status" className="flex items-center justify-between gap-2 text-xs sm:text-sm font-medium text-app-accent">
+          <span>
+            {t('mapQuiz.correctBannerPoints', 'Correct! +{{points}} pts ({{name}}). Advancing to next target...', {
+              points: lastResult.points ?? 100,
+              name: lastResult.target_name,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={advancePending}
+            className="shrink-0 border border-app-accent/40 bg-app-accent/10 px-2.5 py-1 text-xs font-semibold text-app-accent hover:bg-app-accent/15 cursor-pointer"
+          >
+            {pendingState?.is_completed
+              ? t('mapQuiz.seeResults', 'See results')
+              : t('mapQuiz.nextRound', 'Next')}
+          </button>
+        </div>
+      )}
+
+      {isIncorrectFeedback && lastResult && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-2 text-xs sm:text-sm font-medium ${
+            isCloseFeedback
+              ? 'text-amber-700 dark:text-amber-300'
+              : 'text-rose-700 dark:text-rose-300'
+          }`}
+        >
+          <span>
+            {isCloseFeedback
+              ? `Close! +${lastResult.points ?? 0} pts (${
+                  lastResult.distance_km != null
+                    ? `${formatDistanceKm(lastResult.distance_km)} km away; `
+                    : ''
+                }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`
+              : `Not quite. +0 pts (${
+                  lastResult.distance_km != null
+                    ? `${formatDistanceKm(lastResult.distance_km)} km away; `
+                    : ''
+                }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`}
+          </span>
+          <button
+            type="button"
+            onClick={advancePending}
+            className={`shrink-0 border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+              isCloseFeedback
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
+                : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15'
+            }`}
+          >
+            {pendingState?.is_completed
+              ? t('mapQuiz.seeResults', 'See results')
+              : t('mapQuiz.nextRound', 'Next')}
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const hasBanner = Boolean((!loading && error) || answerError || submitting || (isCorrectFeedback && lastResult) || (isIncorrectFeedback && lastResult));
+
   return (
-    <main className="relative flex h-full min-h-0 flex-1 w-full overflow-hidden bg-app-canvas text-app-text">
-      <section aria-label="Clickable region map" className="absolute inset-0 z-0 w-full">
+    <main className="relative flex h-full min-h-0 flex-1 w-full flex-col overflow-hidden bg-app-canvas text-app-text">
+      <section aria-label="Clickable region map" className="relative order-2 flex-1 min-h-0 w-full z-0 md:order-none md:absolute md:inset-0">
         <MapQuizBoard
           key={`${scope}-${mapRetryRevision}`}
           scope={scope}
@@ -228,9 +317,25 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
           onRetryMap={handleMapRetry}
           className="h-full w-full rounded-none border-0 shadow-none"
         />
+        {hasBanner && (
+          <div className="pointer-events-auto absolute inset-x-2 top-2 z-[620] overflow-hidden border border-app-border/35 bg-app-surface/95 px-3 py-2 shadow-md md:hidden">
+            {feedbackBanner}
+            {(isCorrectFeedback || isIncorrectFeedback) && (
+              <motion.div
+                key={`mob-${feedback?.targetId ?? 'done'}-${round}-${isCorrectFeedback ? 'ok' : 'err'}`}
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: FEEDBACK_DURATION_MS / 1000, ease: 'linear' }}
+                style={{ transformOrigin: 'left center' }}
+                className={`absolute bottom-0 left-0 right-0 h-0.5 ${isIncorrectFeedback ? 'bg-rose-500' : 'bg-app-accent'}`}
+                aria-hidden="true"
+              />
+            )}
+          </div>
+        )}
       </section>
 
-      <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col px-2 py-2 sm:px-3 sm:py-3">
+      <div className="relative order-1 z-[500] shrink-0 w-full md:order-none md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:px-3 md:py-3">
         <motion.header
           aria-label={`${scopeTitle} status`}
           animate={
@@ -241,7 +346,7 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                 : { x: 0, scale: 1 }
           }
           transition={{ duration: 0.34, ease: 'easeOut' }}
-          className={`pointer-events-auto relative mx-auto mt-0 grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 overflow-hidden border bg-app-surface/95 px-3 py-2 shadow-sm transition-colors sm:px-4 md:grid-cols-[auto_minmax(0,1fr)_auto] ${
+          className={`pointer-events-auto relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 overflow-hidden border-b bg-app-surface/95 px-2.5 py-1.5 shadow-sm transition-colors md:mx-auto md:max-w-5xl md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-3 md:border md:px-4 md:py-2 ${
             isIncorrectFeedback
               ? 'border-rose-500/70'
               : isCorrectFeedback
@@ -249,11 +354,11 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
                 : 'border-app-border/30'
           }`}
         >
-          <div className="min-w-0 flex items-center gap-2">
-            <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-muted">
+          <div className="col-start-1 row-start-1 min-w-0 flex items-center gap-2">
+            <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">
               {scopeTitle}
             </p>
-            <div className="inline-flex shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
+            <div className="hidden md:inline-flex shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
               <span className="px-2 py-0.5 bg-app-accent text-white font-semibold">Click</span>
               <Link
                 to={`${gamePath}/type`}
@@ -271,7 +376,7 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="col-span-2 row-start-2 min-w-0 break-words text-center text-lg font-bold leading-tight text-app-text sm:text-xl md:col-span-1 md:col-start-2 md:row-start-1"
+              className="col-span-2 row-start-2 min-w-0 break-words text-center text-base font-bold leading-snug text-app-text sm:text-lg md:col-span-1 md:col-start-2 md:row-start-1 md:text-xl"
             >
               <span className="font-normal text-app-text-secondary">
                 {t('mapQuiz.findPrefix', 'Find:')}{' '}
@@ -279,21 +384,21 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
               {targetName}
             </motion.h1>
           ) : finished ? (
-            <h1 className="col-span-2 row-start-2 text-center text-lg font-bold leading-tight text-app-text sm:text-xl md:col-span-1 md:col-start-2 md:row-start-1">
+            <h1 className="col-span-2 row-start-2 text-center text-base font-bold leading-snug text-app-text sm:text-lg md:col-span-1 md:col-start-2 md:row-start-1 md:text-xl">
               {t('mapQuiz.runComplete', 'Run complete')}
             </h1>
           ) : (
             <p
               role="status"
-              className="col-span-2 row-start-2 flex items-center justify-center gap-2 text-sm text-app-text-secondary md:col-span-1 md:col-start-2 md:row-start-1"
+              className="col-span-2 row-start-2 flex items-center justify-center gap-2 text-xs sm:text-sm text-app-text-secondary md:col-span-1 md:col-start-2 md:row-start-1"
             >
               <Loader2 size={15} className="animate-spin" aria-hidden="true" />
               {t('mapQuiz.loading', 'Loading today’s map quiz...')}
             </p>
           )}
 
-          <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-self-end gap-2 md:col-start-3 md:row-start-1">
-            <p className="whitespace-nowrap font-mono text-xs text-app-text sm:text-sm">
+          <div className="contents md:col-start-3 md:row-start-1 md:flex md:min-w-0 md:items-center md:justify-self-end md:gap-2">
+            <p className="col-span-2 row-start-3 text-center whitespace-nowrap font-mono text-[11px] tabular-nums text-app-text sm:text-xs md:text-sm">
               <span className="font-semibold">
                 {t('mapQuiz.scoreLabel', 'Score')} {score}
               </span>
@@ -310,120 +415,55 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
               )}
             </p>
 
-            {finished && (
+            <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1 sm:gap-1.5">
+              <div className="inline-flex md:hidden shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
+                <span className="px-1.5 py-1 bg-app-accent text-white font-semibold">Click</span>
+                <Link
+                  to={`${gamePath}/type`}
+                  className="px-1.5 py-1 text-app-text-secondary hover:text-app-text hover:bg-app-surface transition-colors"
+                >
+                  Type
+                </Link>
+              </div>
+
+              {finished && (
+                <button
+                  type="button"
+                  onClick={() => setDashboardOpen(true)}
+                  className="inline-flex h-8 md:h-9 items-center gap-1 border border-app-accent/40 bg-app-accent/10 px-2 md:px-2.5 text-xs font-semibold text-app-accent hover:bg-app-accent/15 cursor-pointer"
+                >
+                  <Trophy size={14} aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('mapQuiz.viewResults', 'Results')}</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setDashboardOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 border border-app-accent/40 bg-app-accent/10 px-2.5 text-xs font-semibold text-app-accent hover:bg-app-accent/15 cursor-pointer"
+                onClick={() => setResetSignal((n) => n + 1)}
+                aria-label={t('mapQuiz.resetView', 'Reset map view')}
+                title={t('mapQuiz.resetView', 'Reset map view')}
+                className="inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent cursor-pointer"
               >
-                <Trophy size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">{t('mapQuiz.viewResults', 'Results')}</span>
+                <RotateCcw size={15} aria-hidden="true" />
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => setResetSignal((n) => n + 1)}
-              aria-label={t('mapQuiz.resetView', 'Reset map view')}
-              title={t('mapQuiz.resetView', 'Reset map view')}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent cursor-pointer"
-            >
-              <RotateCcw size={16} aria-hidden="true" />
-            </button>
-
-            <button
-              ref={rulesInfoButton}
-              type="button"
-              aria-label={t('mapQuiz.rulesAria', 'Map quiz rules')}
-              aria-haspopup="dialog"
-              aria-expanded={rulesOpen}
-              onClick={() => setRulesOpen(true)}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent cursor-pointer"
-            >
-              <Info size={17} aria-hidden="true" />
-            </button>
+              <button
+                ref={rulesInfoButton}
+                type="button"
+                aria-label={t('mapQuiz.rulesAria', 'Map quiz rules')}
+                aria-haspopup="dialog"
+                aria-expanded={rulesOpen}
+                onClick={() => setRulesOpen(true)}
+                className="inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent cursor-pointer"
+              >
+                <Info size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          {!loading && error && (
-            <div className="col-span-full flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
-              <p className="text-app-text-secondary">{error}</p>
-              <button
-                type="button"
-                onClick={() => void loadDaily()}
-                className="shrink-0 border border-app-border/35 bg-app-surface px-3 py-1.5 text-app-text hover:bg-app-surface-muted cursor-pointer"
-              >
-                {t('mapQuiz.retryDaily', 'Retry daily run')}
-              </button>
-            </div>
-          )}
-
-          {answerError && (
-            <p className="col-span-full text-sm text-rose-700 dark:text-rose-300" role="alert">
-              {answerError}
-            </p>
-          )}
-
-          {submitting && (
-            <p className="col-span-full text-sm text-app-text-secondary" role="status">
-              {t('mapQuiz.saving', 'Saving your answer...')}
-            </p>
-          )}
-
-          {isCorrectFeedback && lastResult && (
-            <div role="status" className="col-span-full flex items-center justify-between gap-3 text-sm font-medium text-app-accent">
-              <span>
-                {t('mapQuiz.correctBannerPoints', 'Correct! +{{points}} pts ({{name}}). Advancing to next target...', {
-                  points: lastResult.points ?? 100,
-                  name: lastResult.target_name,
-                })}
-              </span>
-              <button
-                type="button"
-                onClick={advancePending}
-                className="shrink-0 border border-app-accent/40 bg-app-accent/10 px-2.5 py-0.5 text-xs font-semibold text-app-accent hover:bg-app-accent/15 cursor-pointer"
-              >
-                {pendingState?.is_completed
-                  ? t('mapQuiz.seeResults', 'See results')
-                  : t('mapQuiz.nextRound', 'Next')}
-              </button>
-            </div>
-          )}
-
-          {isIncorrectFeedback && lastResult && (
-            <div
-              role="status"
-              className={`col-span-full flex items-center justify-between gap-3 text-sm font-medium ${
-                isCloseFeedback
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              <span>
-                {isCloseFeedback
-                  ? `Close! +${lastResult.points ?? 0} pts (${
-                      lastResult.distance_km != null
-                        ? `${formatDistanceKm(lastResult.distance_km)} km away; `
-                        : ''
-                    }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`
-                  : `Not quite. +0 pts (${
-                      lastResult.distance_km != null
-                        ? `${formatDistanceKm(lastResult.distance_km)} km away; `
-                        : ''
-                    }you clicked ${lastResult.clicked_name}). ${lastResult.target_name} is highlighted in green. Advancing to next target...`}
-              </span>
-              <button
-                type="button"
-                onClick={advancePending}
-                className={`shrink-0 border px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
-                  isCloseFeedback
-                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
-                    : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15'
-                }`}
-              >
-                {pendingState?.is_completed
-                  ? t('mapQuiz.seeResults', 'See results')
-                  : t('mapQuiz.nextRound', 'Next')}
-              </button>
+          {hasBanner && (
+            <div className="hidden md:block col-span-full">
+              {feedbackBanner}
             </div>
           )}
 
@@ -434,7 +474,7 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
               animate={{ scaleX: 0 }}
               transition={{ duration: FEEDBACK_DURATION_MS / 1000, ease: 'linear' }}
               style={{ transformOrigin: 'left center' }}
-              className={`absolute bottom-0 left-0 right-0 h-0.5 ${isIncorrectFeedback ? 'bg-rose-500' : 'bg-app-accent'}`}
+              className={`hidden md:block absolute bottom-0 left-0 right-0 h-0.5 ${isIncorrectFeedback ? 'bg-rose-500' : 'bg-app-accent'}`}
               aria-hidden="true"
             />
           )}

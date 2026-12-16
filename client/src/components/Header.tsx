@@ -139,12 +139,12 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-[1001] shrink-0 border-b border-app-border/10 bg-app-surface text-app-text">
-      <div className="mx-auto flex h-14 xl:h-20 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex h-12 md:h-14 xl:h-20 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
 
         {/* Brand */}
-        <Link ref={homeLinkRef} to="/" onClick={() => closeMenu()} className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label="Countrydle">
-          <CountrydleLogo size={32} />
-          <span className="text-xl font-semibold tracking-tight text-app-text">
+        <Link ref={homeLinkRef} to="/" onClick={() => closeMenu()} className="flex min-h-11 shrink-0 items-center gap-2" aria-label="Countrydle">
+          <CountrydleLogo size={28} />
+          <span className="text-lg md:text-xl font-semibold tracking-tight text-app-text">
             Countrydle<span className="text-app-accent">.</span>
           </span>
         </Link>
@@ -313,7 +313,7 @@ export default function Header() {
           ref={dialogRef}
           id="mobile-navigation"
           aria-labelledby="mobile-navigation-title"
-          className="fixed bottom-0 left-auto right-0 top-14 m-0 h-[calc(100dvh-3.5rem)] max-h-none w-full max-w-md flex-col border-0 border-l border-app-border/10 bg-app-surface p-0 text-app-text shadow-xl open:flex backdrop:bg-black/25"
+          className="fixed bottom-0 left-auto right-0 top-12 md:top-14 m-0 h-[calc(100dvh-3rem)] md:h-[calc(100dvh-3.5rem)] max-h-none w-full max-w-md flex-col border-0 border-l border-app-border/10 bg-app-surface p-0 text-app-text shadow-xl open:flex backdrop:bg-black/25"
           onCancel={(event) => {
             event.preventDefault();
             closeMenu();

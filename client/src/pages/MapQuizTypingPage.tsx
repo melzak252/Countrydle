@@ -241,9 +241,60 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
       .filter((e): e is MapQuizEntity => Boolean(e));
   }, [isTerminal, entities, solvedIds, solvedOrder, typingIndex]);
 
+  const toastElement = toast ? (
+    <p
+      role="status"
+      className={`text-xs font-medium ${
+        toast.kind === 'matched'
+          ? 'text-app-accent'
+          : toast.kind === 'already'
+            ? 'text-amber-700 dark:text-amber-300'
+            : 'text-rose-700 dark:text-rose-300'
+      }`}
+    >
+      {toast.kind === 'matched'
+        ? `✓ ${toast.name}`
+        : toast.kind === 'already'
+          ? `Already found: ${toast.name}`
+          : `No match for “${toast.text}”`}
+    </p>
+  ) : null;
+
+  const foundListElement = listOpen && sortedEntities.length > 0 ? (
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
+      {sortedEntities.map((ent) => {
+        const isSolved = solvedIds.has(ent.id);
+        return (
+          <button
+            key={ent.id}
+            type="button"
+            onClick={() => {
+              setHighlightId(ent.id);
+              if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                setListOpen(false);
+              }
+            }}
+            className={`flex items-center gap-1.5 truncate border px-2 py-1.5 sm:py-1 text-left text-xs cursor-pointer ${
+              isSolved
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-app-text'
+                : 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+            }`}
+          >
+            {isSolved ? (
+              <Check size={12} className="shrink-0 text-emerald-500" />
+            ) : (
+              <X size={12} className="shrink-0 text-rose-500" />
+            )}
+            <span className="truncate">{ent.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
   return (
-    <main className="relative flex h-full min-h-0 flex-1 w-full overflow-hidden bg-app-canvas text-app-text">
-      <section aria-label="Fill the map quiz" className="absolute inset-0 z-0 w-full">
+    <main className="relative flex h-full min-h-0 flex-1 w-full flex-col overflow-hidden bg-app-canvas text-app-text">
+      <section aria-label="Fill the map quiz" className="relative order-2 flex-1 min-h-0 w-full z-0 md:order-none md:absolute md:inset-0">
         <MapQuizBoard
           key={`${scope}-type-${mapRetryRevision}`}
           scope={scope}
@@ -259,19 +310,33 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
           onRetryMap={() => setMapRetryRevision((n) => n + 1)}
           className="h-full w-full rounded-none border-0 shadow-none"
         />
+
+        {toastElement && (
+          <div className="pointer-events-none absolute inset-x-2 top-2 z-[620] flex justify-center md:hidden">
+            <div className="border border-app-border/35 bg-app-surface/95 px-3 py-1.5 shadow-md">
+              {toastElement}
+            </div>
+          </div>
+        )}
+
+        {foundListElement && (
+          <div className="pointer-events-auto absolute inset-x-2 top-2 z-[630] max-h-[45vh] overflow-y-auto border border-app-border/40 bg-app-surface/95 p-2.5 shadow-lg md:hidden">
+            {foundListElement}
+          </div>
+        )}
       </section>
 
-      <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col justify-between px-2 py-2 sm:px-3 sm:py-3">
+      <div className="relative order-1 z-[500] shrink-0 w-full md:order-none md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:px-3 md:py-3">
         <header
           aria-label={`${entry.title} typing controls`}
-          className="pointer-events-auto relative mx-auto w-full max-w-5xl border border-app-border/35 bg-app-surface/95 px-3 py-2.5 shadow-sm sm:px-4"
+          className="pointer-events-auto relative w-full border-b border-app-border/35 bg-app-surface/95 px-2.5 py-2 shadow-sm md:mx-auto md:max-w-5xl md:border md:px-4 md:py-2.5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             <div className="min-w-0 flex items-center gap-2">
-              <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-muted">
+              <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">
                 {entry.title}
               </p>
-              <div className="inline-flex shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
+              <div className="hidden sm:inline-flex shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
                 <Link
                   to={entry.path}
                   className="px-2 py-0.5 text-app-text-secondary hover:text-app-text hover:bg-app-surface transition-colors"
@@ -284,13 +349,74 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="whitespace-nowrap font-mono text-xs sm:text-sm">
-                <span className="font-semibold text-app-accent">{solvedCount}</span>
-                <span className="text-app-text-muted"> / {totalCount}</span>
-                <span className="text-app-text-secondary"> ({pct}%)</span>
-                <span className="ml-2 text-app-text">{formatQuizDuration(elapsedSeconds)}</span>
-              </p>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              <div className="inline-flex sm:hidden shrink-0 border border-app-border/40 bg-app-surface-muted/60 text-[10px] font-mono uppercase">
+                <Link
+                  to={entry.path}
+                  className="px-1.5 py-1 text-app-text-secondary hover:text-app-text hover:bg-app-surface transition-colors"
+                >
+                  Click
+                </Link>
+                <span className="px-1.5 py-1 bg-app-accent text-white font-semibold">
+                  Type
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setListOpen((o) => !o)}
+                aria-expanded={listOpen}
+                className="inline-flex h-8 items-center gap-1 border border-app-border/40 px-2 font-mono text-[11px] tabular-nums text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer sm:text-xs"
+              >
+                <span>
+                  <span className="font-semibold text-app-accent">{solvedCount}</span>
+                  <span className="text-app-text-muted">/{totalCount}</span>
+                  <span className="hidden sm:inline"> ({pct}%)</span>
+                </span>
+                {listOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+              </button>
+
+              <button
+                type="button"
+                aria-label="Quiz rules and languages"
+                onClick={() => setRulesOpen(true)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
+              >
+                <Info size={16} />
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-1.5 flex items-center gap-1.5 sm:mt-2 sm:gap-2">
+            <div className="relative min-w-0 flex-1">
+              <input
+                ref={inputRef}
+                type="text"
+                value={inputVal}
+                disabled={loading || loadError || isTerminal}
+                onChange={(e) => handleInputChange(e.target.value)}
+                aria-label={`Type ${entry.entityLabel.toLowerCase()} in English, local language, or plain Latin`}
+                placeholder={
+                  isCompleted
+                    ? `All ${totalCount} named in ${formatQuizDuration(elapsedSeconds)}!`
+                    : isGivenUp
+                      ? `Finished ${solvedCount} / ${totalCount} (${pct}%)`
+                      : `Type ${entry.entityLabel.toLowerCase()}…`
+                }
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                className="h-9 w-full min-w-0 border border-app-border/45 bg-app-canvas px-2.5 text-base sm:text-sm text-app-text placeholder:text-app-text-muted focus:border-app-accent focus:outline-none disabled:opacity-65"
+              />
+              {loading && (
+                <Loader2 size={15} className="absolute right-2.5 top-2.5 animate-spin text-app-text-muted" />
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              <span className="whitespace-nowrap font-mono text-xs tabular-nums text-app-text px-0.5 sm:px-1">
+                {formatQuizDuration(elapsedSeconds)}
+              </span>
 
               {!isTerminal && (
                 <>
@@ -307,7 +433,7 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
                     }}
                     title={isRunning && !isPaused ? 'Pause' : 'Resume'}
                     aria-label={isRunning && !isPaused ? 'Pause timer' : 'Start or resume timer'}
-                    className="inline-flex h-8 w-8 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
+                    className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
                   >
                     {isRunning && !isPaused ? <Pause size={15} /> : <Play size={15} />}
                   </button>
@@ -315,9 +441,11 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
                     type="button"
                     onClick={handleGiveUp}
                     disabled={loading || entities.length === 0}
-                    className="inline-flex h-8 items-center gap-1 border border-rose-500/40 px-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"
+                    title="Give Up"
+                    aria-label="Give up"
+                    className="inline-flex h-9 w-9 sm:h-8 sm:w-auto items-center justify-center gap-1 border border-rose-500/40 sm:px-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"
                   >
-                    <Flag size={13} />
+                    <Flag size={14} />
                     <span className="hidden sm:inline">Give Up</span>
                   </button>
                 </>
@@ -328,87 +456,26 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
                 onClick={handleReset}
                 title="Restart"
                 aria-label="Restart typing quiz"
-                className="inline-flex h-8 w-8 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
+                className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
               >
                 <RotateCcw size={15} />
               </button>
-
-              <button
-                type="button"
-                onClick={() => setListOpen((o) => !o)}
-                className="inline-flex h-8 items-center gap-1 border border-app-border/40 px-2 text-xs text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
-              >
-                <span>{isTerminal ? 'All regions' : `Found (${solvedCount})`}</span>
-                {listOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-
-              <button
-                type="button"
-                aria-label="Quiz rules and languages"
-                onClick={() => setRulesOpen(true)}
-                className="inline-flex h-8 w-8 items-center justify-center border border-app-border/40 text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
-              >
-                <Info size={16} />
-              </button>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <input
-                ref={inputRef}
-                type="text"
-                value={inputVal}
-                disabled={loading || loadError || isTerminal}
-                onChange={(e) => handleInputChange(e.target.value)}
-                placeholder={
-                  isCompleted
-                    ? `All ${totalCount} ${entry.entityLabel.toLowerCase()}s named in ${formatQuizDuration(elapsedSeconds)}!`
-                    : isGivenUp
-                      ? `Finished ${solvedCount} / ${totalCount} (${pct}%) · Hover red regions on map`
-                      : `Type ${entry.entityLabel.toLowerCase()} in English, local language, or plain Latin...`
-                }
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                className="w-full border border-app-border/45 bg-app-canvas px-3 py-1.5 text-sm text-app-text placeholder:text-app-text-muted focus:border-app-accent focus:outline-none disabled:opacity-65"
-              />
-              {loading && (
-                <Loader2 size={15} className="absolute right-2.5 top-2.5 animate-spin text-app-text-muted" />
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-mono text-[11px] text-app-text-muted">
-                {entry.acceptedLanguages}
-              </span>
-              {best && (
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-app-accent">
-                  <Trophy size={12} />
-                  Best: {best.score}/{best.total} ({formatQuizDuration(best.bestSeconds)})
-                </span>
-              )}
             </div>
           </form>
 
-          {toast && (
-            <p
-              role="status"
-              className={`mt-1.5 text-xs font-medium ${
-                toast.kind === 'matched'
-                  ? 'text-app-accent'
-                  : toast.kind === 'already'
-                    ? 'text-amber-700 dark:text-amber-300'
-                    : 'text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              {toast.kind === 'matched'
-                ? `✓ ${toast.name}`
-                : toast.kind === 'already'
-                  ? `Already found: ${toast.name}`
-                  : `No match for “${toast.text}”`}
-            </p>
-          )}
+          <div className="mt-1.5 hidden sm:flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-mono text-[11px] text-app-text-muted">
+              {entry.acceptedLanguages}
+            </span>
+            {best && (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-app-accent">
+                <Trophy size={12} />
+                Best: {best.score}/{best.total} ({formatQuizDuration(best.bestSeconds)})
+              </span>
+            )}
+          </div>
+
+          {toastElement && <div className="hidden md:block mt-1.5">{toastElement}</div>}
 
           {loadError && (
             <div className="mt-2 flex items-center justify-between text-xs text-rose-600 dark:text-rose-300">
@@ -423,32 +490,9 @@ export default function MapQuizTypingPage({ scope }: { scope: MapQuizScope }) {
             </div>
           )}
 
-          {listOpen && sortedEntities.length > 0 && (
-            <div className="mt-2 max-h-48 overflow-y-auto border-t border-app-border/30 pt-2">
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
-                {sortedEntities.map((ent) => {
-                  const isSolved = solvedIds.has(ent.id);
-                  return (
-                    <button
-                      key={ent.id}
-                      type="button"
-                      onClick={() => setHighlightId(ent.id)}
-                      className={`flex items-center gap-1.5 truncate border px-2 py-1 text-left text-xs cursor-pointer ${
-                        isSolved
-                          ? 'border-emerald-500/35 bg-emerald-500/10 text-app-text'
-                          : 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                      }`}
-                    >
-                      {isSolved ? (
-                        <Check size={12} className="shrink-0 text-emerald-500" />
-                      ) : (
-                        <X size={12} className="shrink-0 text-rose-500" />
-                      )}
-                      <span className="truncate">{ent.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          {foundListElement && (
+            <div className="hidden md:block mt-2 max-h-48 overflow-y-auto border-t border-app-border/30 pt-2">
+              {foundListElement}
             </div>
           )}
         </header>

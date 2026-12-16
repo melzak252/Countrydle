@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet';
+import { GeoJSON, MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L, { type PathOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -220,9 +220,10 @@ function MapBoundsController({
     if (!geoJsonData) return;
     const bounds = L.geoJSON(geoJsonData).getBounds();
     if (bounds.isValid()) {
+      const mobile = typeof window !== 'undefined' && window.innerWidth < 768;
       map.fitBounds(bounds, {
-        paddingTopLeft: [24, 96],
-        paddingBottomRight: [24, 24],
+        paddingTopLeft: mobile ? [16, 16] : [24, 96],
+        paddingBottomRight: mobile ? [16, 56] : [24, 36],
         animate: false,
       });
     }
@@ -664,6 +665,7 @@ export default function MapQuizBoard({
                 : MAP_THEME.map.backgroundColor,
         }}
         attributionControl={false}
+        zoomControl={false}
         wheelDebounceTime={40}
         wheelPxPerZoomLevel={60}
         zoomSnap={0}
@@ -709,6 +711,7 @@ export default function MapQuizBoard({
           resetSignal={resetSignal}
           highlightEntityId={typingHighlightId ?? (feedback && !feedback.correct ? feedback.targetId : null)}
         />
+        <ZoomControl position="bottomleft" />
         {basemap === 'atlas' && (
           <>
             <MapCartographicTexture />
@@ -717,17 +720,17 @@ export default function MapQuizBoard({
         )}
       </MapContainer>
 
-      <div className="absolute bottom-3 right-3 z-[600] flex flex-col items-end gap-1">
+      <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 z-[600] flex flex-col items-end gap-1">
         <div
           role="group"
           aria-label="Map background style"
-          className="inline-flex border border-app-border/45 bg-app-surface/95 shadow-sm text-[11px] font-mono"
+          className="inline-flex border border-app-border/45 bg-app-surface/95 shadow-sm text-[10px] sm:text-[11px] font-mono"
         >
           <button
             type="button"
             onClick={() => handleSelectBasemap('map')}
             aria-pressed={basemap === 'map'}
-            className={`px-2.5 py-1 transition-colors cursor-pointer ${
+            className={`px-2 py-1 sm:px-2.5 transition-colors cursor-pointer ${
               basemap === 'map'
                 ? 'bg-app-accent text-white font-semibold'
                 : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -739,7 +742,7 @@ export default function MapQuizBoard({
             type="button"
             onClick={() => handleSelectBasemap('satellite')}
             aria-pressed={basemap === 'satellite'}
-            className={`px-2.5 py-1 transition-colors cursor-pointer ${
+            className={`px-2 py-1 sm:px-2.5 transition-colors cursor-pointer ${
               basemap === 'satellite'
                 ? 'bg-app-accent text-white font-semibold'
                 : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -751,7 +754,7 @@ export default function MapQuizBoard({
             type="button"
             onClick={() => handleSelectBasemap('atlas')}
             aria-pressed={basemap === 'atlas'}
-            className={`px-2.5 py-1 transition-colors cursor-pointer ${
+            className={`px-2 py-1 sm:px-2.5 transition-colors cursor-pointer ${
               basemap === 'atlas'
                 ? 'bg-app-accent text-white font-semibold'
                 : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -761,7 +764,7 @@ export default function MapQuizBoard({
           </button>
         </div>
         {basemap === 'map' && (
-          <span className="rounded bg-app-surface/90 px-1.5 py-0.5 font-mono text-[9px] text-app-text-secondary border border-app-border/25">
+          <span className="max-w-[calc(100vw-5.5rem)] truncate rounded bg-app-surface/90 px-1.5 py-0.5 font-mono text-[8.5px] sm:text-[9px] text-app-text-secondary border border-app-border/25">
             ©{' '}
             <a
               href="https://www.openstreetmap.org/copyright"
@@ -783,7 +786,7 @@ export default function MapQuizBoard({
           </span>
         )}
         {basemap === 'satellite' && (
-          <span className="rounded bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-white/85">
+          <span className="max-w-[calc(100vw-5.5rem)] truncate rounded bg-black/60 px-1.5 py-0.5 font-mono text-[8.5px] sm:text-[9px] text-white/85">
             <a
               href="https://s2maps.eu"
               target="_blank"
