@@ -7,6 +7,12 @@ export function getCachedMapData(url: string): FeatureCollection | undefined {
   return dataCache.get(url);
 }
 
+function versionedGeoJsonUrl(url: string): string {
+  if (typeof __APP_VERSION__ !== 'string' || !__APP_VERSION__) return url;
+  if (!url.endsWith('.geojson') || url.includes('?')) return url;
+  return `${url}?v=${encodeURIComponent(__APP_VERSION__)}`;
+}
+
 // Share both parsed geometry and in-flight requests across routes and StrictMode mounts.
 export function loadMapData(url: string): Promise<FeatureCollection> {
   const cached = dataCache.get(url);
@@ -14,7 +20,7 @@ export function loadMapData(url: string): Promise<FeatureCollection> {
   const pending = pendingRequests.get(url);
   if (pending) return pending;
 
-  const request = fetch(url)
+  const request = fetch(versionedGeoJsonUrl(url))
     .then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status} loading ${url}`);
       return response.json() as Promise<FeatureCollection>;

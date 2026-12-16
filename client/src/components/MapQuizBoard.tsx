@@ -22,13 +22,21 @@ type MapQuizBasemap = 'satellite' | 'atlas';
 
 const BASEMAP_STORAGE_KEY = 'map_quiz_basemap';
 
+const ATLAS_HOVER_STYLE: PathOptions = {
+  weight: 3.4,
+  color: MAP_THEME.controls.strongInk,
+  opacity: 1,
+  fillColor: MAP_THEME.controls.ink,
+  fillOpacity: 0.14,
+};
+
 const SATELLITE_STYLES = {
   available: {
-    color: '#f8fafc',
-    weight: 1.5,
-    opacity: 0.9,
+    color: '#ffffff',
+    weight: 1.7,
+    opacity: 0.88,
     fillColor: '#0f172a',
-    fillOpacity: 0.16,
+    fillOpacity: 0.14,
   } satisfies PathOptions,
   green: {
     color: '#dcfce7',
@@ -52,10 +60,11 @@ const SATELLITE_STYLES = {
     fillOpacity: 0.68,
   } satisfies PathOptions,
   hover: {
-    weight: 2.5,
-    color: '#fbbf24',
+    weight: 3.8,
+    color: '#ffffff',
+    opacity: 1,
     fillColor: '#fbbf24',
-    fillOpacity: 0.30,
+    fillOpacity: 0.22,
   } satisfies PathOptions,
 };
 
@@ -340,19 +349,19 @@ export default function MapQuizBoard({
     [getStyleFromState],
   );
 
-  // Separate SVG hover overlay matching PowiatyMap and USStatesMap
+  // Separate SVG hover overlay on its own pane above regions so hovering thickens borders visibly
   useEffect(() => {
     if (!map) return;
-    const hoverRenderer = L.svg({ padding: 0.5 });
+    const hoverPane = map.getPane('map-quiz-hover') ?? map.createPane('map-quiz-hover');
+    hoverPane.style.zIndex = '450';
+    hoverPane.style.pointerEvents = 'none';
+
+    const hoverRenderer = L.svg({ padding: 0.5, pane: 'map-quiz-hover' });
     const hoverLayer = L.geoJSON(undefined, {
+      pane: 'map-quiz-hover',
       renderer: hoverRenderer,
       interactive: false,
-      style: {
-        weight: 2,
-        color: MAP_THEME.controls.strongInk,
-        fillColor: MAP_THEME.controls.ink,
-        fillOpacity: 0.12,
-      },
+      style: () => (stateRef.current.basemap === 'satellite' ? SATELLITE_STYLES.hover : ATLAS_HOVER_STYLE),
     } as L.GeoJSONOptions & { renderer: L.Renderer }).addTo(map);
     hoverLayerRef.current = hoverLayer;
 
@@ -384,15 +393,8 @@ export default function MapQuizBoard({
   }, [map]);
 
   useEffect(() => {
-    hoverLayerRef.current?.setStyle(
-      basemap === 'satellite'
-        ? SATELLITE_STYLES.hover
-        : {
-            weight: 2,
-            color: MAP_THEME.controls.strongInk,
-            fillColor: MAP_THEME.controls.ink,
-            fillOpacity: 0.12,
-          },
+    hoverLayerRef.current?.setStyle(() =>
+      basemap === 'satellite' ? SATELLITE_STYLES.hover : ATLAS_HOVER_STYLE,
     );
   }, [basemap]);
 
