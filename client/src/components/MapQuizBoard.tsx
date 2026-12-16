@@ -12,6 +12,7 @@ import { bindRegionTooltip, restoreRegionTooltip } from '../lib/mapRegionTooltip
 import { MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
 import { EARTH_PAN_BOUNDS, WORLD_SHEET_BOUNDS } from '../lib/mapBounds';
 import { MAP_QUIZ_BY_SCOPE } from '../lib/mapQuizCatalog';
+import { useThemeStore } from '../stores/themeStore';
 import MapLoading from './MapLoading';
 import MapCartographicTexture from './MapCartographicTexture';
 import MapPaperEdge from './MapPaperEdge';
@@ -68,6 +69,44 @@ const STREET_MAP_STYLES = {
   } satisfies PathOptions,
 };
 
+const DARK_STREET_MAP_STYLES = {
+  available: {
+    color: '#cbd5e1',
+    weight: 1.7,
+    opacity: 0.85,
+    fillColor: '#94a3b8',
+    fillOpacity: 0.08,
+  } satisfies PathOptions,
+  green: {
+    color: '#86efac',
+    weight: 2,
+    opacity: 0.95,
+    fillColor: '#22c55e',
+    fillOpacity: 0.44,
+  } satisfies PathOptions,
+  red: {
+    color: '#fca5a5',
+    weight: 2,
+    opacity: 0.95,
+    fillColor: '#ef4444',
+    fillOpacity: 0.46,
+  } satisfies PathOptions,
+  correct: {
+    color: '#dcfce7',
+    weight: 2.8,
+    opacity: 1,
+    fillColor: '#22c55e',
+    fillOpacity: 0.58,
+  } satisfies PathOptions,
+  hover: {
+    color: '#f8fafc',
+    weight: 3.8,
+    opacity: 1,
+    fillColor: '#fbbf24',
+    fillOpacity: 0.22,
+  } satisfies PathOptions,
+};
+
 const SATELLITE_STYLES = {
   available: {
     color: '#ffffff',
@@ -106,8 +145,8 @@ const SATELLITE_STYLES = {
   } satisfies PathOptions,
 };
 
-function getHoverStyle(basemap: MapQuizBasemap): PathOptions {
-  if (basemap === 'map') return STREET_MAP_STYLES.hover;
+function getHoverStyle(basemap: MapQuizBasemap, isDark: boolean): PathOptions {
+  if (basemap === 'map') return isDark ? DARK_STREET_MAP_STYLES.hover : STREET_MAP_STYLES.hover;
   if (basemap === 'satellite') return SATELLITE_STYLES.hover;
   return ATLAS_HOVER_STYLE;
 }
@@ -262,6 +301,7 @@ export default function MapQuizBoard({
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
   const [basemap, setBasemap] = useState<MapQuizBasemap>(readInitialBasemap);
+  const isDark = useThemeStore((state) => state.theme === 'dark');
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const hoverLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
@@ -309,6 +349,7 @@ export default function MapQuizBoard({
     typingMissedIds,
     typingHighlightId,
     basemap,
+    isDark,
   });
   useLayoutEffect(() => {
     stateRef.current = {
@@ -323,8 +364,9 @@ export default function MapQuizBoard({
       typingMissedIds,
       typingHighlightId,
       basemap,
+      isDark,
     };
-  }, [answers, feedback, isCompleted, disabled, onSelectEntity, visibleRegionNames, hideUnlistedTooltips, typingSolvedIds, typingMissedIds, typingHighlightId, basemap]);
+  }, [answers, feedback, isCompleted, disabled, onSelectEntity, visibleRegionNames, hideUnlistedTooltips, typingSolvedIds, typingMissedIds, typingHighlightId, basemap, isDark]);
 
   const getStyleFromState = useCallback(
     (
@@ -335,10 +377,13 @@ export default function MapQuizBoard({
       missedSet?: ReadonlySet<number>,
       highlightId?: number | null,
       currentBasemap: MapQuizBasemap = 'map',
+      isDarkMode = false,
     ): PathOptions => {
       const palette =
         currentBasemap === 'map'
-          ? STREET_MAP_STYLES
+          ? isDarkMode
+            ? DARK_STREET_MAP_STYLES
+            : STREET_MAP_STYLES
           : currentBasemap === 'satellite'
             ? SATELLITE_STYLES
             : {
@@ -393,6 +438,7 @@ export default function MapQuizBoard({
         stateRef.current.typingMissedIds,
         stateRef.current.typingHighlightId,
         stateRef.current.basemap,
+        stateRef.current.isDark,
       ),
     [getStyleFromState],
   );
@@ -409,7 +455,7 @@ export default function MapQuizBoard({
       pane: 'map-quiz-hover',
       renderer: hoverRenderer,
       interactive: false,
-      style: () => getHoverStyle(stateRef.current.basemap),
+      style: () => getHoverStyle(stateRef.current.basemap, stateRef.current.isDark),
     } as L.GeoJSONOptions & { renderer: L.Renderer }).addTo(map);
     hoverLayerRef.current = hoverLayer;
 
@@ -441,10 +487,10 @@ export default function MapQuizBoard({
   }, [map]);
 
   useEffect(() => {
-    hoverLayerRef.current?.setStyle(() => getHoverStyle(basemap));
-  }, [basemap]);
+    hoverLayerRef.current?.setStyle(() => getHoverStyle(basemap, isDark));
+  }, [basemap, isDark]);
 
-  // Update polygon styles on answer/feedback/typing/basemap change
+  // Update polygon styles on answer/feedback/typing/basemap/theme change
   useEffect(() => {
     const group = geoJsonLayerRef.current;
     if (!group) return;
@@ -453,7 +499,7 @@ export default function MapQuizBoard({
       const feature = layer.feature;
       if (!feature) return;
       const entityId = Number(feature.properties?.id);
-      layer.setStyle(getStyleFromState(feature, answers, feedback, typingSolvedIds, typingMissedIds, typingHighlightId, basemap));
+      layer.setStyle(getStyleFromState(feature, answers, feedback, typingSolvedIds, typingMissedIds, typingHighlightId, basemap, isDark));
 
       if (
         (feedback && (entityId === feedback.targetId || entityId === feedback.clickedId)) ||
@@ -462,7 +508,7 @@ export default function MapQuizBoard({
         layer.bringToFront();
       }
     });
-  }, [answers, feedback, geoJsonData, getStyleFromState, typingSolvedIds, typingMissedIds, typingHighlightId, basemap]);
+  }, [answers, feedback, geoJsonData, getStyleFromState, typingSolvedIds, typingMissedIds, typingHighlightId, basemap, isDark]);
 
   // Update tooltips: label-free during active rounds, revealed on completed/answered polygons
   useEffect(() => {
@@ -568,11 +614,36 @@ export default function MapQuizBoard({
         .leaflet-top, .leaflet-bottom, .leaflet-control {
           z-index: 1050 !important;
         }
+        [data-theme="dark"] .map-quiz-dark-tiles .leaflet-tile-pane {
+          filter: brightness(1.08) contrast(1.1);
+        }
+        [data-theme="dark"] .map-quiz-surface .leaflet-control-zoom a {
+          background-color: #161d24;
+          border-color: #4c565e;
+          color: #ede8dc;
+        }
+        [data-theme="dark"] .map-quiz-surface .leaflet-control-zoom a:hover,
+        [data-theme="dark"] .map-quiz-surface .leaflet-control-zoom a:focus {
+          background-color: #232d37;
+          color: #ffffff;
+        }
+        [data-theme="dark"] .map-quiz-surface .leaflet-tooltip {
+          color: #ede8dc;
+          background-color: #161d24;
+          border-color: #4c565e;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+        }
       `}</style>
 
       <MapContainer
         key={scope}
-        className={basemap === 'atlas' ? 'antique-map-surface' : undefined}
+        className={
+          basemap === 'atlas'
+            ? 'antique-map-surface'
+            : isDark && basemap === 'map'
+              ? 'map-quiz-surface map-quiz-dark-tiles'
+              : 'map-quiz-surface'
+        }
         center={config.center}
         zoom={config.zoom}
         minZoom={config.minZoom}
@@ -585,7 +656,9 @@ export default function MapQuizBoard({
           width: '100%',
           background:
             basemap === 'map'
-              ? '#e8f0f7'
+              ? isDark
+                ? '#1b1f24'
+                : '#e8f0f7'
               : basemap === 'satellite'
                 ? '#0f172a'
                 : MAP_THEME.map.backgroundColor,
@@ -601,11 +674,15 @@ export default function MapQuizBoard({
       >
         {basemap === 'map' ? (
           <TileLayer
-            key="map"
-            url="https://gisco-services.ec.europa.eu/maps/tiles/OSMBlossomBackground/EPSG3857/{z}/{x}/{y}.png"
+            key={isDark ? 'map-dark' : 'map-light'}
+            url={
+              isDark
+                ? 'https://gisco-services.ec.europa.eu/maps/tiles/OSMDarkGrayBackground/EPSG3857/{z}/{x}/{y}.png'
+                : 'https://gisco-services.ec.europa.eu/maps/tiles/OSMBlossomBackground/EPSG3857/{z}/{x}/{y}.png'
+            }
             maxNativeZoom={18}
             maxZoom={18}
-            opacity={0.96}
+            opacity={isDark ? 0.98 : 0.96}
           />
         ) : basemap === 'satellite' ? (
           <TileLayer
