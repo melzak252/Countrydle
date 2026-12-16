@@ -550,10 +550,10 @@ export default function MapQuizBoard({
       >
         {basemap === 'satellite' ? (
           <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            maxNativeZoom={17}
+            url="https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"
+            maxNativeZoom={13}
             maxZoom={18}
-            opacity={0.92}
+            opacity={0.94}
           />
         ) : (
           <ParchmentWorldBackdrop />
@@ -612,8 +612,25 @@ export default function MapQuizBoard({
           </button>
         </div>
         {basemap === 'satellite' && (
-          <span className="rounded bg-black/55 px-1.5 py-0.5 font-mono text-[9px] text-white/80">
-            Imagery © Esri
+          <span className="rounded bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-white/85">
+            <a
+              href="https://s2maps.eu"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-white"
+            >
+              Sentinel-2 cloudless
+            </a>{' '}
+            by{' '}
+            <a
+              href="https://eox.at"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-white"
+            >
+              EOX
+            </a>{' '}
+            (Copernicus)
           </span>
         )}
       </div>
