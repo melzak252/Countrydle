@@ -1,5 +1,5 @@
 {
-  "version": "2.3.4",
-  "title": "Dark-Mode Cartographic Map & Dark Map Controls",
-  "body": "- Added automatic dark-mode support for the default Map Quiz cartographic background using Eurostat GISCO's label-free dark charcoal tiles (OSMDarkGrayBackground), paired with high-contrast light borders and clear green/red hit markers.\n- Styled Leaflet zoom controls and map tooltips for dark mode across Map and Satellite views so no bright white overlays appear in dark theme."
+  "version": "2.3.5",
+  "title": "Mobile Header & Map Quiz UX Polish",
+  "body": "- Redesigned mobile headers across Click and Type All map quizzes, Powiat/US State map quizzes, and Map Border Hop so titles, mode switchers, scores, and buttons never overlap on small phone screens.\n- Docked mobile game headers above the map canvas, moved Map Quiz zoom controls to bottom-left for thumb reach without header collisions, compacted the Type All mobile input bar, and raised mobile input font sizes to 16px to prevent iOS Safari auto-zoom.\n- Streamlined the mobile site header height and floating answer feedback banners so the map stays centered and never jumps between rounds."
 }
