@@ -1,5 +1,5 @@
 {
-  "version": "2.3.2",
-  "title": "Uniform Satellite Basemap, Thicker Hover Borders & Fresh Map Caching",
-  "body": "- Switched map quiz satellite imagery to EOX Sentinel-2 cloudless (CC BY 4.0) for consistent colors and zero era/season jumps when zooming in and out.\n- Fixed hover border rendering on satellite and atlas maps so region outlines stay clearly visible and thicken cleanly on hover.\n- Added automatic release-version cache busting to GeoJSON map loads so updated maps like Olsztyn's 23 osiedla refresh immediately without a hard reload."
+  "version": "2.3.3",
+  "title": "Sharp Label-Free Cartographic Map Default + 3-Way Basemap Switcher",
+  "body": "- Switched the default map quiz background to a crisp, 100% label-free cartographic street, river, lake, and park map (Eurostat GISCO / OpenStreetMap) that stays sharp at maximum zoom on smaller cities like Olsztyn and Rome with zero era jumps.\n- Upgraded the bottom-right basemap toggle to a 3-way Map / Satellite / Atlas switcher so players can switch anytime between the sharp street map, uniform Sentinel-2 satellite imagery, and the classic parchment atlas."
 }
