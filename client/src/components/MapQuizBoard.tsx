@@ -18,9 +18,9 @@ import MapPaperEdge from './MapPaperEdge';
 import ParchmentWorldBackdrop from './ParchmentWorldBackdrop';
 
 type FeatureLayer = L.Path & { feature?: Feature };
-type MapQuizBasemap = 'satellite' | 'atlas';
+type MapQuizBasemap = 'map' | 'satellite' | 'atlas';
 
-const BASEMAP_STORAGE_KEY = 'map_quiz_basemap';
+const BASEMAP_STORAGE_KEY = 'map_quiz_basemap_v2';
 
 const ATLAS_HOVER_STYLE: PathOptions = {
   weight: 3.4,
@@ -28,6 +28,44 @@ const ATLAS_HOVER_STYLE: PathOptions = {
   opacity: 1,
   fillColor: MAP_THEME.controls.ink,
   fillOpacity: 0.14,
+};
+
+const STREET_MAP_STYLES = {
+  available: {
+    color: '#1e293b',
+    weight: 1.8,
+    opacity: 0.9,
+    fillColor: '#0f172a',
+    fillOpacity: 0.06,
+  } satisfies PathOptions,
+  green: {
+    color: '#14532d',
+    weight: 2,
+    opacity: 0.95,
+    fillColor: '#16a34a',
+    fillOpacity: 0.50,
+  } satisfies PathOptions,
+  red: {
+    color: '#7f1d1d',
+    weight: 2,
+    opacity: 0.95,
+    fillColor: '#dc2626',
+    fillOpacity: 0.50,
+  } satisfies PathOptions,
+  correct: {
+    color: '#052e16',
+    weight: 2.8,
+    opacity: 1,
+    fillColor: '#22c55e',
+    fillOpacity: 0.62,
+  } satisfies PathOptions,
+  hover: {
+    color: '#0f172a',
+    weight: 3.8,
+    opacity: 1,
+    fillColor: '#f59e0b',
+    fillOpacity: 0.22,
+  } satisfies PathOptions,
 };
 
 const SATELLITE_STYLES = {
@@ -68,11 +106,19 @@ const SATELLITE_STYLES = {
   } satisfies PathOptions,
 };
 
+function getHoverStyle(basemap: MapQuizBasemap): PathOptions {
+  if (basemap === 'map') return STREET_MAP_STYLES.hover;
+  if (basemap === 'satellite') return SATELLITE_STYLES.hover;
+  return ATLAS_HOVER_STYLE;
+}
+
 function readInitialBasemap(): MapQuizBasemap {
   try {
-    return localStorage.getItem(BASEMAP_STORAGE_KEY) === 'atlas' ? 'atlas' : 'satellite';
+    const saved = localStorage.getItem(BASEMAP_STORAGE_KEY);
+    if (saved === 'satellite' || saved === 'atlas' || saved === 'map') return saved;
+    return 'map';
   } catch {
-    return 'satellite';
+    return 'map';
   }
 }
 
@@ -288,17 +334,19 @@ export default function MapQuizBoard({
       solvedSet?: ReadonlySet<number>,
       missedSet?: ReadonlySet<number>,
       highlightId?: number | null,
-      currentBasemap: MapQuizBasemap = 'satellite',
+      currentBasemap: MapQuizBasemap = 'map',
     ): PathOptions => {
       const palette =
-        currentBasemap === 'satellite'
-          ? SATELLITE_STYLES
-          : {
-              available: MAP_THEME.countries.available,
-              green: MAP_THEME.countries.markers.green,
-              red: MAP_THEME.countries.markers.red,
-              correct: MAP_THEME.countries.correct,
-            };
+        currentBasemap === 'map'
+          ? STREET_MAP_STYLES
+          : currentBasemap === 'satellite'
+            ? SATELLITE_STYLES
+            : {
+                available: MAP_THEME.countries.available,
+                green: MAP_THEME.countries.markers.green,
+                red: MAP_THEME.countries.markers.red,
+                correct: MAP_THEME.countries.correct,
+              };
 
       const entityId = Number(feature?.properties?.id);
       if (!Number.isFinite(entityId)) return palette.available;
@@ -361,7 +409,7 @@ export default function MapQuizBoard({
       pane: 'map-quiz-hover',
       renderer: hoverRenderer,
       interactive: false,
-      style: () => (stateRef.current.basemap === 'satellite' ? SATELLITE_STYLES.hover : ATLAS_HOVER_STYLE),
+      style: () => getHoverStyle(stateRef.current.basemap),
     } as L.GeoJSONOptions & { renderer: L.Renderer }).addTo(map);
     hoverLayerRef.current = hoverLayer;
 
@@ -393,9 +441,7 @@ export default function MapQuizBoard({
   }, [map]);
 
   useEffect(() => {
-    hoverLayerRef.current?.setStyle(() =>
-      basemap === 'satellite' ? SATELLITE_STYLES.hover : ATLAS_HOVER_STYLE,
-    );
+    hoverLayerRef.current?.setStyle(() => getHoverStyle(basemap));
   }, [basemap]);
 
   // Update polygon styles on answer/feedback/typing/basemap change
@@ -526,7 +572,7 @@ export default function MapQuizBoard({
 
       <MapContainer
         key={scope}
-        className={basemap === 'satellite' ? undefined : 'antique-map-surface'}
+        className={basemap === 'atlas' ? 'antique-map-surface' : undefined}
         center={config.center}
         zoom={config.zoom}
         minZoom={config.minZoom}
@@ -537,7 +583,12 @@ export default function MapQuizBoard({
         style={{
           height: '100%',
           width: '100%',
-          background: basemap === 'satellite' ? '#0f172a' : MAP_THEME.map.backgroundColor,
+          background:
+            basemap === 'map'
+              ? '#e8f0f7'
+              : basemap === 'satellite'
+                ? '#0f172a'
+                : MAP_THEME.map.backgroundColor,
         }}
         attributionControl={false}
         wheelDebounceTime={40}
@@ -548,8 +599,17 @@ export default function MapQuizBoard({
         ref={setMap}
         renderer={renderer}
       >
-        {basemap === 'satellite' ? (
+        {basemap === 'map' ? (
           <TileLayer
+            key="map"
+            url="https://gisco-services.ec.europa.eu/maps/tiles/OSMBlossomBackground/EPSG3857/{z}/{x}/{y}.png"
+            maxNativeZoom={18}
+            maxZoom={18}
+            opacity={0.96}
+          />
+        ) : basemap === 'satellite' ? (
+          <TileLayer
+            key="satellite"
             url="https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"
             maxNativeZoom={13}
             maxZoom={18}
@@ -588,6 +648,18 @@ export default function MapQuizBoard({
         >
           <button
             type="button"
+            onClick={() => handleSelectBasemap('map')}
+            aria-pressed={basemap === 'map'}
+            className={`px-2.5 py-1 transition-colors cursor-pointer ${
+              basemap === 'map'
+                ? 'bg-app-accent text-white font-semibold'
+                : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
+            }`}
+          >
+            Map
+          </button>
+          <button
+            type="button"
             onClick={() => handleSelectBasemap('satellite')}
             aria-pressed={basemap === 'satellite'}
             className={`px-2.5 py-1 transition-colors cursor-pointer ${
@@ -611,6 +683,28 @@ export default function MapQuizBoard({
             Atlas
           </button>
         </div>
+        {basemap === 'map' && (
+          <span className="rounded bg-app-surface/90 px-1.5 py-0.5 font-mono text-[9px] text-app-text-secondary border border-app-border/25">
+            ©{' '}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-app-text"
+            >
+              OpenStreetMap contributors
+            </a>{' '}
+            ·{' '}
+            <a
+              href="https://ec.europa.eu/eurostat/web/gisco"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-app-text"
+            >
+              GISCO/Eurostat
+            </a>
+          </span>
+        )}
         {basemap === 'satellite' && (
           <span className="rounded bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-white/85">
             <a
