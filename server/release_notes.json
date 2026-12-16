@@ -1,5 +1,5 @@
 {
-  "version": "2.3.3",
-  "title": "Sharp Label-Free Cartographic Map Default + 3-Way Basemap Switcher",
-  "body": "- Switched the default map quiz background to a crisp, 100% label-free cartographic street, river, lake, and park map (Eurostat GISCO / OpenStreetMap) that stays sharp at maximum zoom on smaller cities like Olsztyn and Rome with zero era jumps.\n- Upgraded the bottom-right basemap toggle to a 3-way Map / Satellite / Atlas switcher so players can switch anytime between the sharp street map, uniform Sentinel-2 satellite imagery, and the classic parchment atlas."
+  "version": "2.3.4",
+  "title": "Dark-Mode Cartographic Map & Dark Map Controls",
+  "body": "- Added automatic dark-mode support for the default Map Quiz cartographic background using Eurostat GISCO's label-free dark charcoal tiles (OSMDarkGrayBackground), paired with high-contrast light borders and clear green/red hit markers.\n- Styled Leaflet zoom controls and map tooltips for dark mode across Map and Satellite views so no bright white overlays appear in dark theme."
 }
