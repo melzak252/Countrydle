@@ -1,5 +1,5 @@
 {
-  "version": "2.3.1",
-  "title": "Complete 23-Osiedla Olsztyn Map & Label-Free Satellite Basemap",
-  "body": "- Replaced the incomplete 17-district Olsztyn map with all 23 official MSIPMO osiedla (adding Redykajny, Nad Jeziorem Długim, Pojezierze, Nagórki, Pieczewo, and Mazurskie).\n- Added a 100% label-free satellite basemap (Esri World Imagery) underneath all 32 map quizzes with high-contrast semi-transparent borders and a Satellite / Atlas background toggle."
+  "version": "2.3.2",
+  "title": "Uniform Satellite Basemap, Thicker Hover Borders & Fresh Map Caching",
+  "body": "- Switched map quiz satellite imagery to EOX Sentinel-2 cloudless (CC BY 4.0) for consistent colors and zero era/season jumps when zooming in and out.\n- Fixed hover border rendering on satellite and atlas maps so region outlines stay clearly visible and thicken cleanly on hover.\n- Added automatic release-version cache busting to GeoJSON map loads so updated maps like Olsztyn's 23 osiedla refresh immediately without a hard reload."
 }
