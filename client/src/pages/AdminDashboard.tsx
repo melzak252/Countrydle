@@ -11,6 +11,7 @@ import AdminSessionsTab from '../components/admin/AdminSessionsTab';
 import AdminLiveFeedTab from '../components/admin/AdminLiveFeedTab';
 import AdminCountrydleCostsTab from '../components/admin/AdminCountrydleCostsTab';
 import AdminUsersTab, { type AdminUserRecord } from '../components/admin/AdminUsersTab';
+import AdminMessagesTab from '../components/admin/AdminMessagesTab';
 import AdminQuestionsTab from '../components/admin/AdminQuestionsTab';
 import AdminFactsTab, { type EntityOption } from '../components/admin/AdminFactsTab';
 import AdminSuggestionsTab from '../components/admin/AdminSuggestionsTab';
@@ -46,6 +47,7 @@ type AdminTab =
   | 'friendAnswers'
   | 'suggestions'
   | 'users'
+  | 'messages'
   | 'aiCosts'
   | 'cache';
 
@@ -114,6 +116,7 @@ const GROUPS: AdminGroup[] = [
     icon: Sliders,
     tabs: [
       { id: 'users', label: 'Users', description: 'Search registered accounts and inspect activity.' },
+      { id: 'messages', label: 'Messages', description: 'Send direct notices or warnings to registered users and track read status.' },
       { id: 'aiCosts', label: 'AI Costs', description: 'Measured daily Gemini and fallback spend for Countrydle.' },
       { id: 'cache', label: 'Cache', description: 'Inspect and manage planner and answer caches.' },
     ],
@@ -710,6 +713,8 @@ export default function AdminDashboard() {
               onPageChange={setUserPage}
             />
           )}
+
+          {activeTab === 'messages' && <AdminMessagesTab />}
 
           {activeTab === 'aiCosts' && <AdminCountrydleCostsTab />}
 

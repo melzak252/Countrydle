@@ -283,3 +283,76 @@ test('CompactLeaderboard displays day streak badge and bonus legend for multi-da
     await dispose();
   }
 });
+
+test('AdminMessagesTab selects recipient and sends direct message from dedicated Messages tab', async () => {
+  const { dom, container, root, dispose } = await setupDom();
+  const { default: AdminMessagesTab } = await import('../src/components/admin/AdminMessagesTab');
+  const { adminService } = await import('../src/services/api');
+
+  const usersSpy = spyOn(adminService, 'getUsers').mockResolvedValue({
+    total: 1,
+    users: [
+      {
+        id: 99,
+        username: 'CIRIUX009',
+        email: 'ciriux@example.com',
+        created_at: '2026-12-14T05:36:49Z',
+        is_admin: false,
+        total_points: 8620,
+        total_wins: 10,
+        games_played: 14,
+        current_streak: 0,
+      },
+    ],
+  });
+  const listSpy = spyOn(adminService, 'getUserMessages').mockResolvedValue({ total: 0, messages: [] });
+  const sendSpy = spyOn(adminService, 'sendUserMessage').mockResolvedValue({
+    id: 55,
+    recipient_user_id: 99,
+    recipient_username: 'CIRIUX009',
+    sender_user_id: 1,
+    sender_username: 'Melzak',
+    title: 'Streak notice',
+    body: 'Connected your guest session.',
+    severity: 'warning',
+    created_at: '2026-12-17T08:50:00Z',
+    read_at: null,
+  });
+
+  try {
+    await act(async () => {
+      root.render(<AdminMessagesTab />);
+      await nextTurn();
+    });
+
+    const recipientSelect = container.querySelector('#admin-msg-recipient') as HTMLSelectElement;
+    const severitySelect = container.querySelector('#admin-msg-severity') as HTMLSelectElement;
+    const titleInput = container.querySelector('#admin-msg-title') as HTMLInputElement;
+    const bodyTextarea = container.querySelector('#admin-msg-body') as HTMLTextAreaElement;
+    const form = titleInput.closest('form')!;
+
+    expect(recipientSelect.value).toBe('99');
+
+    await setReactControlValue(dom, severitySelect, 'warning');
+    await setReactControlValue(dom, titleInput, 'Streak notice');
+    await setReactControlValue(dom, bodyTextarea, 'Connected your guest session.');
+
+    await act(async () => {
+      form.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }));
+      await nextTurn();
+    });
+
+    expect(sendSpy).toHaveBeenCalledWith({
+      recipient_user_id: 99,
+      title: 'Streak notice',
+      body: 'Connected your guest session.',
+      severity: 'warning',
+    });
+    expect(container.textContent).toContain('Message sent.');
+  } finally {
+    usersSpy.mockRestore();
+    listSpy.mockRestore();
+    sendSpy.mockRestore();
+    await dispose();
+  }
+});
