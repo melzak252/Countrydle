@@ -146,6 +146,9 @@ test('ProfilePage displays career overview, switches modes, and filters history'
     expect(container.textContent).toContain('2 / 9');
     expect(container.textContent).toContain('Romania');
     expect(container.textContent).toContain('Oman');
+    expect(container.querySelector('[data-game-artwork-frame]')).not.toBeNull();
+    expect(container.textContent).toContain('Solve Distribution');
+    expect(container.textContent).toContain('Expedition Log');
 
     // Filter Countrydle history to Lost only -> Oman remains, Romania hidden
     const lostFilterBtn = Array.from(container.querySelectorAll('button')).find(

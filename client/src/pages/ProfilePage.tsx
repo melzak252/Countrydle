@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  Compass,
   Edit2,
   Flame,
   Gamepad2,
@@ -22,6 +23,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { useUserMessagesStore } from '../stores/userMessagesStore';
+import ExploreGameArtwork from '../components/ExploreGameArtwork';
+import { gameCatalog } from '../lib/gameCatalog';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 
@@ -47,6 +50,23 @@ const PLAY_ROUTES: Record<ProfileTab, string> = {
   us_statedle: '/us-states',
   wojewodztwodle: '/wojewodztwa',
   friend_matches: '/friends',
+};
+
+const CATALOG_BY_PATH = Object.fromEntries(
+  gameCatalog.flatMap((group) => group.games).map((game) => [game.path, game]),
+);
+
+const MODE_ATLAS_META: Record<ProfileTab, { stripe: string; groupLabel: string }> = {
+  countrydle: { stripe: 'border-t-[#2a5942]', groupLabel: 'profile.world' },
+  flagdle: { stripe: 'border-t-[#a84436]', groupLabel: 'profile.world' },
+  europe: { stripe: 'border-t-[#355c7d]', groupLabel: 'profile.continents' },
+  asia: { stripe: 'border-t-[#9a6b2f]', groupLabel: 'profile.continents' },
+  africa: { stripe: 'border-t-[#2a5942]', groupLabel: 'profile.continents' },
+  americas: { stripe: 'border-t-[#a84436]', groupLabel: 'profile.continents' },
+  powiatdle: { stripe: 'border-t-[#2a5942]', groupLabel: 'profile.regional' },
+  us_statedle: { stripe: 'border-t-[#9a6b2f]', groupLabel: 'profile.regional' },
+  wojewodztwodle: { stripe: 'border-t-[#355c7d]', groupLabel: 'profile.regional' },
+  friend_matches: { stripe: 'border-t-[#9a6b2f]', groupLabel: 'profile.justForFun' },
 };
 
 type GameStats = {
@@ -228,6 +248,12 @@ export default function ProfilePage() {
   const modeLabel = activeTab === 'friend_matches'
     ? t('profile.friendMatches')
     : t(DAILY_MODES.find(mode => mode.id === activeTab)!.label);
+  const activeMeta = MODE_ATLAS_META[activeTab];
+  const activeCatalogGame = CATALOG_BY_PATH[PLAY_ROUTES[activeTab]] ?? {
+    path: PLAY_ROUTES[activeTab],
+    name: modeLabel,
+    geography: 'worldwide' as const,
+  };
 
   const filteredDailyHistory = currentStats
     ? currentStats.history.filter((g) => (historyFilter === 'all' ? true : historyFilter === 'won' ? g.won : !g.won))
@@ -251,35 +277,63 @@ export default function ProfilePage() {
         tooltip: `${new Date(m.finished_at).toLocaleDateString('en-US')}: ${t(`profile.friendModes.${m.mode}`, { defaultValue: m.mode })} (${t(`profile.matchOutcome.${m.outcome}`)})`,
       }));
 
+  const distributionBuckets = currentStats
+    ? (() => {
+        const total = currentStats.history.length;
+        const first = currentStats.history.filter((g) => g.won && g.attempts <= 1).length;
+        const second = currentStats.history.filter((g) => g.won && g.attempts === 2).length;
+        const thirdPlus = currentStats.history.filter((g) => g.won && g.attempts >= 3).length;
+        const missed = currentStats.history.filter((g) => !g.won).length;
+        return [
+          { label: '1st guess', count: first, tone: 'won' as const },
+          { label: '2nd guess', count: second, tone: 'won' as const },
+          { label: '3rd+ guess', count: thirdPlus, tone: 'won' as const },
+          { label: 'Missed', count: missed, tone: 'lost' as const },
+        ].map((bucket) => ({
+          ...bucket,
+          pct: total > 0 ? Math.round((bucket.count / total) * 100) : 0,
+        }));
+      })()
+    : (() => {
+        const total = friendStats!.history.length;
+        return [
+          { label: t('profile.matchWins'), count: friendStats!.history.filter((m) => m.outcome === 'won').length, tone: 'won' as const },
+          { label: t('profile.matchDraws'), count: friendStats!.history.filter((m) => m.outcome === 'draw').length, tone: 'draw' as const },
+          { label: t('profile.matchLosses'), count: friendStats!.history.filter((m) => m.outcome === 'lost').length, tone: 'lost' as const },
+        ].map((bucket) => ({
+          ...bucket,
+          pct: total > 0 ? Math.round((bucket.count / total) * 100) : 0,
+        }));
+      })();
+  const distributionMax = Math.max(1, ...distributionBuckets.map((b) => b.count));
+
+  const recentTally = {
+    won: formItems.filter((item) => item.outcome === 'won').length,
+    draw: formItems.filter((item) => item.outcome === 'draw').length,
+    lost: formItems.filter((item) => item.outcome === 'lost').length,
+  };
+
   return (
     <div className="mx-auto min-w-0 max-w-5xl space-y-6 pb-14">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/" className={`inline-flex min-h-10 items-center gap-2 text-sm text-app-text-secondary transition-colors hover:text-app-accent ${focusStyle}`}>
           <ArrowLeft size={15} aria-hidden="true" />{t('common.backHome', 'Back to Countrydle')}
         </Link>
-        <Link
-          to={PLAY_ROUTES[activeTab]}
-          className={`inline-flex items-center gap-2 rounded-md bg-app-accent px-3.5 py-2 text-xs font-semibold text-app-canvas shadow-sm transition-colors hover:bg-app-accent-hover ${focusStyle}`}
-        >
-          <Play size={13} aria-hidden="true" />
-          <span>Play {modeLabel}</span>
-        </Link>
       </div>
 
       {/* Cartographic Identity + Career Overview Header */}
-      <header className="overflow-hidden rounded-md border border-app-border/40 bg-app-surface shadow-sm">
-        <div className="h-1.5 w-full bg-gradient-to-r from-app-accent via-emerald-600/70 to-amber-600/60" aria-hidden="true" />
+      <header className="overflow-hidden rounded-sm border border-app-border border-t-[3px] border-t-app-accent bg-app-surface shadow-[1px_3px_10px_rgba(85,75,57,0.08)]">
         <div className="p-5 sm:p-7">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
               <div
                 aria-hidden="true"
-                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-app-accent/30 bg-app-accent/10 font-serif text-2xl font-semibold text-app-accent shadow-inner sm:h-20 sm:w-20 sm:text-3xl"
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-sm border border-app-border bg-[#e9dfca]/60 font-serif text-2xl font-semibold text-app-accent shadow-inner dark:bg-app-surface-muted sm:h-20 sm:w-20 sm:text-3xl"
               >
                 {stats.user.username.substring(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">{t('profile.playerProfile')}</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">{t('profile.playerProfile')}</p>
                 {isEditing && isOwnProfile ? (
                   <form onSubmit={event => { event.preventDefault(); void handleUpdateUsername(); }} className="mt-1.5 max-w-md">
                     <label htmlFor="profile-username" className="mb-1.5 block text-xs text-app-text-secondary">{t('profile.editNickname')}</label>
@@ -291,13 +345,13 @@ export default function ProfilePage() {
                         value={newUsername}
                         disabled={updateLoading}
                         onChange={event => setNewUsername(event.target.value)}
-                        className="min-h-10 min-w-0 flex-1 rounded-md border border-app-border/40 bg-app-surface-raised px-3 text-base text-app-text focus:border-app-accent focus:outline-none"
+                        className="min-h-10 min-w-0 flex-1 rounded-sm border border-app-border bg-app-surface-raised px-3 text-base text-app-text focus:border-app-accent focus:outline-none"
                       />
                       <button
                         type="submit"
                         disabled={updateLoading || !newUsername.trim()}
                         aria-label={t('profile.save')}
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-app-accent text-app-canvas hover:bg-app-accent-hover disabled:opacity-40 cursor-pointer ${focusStyle}`}
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-app-accent text-app-canvas hover:bg-app-accent-hover disabled:opacity-40 cursor-pointer ${focusStyle}`}
                       >
                         {updateLoading ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}
                       </button>
@@ -306,7 +360,7 @@ export default function ProfilePage() {
                         disabled={updateLoading}
                         aria-label={t('profile.cancel')}
                         onClick={() => { setIsEditing(false); setNewUsername(stats.user.username); }}
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-app-border/40 text-app-text-secondary hover:text-app-text disabled:opacity-40 cursor-pointer ${focusStyle}`}
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-app-border text-app-text-secondary hover:text-app-text disabled:opacity-40 cursor-pointer ${focusStyle}`}
                       >
                         <X size={17} aria-hidden="true" />
                       </button>
@@ -323,14 +377,14 @@ export default function ProfilePage() {
                         type="button"
                         onClick={() => setIsEditing(true)}
                         aria-label={t('profile.editNickname')}
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-app-border/40 bg-app-surface-muted/60 text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-accent cursor-pointer ${focusStyle}`}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-app-border bg-app-surface-muted/70 text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-accent cursor-pointer ${focusStyle}`}
                       >
                         <Edit2 size={14} aria-hidden="true" />
                       </button>
                     )}
                   </div>
                 )}
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-app-text-secondary">
+                <div className="mt-2 flex flex-wrap items-center gap-2.5 text-xs text-app-text-secondary">
                   {stats.user.created_at && (
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarDays size={13} className="text-app-text-muted" aria-hidden="true" />
@@ -338,7 +392,7 @@ export default function ProfilePage() {
                     </span>
                   )}
                   {isOwnProfile && (
-                    <span className="rounded-full border border-app-accent/30 bg-app-accent/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-app-accent">
+                    <span className="rounded-sm border border-app-accent/35 bg-app-accent/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-app-accent">
                       {t('profile.yourProfile')}
                     </span>
                   )}
@@ -351,12 +405,12 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={openMessagesInbox}
-                  className={`inline-flex items-center gap-2 rounded-md border border-app-border/40 bg-app-surface-muted/70 px-3 py-2 text-xs font-medium text-app-text transition-colors hover:border-app-accent hover:text-app-accent cursor-pointer ${focusStyle}`}
+                  className={`inline-flex items-center gap-2 rounded-sm border border-app-border bg-app-surface-muted/70 px-3.5 py-2 text-xs font-semibold text-app-text transition-colors hover:border-app-accent hover:text-app-accent cursor-pointer ${focusStyle}`}
                 >
                   <Mail size={14} aria-hidden="true" />
                   <span>Messages</span>
                   {unreadMessagesCount > 0 && (
-                    <span className="rounded-full bg-app-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold text-app-canvas">
+                    <span className="rounded-sm bg-app-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold text-app-canvas">
                       {unreadMessagesCount}
                     </span>
                   )}
@@ -365,35 +419,35 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* Career Summary Strip */}
-          <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-app-border/25 pt-5 sm:grid-cols-4">
-            <div className="rounded-md border border-app-border/25 bg-app-surface-muted/40 px-3.5 py-2.5">
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-app-text-muted">
+          {/* Unified Ruled Career Ledger */}
+          <dl className="mt-6 grid grid-cols-2 divide-y divide-app-border/45 rounded-sm border border-app-border/70 bg-app-surface-raised shadow-[1px_2px_6px_rgba(85,75,57,0.05)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="px-4 py-3">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-app-text-muted">
                 <Trophy size={12} className="text-app-accent" aria-hidden="true" />Career Points
               </dt>
-              <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-app-text sm:text-xl">
+              <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-app-accent sm:text-xl">
                 {formatNumber(career.totalPoints)}
               </dd>
             </div>
-            <div className="rounded-md border border-app-border/25 bg-app-surface-muted/40 px-3.5 py-2.5">
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-app-text-muted">
-                <Award size={12} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />Total Wins
+            <div className="border-l border-app-border/45 px-4 py-3 sm:border-l-0">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-app-text-muted">
+                <Award size={12} className="text-app-accent" aria-hidden="true" />Total Wins
               </dt>
               <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-app-text sm:text-xl">
                 {formatNumber(career.totalWins)}
               </dd>
             </div>
-            <div className="rounded-md border border-app-border/25 bg-app-surface-muted/40 px-3.5 py-2.5">
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-app-text-muted">
-                <Flame size={12} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />Best Streak
+            <div className="px-4 py-3">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-app-text-muted">
+                <Flame size={12} className="text-[#9a6b2f] dark:text-[#d4a359]" aria-hidden="true" />Best Streak
               </dt>
-              <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-app-text sm:text-xl">
+              <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-[#9a6b2f] dark:text-[#d4a359] sm:text-xl">
                 {formatNumber(career.bestStreak)}
               </dd>
             </div>
-            <div className="rounded-md border border-app-border/25 bg-app-surface-muted/40 px-3.5 py-2.5">
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-app-text-muted">
-                <Gamepad2 size={12} className="text-app-accent" aria-hidden="true" />Modes Played
+            <div className="border-l border-app-border/45 px-4 py-3 sm:border-l-0">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-app-text-muted">
+                <Gamepad2 size={12} className="text-[#355c7d] dark:text-[#7da5c8]" aria-hidden="true" />Modes Played
               </dt>
               <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-app-text sm:text-xl">
                 {career.activeDailyModes} / {DAILY_MODES.length}
@@ -404,45 +458,46 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      {/* Active Modes Breakdown (quick jump across modes actually played) */}
+      {/* Active Modes Breakdown (Atlas Index Cards) */}
       {career.playedModes.length > 1 && (
-        <section aria-label="Played modes overview" className="space-y-2.5">
+        <section aria-label="Played modes overview" className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-app-text-muted">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-app-accent">
               Active Modes Breakdown
             </h2>
             <span className="font-mono text-[11px] text-app-text-muted">{career.playedModes.length} modes</span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
             {career.playedModes.map((pm) => {
               const selected = activeTab === pm.id;
+              const stripe = MODE_ATLAS_META[pm.id].stripe;
               return (
                 <button
                   key={pm.id}
                   type="button"
                   onClick={() => handleSelectTab(pm.id)}
-                  className={`group rounded-md border p-3 text-left transition-all cursor-pointer ${focusStyle} ${
+                  className={`group rounded-sm border border-t-2 ${stripe} p-3 text-left transition-all cursor-pointer ${focusStyle} ${
                     selected
-                      ? 'border-app-accent bg-app-accent/10 shadow-sm'
-                      : 'border-app-border/30 bg-app-surface hover:border-app-accent/50'
+                      ? 'border-app-accent bg-app-surface-raised shadow-[2px_6px_16px_rgba(85,75,57,0.12)]'
+                      : 'border-app-border/70 bg-app-surface shadow-[1px_2px_8px_rgba(85,75,57,0.06)] hover:-translate-y-0.5 hover:border-app-accent'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`truncate text-xs font-semibold ${selected ? 'text-app-accent' : 'text-app-text'}`}>
+                    <span className={`truncate font-serif text-sm font-semibold ${selected ? 'text-app-accent' : 'text-app-text'}`}>
                       {t(pm.label)}
                     </span>
                     {pm.streak > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-semibold text-[#9a6b2f] dark:text-[#d4a359]">
                         <Flame size={10} aria-hidden="true" />{pm.streak}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1.5 font-mono text-sm font-bold tabular-nums text-app-text">
+                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-app-text">
                     {pm.points !== null ? `${formatNumber(pm.points)} pts` : `${formatNumber(pm.wins)} W`}
                   </p>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-app-surface-muted">
-                      <div className="h-full rounded-full bg-app-accent" style={{ width: `${pm.winRatePct}%` }} />
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="h-1 flex-1 overflow-hidden rounded-sm bg-app-surface-muted">
+                      <div className="h-full rounded-sm bg-app-accent" style={{ width: `${pm.winRatePct}%` }} />
                     </div>
                     <span className="font-mono text-[10px] text-app-text-muted">{pm.winRatePct}%</span>
                   </div>
@@ -453,24 +508,24 @@ export default function ProfilePage() {
         </section>
       )}
 
-      {/* Mode Switcher + Selected Mode Statistics */}
-      <section aria-label={t('profile.gameStatistics')} className="space-y-5 rounded-md border border-app-border/35 bg-app-surface p-5 shadow-sm sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-serif text-2xl font-semibold text-app-text">{modeLabel} — {t('profile.gameStatistics')}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-app-text-secondary">
-              {t(friendStats ? 'profile.friendMatchesInfo' : 'profile.statisticsDescription')}
-            </p>
-          </div>
+      {/* Cartographic Mode Dossier (Game Statistics) */}
+      <section
+        aria-label={t('profile.gameStatistics')}
+        className={`overflow-hidden rounded-sm border border-app-border border-t-[3px] ${activeMeta.stripe} bg-app-surface shadow-[1px_3px_10px_rgba(85,75,57,0.08)]`}
+      >
+        {/* Integrated Atlas Mode Switcher Bar */}
+        <div className="border-b border-app-border/60 bg-app-surface-muted/55 px-4 py-3 sm:px-6">
           {/* Mobile Select */}
           <div className="w-full sm:hidden">
-            <label htmlFor="profile-game" className="mb-1.5 block text-xs text-app-text-secondary">{t('profile.chooseGame')}</label>
+            <label htmlFor="profile-game" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">
+              {t('profile.chooseGame')}
+            </label>
             <div className="relative">
               <select
                 id="profile-game"
                 value={activeTab}
                 onChange={event => handleSelectTab(event.target.value as ProfileTab)}
-                className="min-h-11 w-full appearance-none rounded-md border border-app-border/40 bg-app-surface-raised py-2.5 pl-3.5 pr-9 text-sm text-app-text focus:border-app-accent focus:outline-none"
+                className="min-h-11 w-full appearance-none rounded-sm border border-app-border bg-app-surface py-2.5 pl-3.5 pr-9 text-sm text-app-text focus:border-app-accent focus:outline-none"
               >
                 {GAME_GROUPS.map(group => <optgroup key={group.label} label={t(group.label)}>{group.modes.map(mode => <option key={mode.id} value={mode.id}>{t(mode.label)}</option>)}</optgroup>)}
                 <optgroup label={t('profile.justForFun')}><option value="friend_matches">{t('profile.friendMatches')}</option></optgroup>
@@ -478,156 +533,251 @@ export default function ProfilePage() {
               <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-app-accent" />
             </div>
           </div>
-        </div>
 
-        {/* Desktop Grouped Mode Pills */}
-        <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 border-y border-app-border/25 py-3 sm:flex" role="group" aria-label={t('profile.chooseGame')}>
-          {[
-            ...GAME_GROUPS.map((g) => ({ label: t(g.label), items: g.modes.map((m) => ({ id: m.id as ProfileTab, label: t(m.label), played: stats[m.id].games_played })) })),
-            { label: t('profile.justForFun'), items: [{ id: 'friend_matches' as ProfileTab, label: t('profile.friendMatches'), played: stats.friend_matches.games_played }] },
-          ].map((group) => (
-            <div key={group.label} className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-app-text-muted">{group.label}:</span>
-              {group.items.map((item) => {
-                const selected = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => handleSelectTab(item.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${focusStyle} ${
-                      selected
-                        ? 'border-app-accent bg-app-accent text-app-canvas'
-                        : item.played > 0
-                          ? 'border-app-border/35 bg-app-surface-muted/70 text-app-text hover:border-app-accent/60'
-                          : 'border-app-border/20 bg-transparent text-app-text-muted hover:text-app-text'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {item.played > 0 && (
-                      <span className={`font-mono text-[10px] ${selected ? 'opacity-85' : 'text-app-text-muted'}`}>
-                        {item.played}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-
-        {/* Stat KPI Cards */}
-        {currentStats ? (
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-md border border-app-border/30 border-t-2 border-t-app-accent bg-app-surface-raised p-4">
-              <dt className="flex items-center justify-between text-xs font-medium text-app-text-secondary">
-                <span>{t('profile.totalPoints')}</span>
-                <Trophy size={14} className="text-app-accent" aria-hidden="true" />
-              </dt>
-              <dd className="mt-2 font-mono text-2xl font-bold tabular-nums text-app-text sm:text-3xl">{formatNumber(currentStats.points)}</dd>
-              <dd className="mt-1.5 text-xs text-app-text-muted">
-                {t('profile.averagePoints')}: <span className="font-mono font-semibold text-app-text-secondary">{formatNumber(Math.round(currentStats.average_points))}</span>
-              </dd>
-            </div>
-
-            <div className="rounded-md border border-app-border/30 border-t-2 border-t-emerald-600/75 bg-app-surface-raised p-4">
-              <dt className="flex items-center justify-between text-xs font-medium text-app-text-secondary">
-                <span>{t('profile.winRate')}</span>
-                <Percent size={14} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-              </dt>
-              <dd className="mt-2 font-mono text-2xl font-bold tabular-nums text-app-text sm:text-3xl">
-                {Math.round(currentStats.win_rate * 100)}%
-              </dd>
-              <dd className="mt-2 space-y-1">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-app-surface-muted">
-                  <div
-                    className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
-                    style={{ width: `${Math.min(100, Math.round(currentStats.win_rate * 100))}%` }}
-                  />
-                </div>
-                <p className="text-xs text-app-text-muted">
-                  {t('profile.totalWins')}: <span className="font-mono font-semibold text-app-text-secondary">{formatNumber(currentStats.wins)}</span> · {t('profile.completedGames', { count: currentStats.completed_games })}
-                </p>
-              </dd>
-            </div>
-
-            <div className="rounded-md border border-app-border/30 border-t-2 border-t-amber-600/75 bg-app-surface-raised p-4">
-              <dt className="flex items-center justify-between text-xs font-medium text-app-text-secondary">
-                <span>{t('profile.currentStreak')}</span>
-                <Flame size={14} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
-              </dt>
-              <dd className="mt-2 font-mono text-2xl font-bold tabular-nums text-app-text sm:text-3xl">{formatNumber(currentStats.streak)}</dd>
-              <dd className="mt-1.5 text-xs text-app-text-muted">
-                {t('profile.bestStreak')}: <span className="font-mono font-semibold text-app-text-secondary">{formatNumber(currentStats.best_streak)}</span>
-              </dd>
-            </div>
-
-            <div className="rounded-md border border-app-border/30 border-t-2 border-t-sky-600/70 bg-app-surface-raised p-4">
-              <dt className="flex items-center justify-between text-xs font-medium text-app-text-secondary">
-                <span>{t('profile.gamesPlayed')}</span>
-                <Target size={14} className="text-sky-700 dark:text-sky-400" aria-hidden="true" />
-              </dt>
-              <dd className="mt-2 font-mono text-2xl font-bold tabular-nums text-app-text sm:text-3xl">{formatNumber(currentStats.games_played)}</dd>
-              <dd className="mt-1.5 text-xs text-app-text-muted">
-                {t('profile.averageWinningGuesses')}: <span className="font-mono font-semibold text-app-text-secondary">{currentStats.average_winning_guesses ? currentStats.average_winning_guesses.toFixed(1) : '0'}</span>
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {/* Desktop Grouped Atlas Tabs */}
+          <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 sm:flex" role="group" aria-label={t('profile.chooseGame')}>
             {[
-              { label: t('profile.matchesPlayed'), value: formatNumber(friendStats!.games_played), icon: Target },
-              { label: t('profile.matchWins'), value: formatNumber(friendStats!.wins), icon: Check },
-              { label: t('profile.matchLosses'), value: formatNumber(friendStats!.losses), icon: X },
-              { label: t('profile.matchDraws'), value: formatNumber(friendStats!.draws), icon: Sparkles },
-              { label: t('profile.matchWinRate'), value: `${Math.round(friendStats!.win_rate * 100)}%`, icon: Percent },
-            ].map((metric) => (
-              <div key={metric.label} className="rounded-md border border-app-border/30 bg-app-surface-raised p-4 last:col-span-2 lg:last:col-span-1">
-                <dt className="flex items-center gap-2 text-xs text-app-text-secondary">
-                  <metric.icon size={14} className="shrink-0 text-app-accent" aria-hidden="true" />
-                  {metric.label}
-                </dt>
-                <dd className="mt-2 font-mono text-2xl font-bold tabular-nums text-app-text">{metric.value}</dd>
+              ...GAME_GROUPS.map((g) => ({ label: t(g.label), items: g.modes.map((m) => ({ id: m.id as ProfileTab, label: t(m.label), played: stats[m.id].games_played })) })),
+              { label: t('profile.justForFun'), items: [{ id: 'friend_matches' as ProfileTab, label: t('profile.friendMatches'), played: stats.friend_matches.games_played }] },
+            ].map((group) => (
+              <div key={group.label} className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">{group.label}:</span>
+                {group.items.map((item) => {
+                  const selected = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleSelectTab(item.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${focusStyle} ${
+                        selected
+                          ? 'border-app-accent bg-app-accent text-app-canvas shadow-sm'
+                          : item.played > 0
+                            ? 'border-app-border/60 bg-app-surface text-app-text hover:border-app-accent'
+                            : 'border-transparent bg-transparent text-app-text-muted hover:border-app-border/50 hover:text-app-text'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {item.played > 0 && (
+                        <span className={`font-mono text-[10px] ${selected ? 'opacity-85' : 'text-app-text-muted'}`}>
+                          {item.played}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             ))}
-          </dl>
-        )}
+          </div>
+        </div>
 
-        {/* Recent Form Strip */}
-        {formItems.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-app-border/25 bg-app-surface-muted/40 px-4 py-3">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-app-text-muted">
-              Recent Form (last {formItems.length})
-            </span>
-            <div className="flex flex-wrap items-center gap-1" aria-label="Recent game outcomes">
-              {formItems.map((item) => (
-                <span
-                  key={item.key}
-                  title={item.tooltip}
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded text-[10px] font-mono font-bold border ${
-                    item.outcome === 'won'
-                      ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : item.outcome === 'draw'
-                        ? 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                  }`}
-                >
-                  {item.outcome === 'won' ? 'W' : item.outcome === 'draw' ? 'D' : 'L'}
-                </span>
-              ))}
+        {/* Dossier Header with Countrydle Artwork + Primary Play CTA */}
+        <div className="flex flex-col gap-4 border-b border-app-border/55 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="shrink-0 origin-left shadow-[1px_2px_6px_rgba(85,75,57,0.08)]">
+              <ExploreGameArtwork game={activeCatalogGame} />
+            </div>
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">
+                <Compass size={12} aria-hidden="true" />
+                <span>{t(activeMeta.groupLabel)} · {t('profile.gameStatistics')}</span>
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-semibold leading-tight tracking-tight text-app-text sm:text-3xl">
+                {modeLabel}
+              </h2>
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-app-text-secondary sm:text-sm">
+                {t(friendStats ? 'profile.friendMatchesInfo' : 'profile.statisticsDescription')}
+              </p>
             </div>
           </div>
-        )}
+          <Link
+            to={PLAY_ROUTES[activeTab]}
+            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-2 self-start rounded-sm bg-app-accent px-4 py-2.5 text-xs font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover sm:self-center ${focusStyle}`}
+          >
+            <Play size={13} aria-hidden="true" />
+            <span>Play {modeLabel}</span>
+          </Link>
+        </div>
+
+        {/* Mode Ledger + In-Game Style Analytics */}
+        <div className="space-y-5 p-5 sm:p-6">
+          {currentStats ? (
+            <dl
+              aria-label="Summary metrics"
+              className="grid grid-cols-2 divide-y divide-app-border/45 rounded-sm border border-app-border/70 border-t-2 border-t-app-accent bg-app-surface-raised shadow-[1px_2px_8px_rgba(85,75,57,0.06)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+            >
+              <div className="min-w-0 px-4 py-3.5 sm:px-5">
+                <dt className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.13em] text-app-text-muted">
+                  <span className="truncate">{t('profile.totalPoints')}</span>
+                  <Trophy size={13} className="shrink-0 text-app-accent" aria-hidden="true" />
+                </dt>
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-app-accent sm:text-3xl">
+                  {formatNumber(currentStats.points)}
+                </dd>
+                <dd className="mt-1 font-mono text-[11px] text-app-text-secondary">
+                  {t('profile.averagePoints')}: <span className="font-semibold text-app-text">{formatNumber(Math.round(currentStats.average_points))}</span>
+                </dd>
+              </div>
+
+              <div className="min-w-0 border-l border-app-border/45 px-4 py-3.5 sm:px-5 lg:border-l-0">
+                <dt className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.13em] text-app-text-muted">
+                  <span className="truncate">{t('profile.winRate')}</span>
+                  <Percent size={13} className="shrink-0 text-app-accent" aria-hidden="true" />
+                </dt>
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-app-text sm:text-3xl">
+                  {Math.round(currentStats.win_rate * 100)}%
+                </dd>
+                <dd className="mt-1.5 space-y-1">
+                  <div className="h-1.5 w-full overflow-hidden rounded-sm bg-app-surface-muted">
+                    <div
+                      className="h-full rounded-sm bg-app-accent"
+                      style={{ width: `${Math.min(100, Math.round(currentStats.win_rate * 100))}%` }}
+                    />
+                  </div>
+                  <p className="font-mono text-[11px] text-app-text-secondary">
+                    {t('profile.totalWins')}: <span className="font-semibold text-app-text">{formatNumber(currentStats.wins)}</span> · {t('profile.completedGames', { count: currentStats.completed_games })}
+                  </p>
+                </dd>
+              </div>
+
+              <div className="min-w-0 px-4 py-3.5 sm:px-5">
+                <dt className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.13em] text-app-text-muted">
+                  <span className="truncate">{t('profile.currentStreak')}</span>
+                  <Flame size={13} className="shrink-0 text-[#9a6b2f] dark:text-[#d4a359]" aria-hidden="true" />
+                </dt>
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#9a6b2f] dark:text-[#d4a359] sm:text-3xl">
+                  {formatNumber(currentStats.streak)}
+                </dd>
+                <dd className="mt-1 font-mono text-[11px] text-app-text-secondary">
+                  {t('profile.bestStreak')}: <span className="font-semibold text-app-text">{formatNumber(currentStats.best_streak)}</span>
+                </dd>
+              </div>
+
+              <div className="min-w-0 border-l border-app-border/45 px-4 py-3.5 sm:px-5 lg:border-l-0">
+                <dt className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.13em] text-app-text-muted">
+                  <span className="truncate">{t('profile.gamesPlayed')}</span>
+                  <Target size={13} className="shrink-0 text-[#355c7d] dark:text-[#7da5c8]" aria-hidden="true" />
+                </dt>
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#355c7d] dark:text-[#7da5c8] sm:text-3xl">
+                  {formatNumber(currentStats.games_played)}
+                </dd>
+                <dd className="mt-1 font-mono text-[11px] text-app-text-secondary">
+                  {t('profile.averageWinningGuesses')}: <span className="font-semibold text-app-text">{currentStats.average_winning_guesses ? currentStats.average_winning_guesses.toFixed(1) : '0'}</span>
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <dl
+              aria-label="Summary metrics"
+              className="grid grid-cols-2 divide-y divide-app-border/45 rounded-sm border border-app-border/70 border-t-2 border-t-[#9a6b2f] bg-app-surface-raised shadow-[1px_2px_8px_rgba(85,75,57,0.06)] sm:grid-cols-5 sm:divide-x sm:divide-y-0"
+            >
+              {[
+                { label: t('profile.matchesPlayed'), value: formatNumber(friendStats!.games_played), icon: Target, tone: 'text-app-text' },
+                { label: t('profile.matchWins'), value: formatNumber(friendStats!.wins), icon: Check, tone: 'text-app-accent' },
+                { label: t('profile.matchLosses'), value: formatNumber(friendStats!.losses), icon: X, tone: 'text-[#a84436] dark:text-[#e07a6d]' },
+                { label: t('profile.matchDraws'), value: formatNumber(friendStats!.draws), icon: Sparkles, tone: 'text-[#9a6b2f] dark:text-[#d4a359]' },
+                { label: t('profile.matchWinRate'), value: `${Math.round(friendStats!.win_rate * 100)}%`, icon: Percent, tone: 'text-app-text' },
+              ].map((metric) => (
+                <div key={metric.label} className="min-w-0 px-4 py-3.5 last:col-span-2 sm:last:col-span-1">
+                  <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-app-text-muted">
+                    <metric.icon size={12} className="shrink-0 text-app-accent" aria-hidden="true" />
+                    <span className="truncate">{metric.label}</span>
+                  </dt>
+                  <dd className={`mt-1.5 font-mono text-2xl font-bold tabular-nums ${metric.tone}`}>{metric.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {/* 2-Column In-Game Style Analytics Row */}
+          {formItems.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {/* Left: Solve Distribution / Match Breakdown */}
+              <div className="rounded-sm border border-app-border/60 bg-app-surface-raised p-4 shadow-[1px_2px_6px_rgba(85,75,57,0.05)] lg:col-span-6">
+                <div className="flex items-center justify-between gap-2 border-b border-app-border/40 pb-2.5">
+                  <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-app-accent">
+                    {friendStats ? 'Match Breakdown' : 'Solve Distribution'}
+                  </h3>
+                  <span className="font-mono text-[11px] text-app-text-muted">
+                    {formatNumber(currentStats ? currentStats.history.length : friendStats!.history.length)} logged
+                  </span>
+                </div>
+                <div className="mt-3 space-y-2.5">
+                  {distributionBuckets.map((bucket) => {
+                    const widthPct = bucket.count > 0 ? Math.max(8, Math.round((bucket.count / distributionMax) * 100)) : 0;
+                    const barColor = bucket.tone === 'won'
+                      ? 'bg-app-accent'
+                      : bucket.tone === 'draw'
+                        ? 'bg-[#9a6b2f]/80 dark:bg-[#d4a359]/80'
+                        : 'bg-[#a84436]/80 dark:bg-[#e07a6d]/80';
+                    return (
+                      <div key={bucket.label} className="flex items-center gap-3 text-xs">
+                        <span className="w-20 shrink-0 font-mono text-[11px] text-app-text-secondary">
+                          {bucket.label}
+                        </span>
+                        <div className="h-5 flex-1 overflow-hidden rounded-sm bg-app-surface-muted/80">
+                          {bucket.count > 0 && (
+                            <div
+                              className={`flex h-full items-center justify-end rounded-sm px-2 font-mono text-[10px] font-bold text-app-canvas transition-all ${barColor}`}
+                              style={{ width: `${widthPct}%` }}
+                            >
+                              {bucket.count}
+                            </div>
+                          )}
+                        </div>
+                        <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-app-text-muted">
+                          {bucket.count} ({bucket.pct}%)
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right: Expedition Log on Cartographer's Desk Mat */}
+              <div className="rounded-sm border border-app-border/60 cartography-desk-mat p-4 shadow-[inset_0_1px_4px_rgba(85,75,57,0.08)] lg:col-span-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-app-border/40 pb-2.5">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-app-accent">
+                    Expedition Log · Last {formItems.length}
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-app-text-secondary">
+                    {recentTally.won}W{friendStats ? ` · ${recentTally.draw}D` : ''} · {recentTally.lost}L
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Recent game outcomes">
+                  {formItems.map((item) => (
+                    <span
+                      key={item.key}
+                      title={item.tooltip}
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-sm border font-mono text-[11px] font-bold shadow-[0_1px_2px_rgba(85,75,57,0.08)] ${
+                        item.outcome === 'won'
+                          ? 'border-app-accent/45 bg-app-accent/15 text-app-accent'
+                          : item.outcome === 'draw'
+                            ? 'border-[#9a6b2f]/45 bg-[#9a6b2f]/15 text-[#9a6b2f] dark:text-[#d4a359]'
+                            : 'border-[#a84436]/40 bg-[#a84436]/12 text-[#a84436] dark:text-[#e07a6d]'
+                      }`}
+                    >
+                      {item.outcome === 'won' ? 'W' : item.outcome === 'draw' ? 'D' : 'L'}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-3 font-mono text-[10px] text-app-text-muted">
+                  Oldest → Most recent · Hover a stamp for details
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Recent Games History Section */}
-      <section aria-labelledby="profile-history-title" className="overflow-hidden rounded-md border border-app-border/35 bg-app-surface shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border/25 px-5 py-4">
+      <section aria-labelledby="profile-history-title" className="overflow-hidden rounded-sm border border-app-border bg-app-surface shadow-[1px_3px_10px_rgba(85,75,57,0.08)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border/60 bg-app-surface-muted/40 px-5 py-4">
           <h2 id="profile-history-title" className="font-serif text-xl font-semibold text-app-text">
             {t(activeTab === 'friend_matches' ? 'profile.recentFriendMatches' : 'profile.recentGames', { mode: modeLabel })}
           </h2>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter game history">
+          <div className="inline-flex flex-wrap rounded-sm border border-app-border/70 bg-app-surface-muted p-0.5" role="group" aria-label="Filter game history">
             {(friendStats ? (['all', 'won', 'lost', 'draw'] as const) : (['all', 'won', 'lost'] as const)).map((f) => {
               const selected = historyFilter === f;
               return (
@@ -636,10 +786,10 @@ export default function ProfilePage() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleSelectFilter(f)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors cursor-pointer ${focusStyle} ${
+                  className={`rounded-sm px-3 py-1 font-mono text-xs font-semibold capitalize transition-colors cursor-pointer ${focusStyle} ${
                     selected
-                      ? 'border-app-accent bg-app-accent text-app-canvas'
-                      : 'border-app-border/30 bg-app-surface-muted/70 text-app-text-secondary hover:text-app-text'
+                      ? 'bg-app-surface text-app-accent shadow-sm'
+                      : 'text-app-text-secondary hover:text-app-text'
                   }`}
                 >
                   {f}
@@ -650,14 +800,14 @@ export default function ProfilePage() {
         </div>
 
         {currentStats && (visibleDailyHistory.length > 0 ? (
-          <ul className="divide-y divide-app-border/20">
+          <ul className="divide-y divide-app-border/30">
             {visibleDailyHistory.map((game, index) => (
               <li key={`${game.date}-${index}`} className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-app-surface-muted/35 sm:gap-4">
                 <span
-                  className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border sm:flex ${
+                  className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-sm border sm:flex ${
                     game.won
-                      ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                      : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                      ? 'border-app-accent/40 bg-app-accent/12 text-app-accent'
+                      : 'border-[#a84436]/35 bg-[#a84436]/10 text-[#a84436] dark:text-[#e07a6d]'
                   }`}
                   aria-hidden="true"
                 >
@@ -667,23 +817,23 @@ export default function ProfilePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <time dateTime={game.date} className="font-mono text-xs text-app-text-muted">{game.date}</time>
                     <span
-                      className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                      className={`inline-flex items-center rounded-sm border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                         game.won
-                          ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                          : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                          ? 'border-app-accent/35 bg-app-accent/10 text-app-accent'
+                          : 'border-[#a84436]/35 bg-[#a84436]/10 text-[#a84436] dark:text-[#e07a6d]'
                       }`}
                     >
                       {t(game.won ? 'profile.won' : 'profile.lost')}
                     </span>
                   </div>
-                  <p className="mt-1 break-words text-sm font-medium text-app-text">
+                  <p className="mt-1 break-words font-serif text-base font-medium text-app-text">
                     {game.target_name === '???' ? t('profile.hiddenAnswer') : game.target_name}
                   </p>
-                  <p className="mt-0.5 text-xs text-app-text-muted">{t('profile.attempts', { count: game.attempts })}</p>
+                  <p className="mt-0.5 font-mono text-xs text-app-text-muted">{t('profile.attempts', { count: game.attempts })}</p>
                 </div>
                 <p
                   className={`max-w-[45%] break-words text-right font-mono text-sm font-semibold tabular-nums sm:text-base ${
-                    game.won ? 'text-emerald-700 dark:text-emerald-300' : 'text-app-text-secondary'
+                    game.won ? 'text-app-accent' : 'text-app-text-secondary'
                   }`}
                 >
                   {t('profile.points', { points: formatNumber(game.points) })}
@@ -699,16 +849,16 @@ export default function ProfilePage() {
         ))}
 
         {friendStats && (visibleFriendHistory.length > 0 ? (
-          <ul className="divide-y divide-app-border/20">
+          <ul className="divide-y divide-app-border/30">
             {visibleFriendHistory.map(match => (
               <li key={match.id} className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-app-surface-muted/35 sm:gap-4">
                 <span
-                  className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border sm:flex ${
+                  className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-sm border sm:flex ${
                     match.outcome === 'won'
-                      ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      ? 'border-app-accent/40 bg-app-accent/12 text-app-accent'
                       : match.outcome === 'draw'
-                        ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                        : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                        ? 'border-[#9a6b2f]/40 bg-[#9a6b2f]/12 text-[#9a6b2f] dark:text-[#d4a359]'
+                        : 'border-[#a84436]/35 bg-[#a84436]/10 text-[#a84436] dark:text-[#e07a6d]'
                   }`}
                   aria-hidden="true"
                 >
@@ -718,16 +868,16 @@ export default function ProfilePage() {
                   <time dateTime={match.finished_at} className="font-mono text-xs text-app-text-muted">
                     {new Date(match.finished_at).toLocaleString('en-US')}
                   </time>
-                  <p className="mt-1 text-sm font-medium text-app-text">
+                  <p className="mt-1 font-serif text-base font-medium text-app-text">
                     {t(`profile.friendModes.${match.mode}`, { defaultValue: match.mode })}
                   </p>
                 </div>
                 <p
-                  className={`text-right text-sm font-semibold ${
+                  className={`text-right font-mono text-xs font-semibold uppercase tracking-wider sm:text-sm ${
                     match.outcome === 'won'
-                      ? 'text-emerald-700 dark:text-emerald-300'
+                      ? 'text-app-accent'
                       : match.outcome === 'draw'
-                        ? 'text-amber-700 dark:text-amber-300'
+                        ? 'text-[#9a6b2f] dark:text-[#d4a359]'
                         : 'text-app-text-secondary'
                   }`}
                 >
@@ -744,11 +894,11 @@ export default function ProfilePage() {
         ))}
 
         {totalFilteredCount > visibleLimit && (
-          <div className="border-t border-app-border/25 bg-app-surface-muted/30 px-5 py-3 text-center">
+          <div className="border-t border-app-border/45 bg-app-surface-muted/35 px-5 py-3 text-center">
             <button
               type="button"
               onClick={() => setVisibleLimit((prev) => prev + HISTORY_PAGE_SIZE)}
-              className={`rounded-md border border-app-border/40 bg-app-surface px-4 py-1.5 text-xs font-medium text-app-text transition-colors hover:border-app-accent hover:text-app-accent cursor-pointer ${focusStyle}`}
+              className={`rounded-sm border border-app-border bg-app-surface px-4 py-1.5 font-mono text-xs font-semibold text-app-text transition-colors hover:border-app-accent hover:text-app-accent cursor-pointer ${focusStyle}`}
             >
               Show more ({totalFilteredCount - visibleLimit} remaining)
             </button>
