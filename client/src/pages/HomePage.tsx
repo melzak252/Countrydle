@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, BookOpen, Compass, MessageSquare, Play, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Compass, Keyboard, MapPin, MessageSquare, Play, Sparkles, Users } from 'lucide-react';
 import ExploreGameArtwork from '../components/ExploreGameArtwork';
 import GuestProgress from '../components/GuestProgress';
 import { useDailyDate } from '../hooks/useDailyClock';
@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useCountryGameStore } from '../stores/gameStore';
 import { isPrerenderCapture } from '../lib/pageMetadata';
 import { primaryGames, type CatalogGeography } from '../lib/gameCatalog';
+import { MAP_QUIZ_CATALOG } from '../lib/mapQuizCatalog';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 
 const SpinningGlobe = lazy(() => import('../components/SpinningGlobe'));
@@ -53,12 +54,17 @@ const HOW_IT_WORKS = [
   { step: '03', title: 'Guess', text: 'Lock in your answer within 3 guesses. A new puzzle arrives daily at 00:00 UTC.' },
 ];
 
+const NEW_CITY_MAPS = MAP_QUIZ_CATALOG.filter((entry) => entry.category === 'city');
+const NEW_REGION_MAPS = MAP_QUIZ_CATALOG.filter((entry) => entry.category === 'region');
+const NEW_MAPS_TOTAL = NEW_CITY_MAPS.length + NEW_REGION_MAPS.length;
+
 export default function HomePage() {
   const location = useLocation();
   const today = useDailyDate();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const authLoading = useAuthStore((state) => state.isLoading);
   const { gameState, dailyDate, isGuest, isLoading, error, fetchGameState } = useCountryGameStore();
+  const [newMapCategory, setNewMapCategory] = useState<'city' | 'region'>('city');
   const capture = isPrerenderCapture();
 
   useEffect(() => {
@@ -69,6 +75,9 @@ export default function HomePage() {
     if (location.hash === '#maps') {
       document.getElementById('maps')?.scrollIntoView();
       document.getElementById('maps-heading')?.focus({ preventScroll: true });
+    } else if (location.hash === '#new-maps') {
+      document.getElementById('new-maps')?.scrollIntoView();
+      document.getElementById('new-maps-heading')?.focus({ preventScroll: true });
     }
   }, [location.hash, location.key]);
 
@@ -100,9 +109,19 @@ export default function HomePage() {
       {/* Hero */}
       <section aria-labelledby="home-heading" className="grid min-w-0 items-center gap-6 border-b border-app-border pb-8 md:grid-cols-[1.15fr_1fr] md:gap-12 md:pb-10">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-sm border border-app-border/70 bg-app-surface-muted/70 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-app-accent">
-            <Compass size={13} aria-hidden="true" />
-            <span>Daily geography puzzle · 00:00 UTC</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-sm border border-app-border/70 bg-app-surface-muted/70 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-app-accent">
+              <Compass size={13} aria-hidden="true" />
+              <span>Daily geography puzzle · 00:00 UTC</span>
+            </div>
+            <a
+              href="#new-maps"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-app-accent/40 bg-app-accent/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-app-accent transition-colors hover:bg-app-accent/15"
+            >
+              <Sparkles size={12} aria-hidden="true" />
+              <span>New · {NEW_MAPS_TOTAL} city &amp; region maps</span>
+              <ArrowRight size={12} aria-hidden="true" />
+            </a>
           </div>
 
           <h1 id="home-heading" className="mt-4 font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-app-text sm:text-5xl lg:text-[3.25rem]">
@@ -216,6 +235,94 @@ export default function HomePage() {
             <span>Explore more modes</span>
             <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
           </Link>
+        </div>
+      </section>
+
+      {/* New City & Country Region Map Quizzes Showcase */}
+      <section id="new-maps" aria-labelledby="new-maps-heading" className="scroll-mt-24 space-y-5 border-b border-app-border pb-10">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">
+              <Sparkles size={12} aria-hidden="true" />
+              <span>New maps</span>
+            </p>
+            <h2 id="new-maps-heading" tabIndex={-1} className="mt-1 font-serif text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
+              {NEW_MAPS_TOTAL} new city &amp; region map quizzes
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-app-text-secondary sm:text-sm">
+              Locate districts, boroughs, states, and prefectures on label-free street or satellite maps — click directly or switch to Type mode in English or local names.
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="New map quiz categories"
+            className="inline-flex shrink-0 items-center self-start rounded-sm border border-app-border bg-app-surface-muted p-0.5 sm:self-auto"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={newMapCategory === 'city'}
+              onClick={() => setNewMapCategory('city')}
+              className={`rounded-sm px-3 py-1.5 font-mono text-xs font-semibold transition-colors cursor-pointer ${
+                newMapCategory === 'city'
+                  ? 'bg-app-surface text-app-accent shadow-sm'
+                  : 'text-app-text-secondary hover:text-app-text'
+              }`}
+            >
+              World Cities ({NEW_CITY_MAPS.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={newMapCategory === 'region'}
+              onClick={() => setNewMapCategory('region')}
+              className={`rounded-sm px-3 py-1.5 font-mono text-xs font-semibold transition-colors cursor-pointer ${
+                newMapCategory === 'region'
+                  ? 'bg-app-surface text-app-accent shadow-sm'
+                  : 'text-app-text-secondary hover:text-app-text'
+              }`}
+            >
+              Country Regions ({NEW_REGION_MAPS.length})
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          {(newMapCategory === 'city' ? NEW_CITY_MAPS : NEW_REGION_MAPS).map((entry) => (
+            <article
+              key={entry.scope}
+              className={`flex flex-col rounded-sm border border-app-border border-t-2 ${entry.shelfAccent} bg-app-surface p-3.5 shadow-[1px_2px_8px_rgba(85,75,57,0.06)]`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-serif text-base font-semibold leading-snug text-app-text">
+                  {entry.shortName}
+                </h3>
+                <span className="shrink-0 rounded-sm bg-app-surface-muted px-2 py-0.5 font-mono text-[10px] text-app-accent">
+                  {entry.entityCount} areas
+                </span>
+              </div>
+              <p className="mt-1 flex-1 text-[11px] leading-4 text-app-text-muted">
+                {entry.acceptedLanguages}
+              </p>
+              <div className="mt-3 flex items-center gap-2 border-t border-app-border/50 pt-2.5 text-xs font-semibold">
+                <Link
+                  to={entry.path}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-app-accent/10 px-2.5 py-1.5 text-app-accent transition-colors hover:bg-app-accent/20"
+                >
+                  <MapPin size={12} aria-hidden="true" />
+                  <span>Click map</span>
+                </Link>
+                <Link
+                  to={`${entry.path}/type`}
+                  className="inline-flex items-center justify-center gap-1 rounded-sm border border-app-border px-2.5 py-1.5 text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-text"
+                >
+                  <Keyboard size={12} aria-hidden="true" />
+                  <span>Type</span>
+                </Link>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
