@@ -5,6 +5,7 @@ import { useAdvertisingPolicy } from '../advertising';
 import Header from './Header';
 import Footer from './Footer';
 import VersionDisplay from './VersionDisplay';
+import UserMessagesInbox from './UserMessagesInbox';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 
 export default function Layout() {
@@ -67,6 +68,7 @@ export default function Layout() {
       </main>
       {!isGameFullscreen && <Footer />}
       <VersionDisplay />
+      <UserMessagesInbox />
     </div>
   );
 }

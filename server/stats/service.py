@@ -29,7 +29,11 @@ from stats.distributions import (
     _quiz_score_band,
     _select_player_row,
 )
-from stats.leaderboards import _build_leaderboard_response, _compute_ranked_entries
+from stats.leaderboards import (
+    _attach_leaderboard_streaks,
+    _build_leaderboard_response,
+    _compute_ranked_entries,
+)
 from stats.recording import record_mode_result
 from stats.registry import ModeStatsSpec
 
@@ -48,9 +52,10 @@ async def get_mode_leaderboard(
     all_entries = await _compute_ranked_entries(
         session, spec, period, effective_date, current_user_id=current_user_id
     )
-    return _build_leaderboard_response(
+    leaderboard = _build_leaderboard_response(
         spec, period, effective_date, all_entries, limit, offset, current_user_id
     )
+    return await _attach_leaderboard_streaks(session, spec, effective_date, leaderboard)
 
 
 async def get_mode_summary(
@@ -119,6 +124,7 @@ async def get_mode_summary(
         offset=0,
         current_user_id=current_user_id,
     )
+    leaderboard = await _attach_leaderboard_streaks(session, spec, effective_date, leaderboard)
 
     return ModeStatsSummaryResponse(
         mode=spec.mode,

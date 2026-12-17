@@ -38,6 +38,8 @@ export interface DashboardLeaderboardEntry {
   guesses_used?: number | null;
   score?: number | null;
   elapsed_seconds?: number | null;
+  streak?: number | null;
+  streak_bonus?: number | null;
   is_current_user?: boolean;
 }
 
@@ -706,4 +708,39 @@ export interface LiveGuessItem {
 export interface LiveFeedData {
   recent_questions: LiveQuestionItem[];
   recent_guesses: LiveGuessItem[];
+}
+
+export type UserMessageSeverity = 'info' | 'warning';
+
+export interface UserMessage {
+  id: number;
+  title: string;
+  body: string;
+  severity: UserMessageSeverity;
+  sender_username?: string | null;
+  created_at: string;
+  read_at?: string | null;
+}
+
+export interface UserMessagesResponse {
+  unread_count: number;
+  messages: UserMessage[];
+}
+
+export interface AdminUserMessage {
+  id: number;
+  recipient_user_id: number;
+  recipient_username: string;
+  sender_user_id?: number | null;
+  sender_username?: string | null;
+  title: string;
+  body: string;
+  severity: UserMessageSeverity;
+  created_at: string;
+  read_at?: string | null;
+}
+
+export interface AdminUserMessagesResponse {
+  total: number;
+  messages: AdminUserMessage[];
 }

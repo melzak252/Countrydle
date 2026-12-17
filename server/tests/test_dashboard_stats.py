@@ -745,3 +745,96 @@ async def test_map_quiz_monthly_leaderboard_sums_points_across_month(stats_db):
             ("alice", 900),
             ("bob", 750),
         ]
+
+
+@pytest.mark.anyio
+async def test_countrydle_leaderboard_reports_streaks_and_resets_on_loss(stats_db):
+    db, _ = stats_db
+    d0 = TODAY - timedelta(days=3)
+    d1 = TODAY - timedelta(days=2)
+    d2 = TODAY - timedelta(days=1)
+    d3 = TODAY
+    days = [
+        CountrydleDay(id=10, country_id=1, date=d0),
+        CountrydleDay(id=11, country_id=1, date=d1),
+        CountrydleDay(id=12, country_id=1, date=d2),
+        CountrydleDay(id=13, country_id=1, date=d3),
+    ]
+    db.add_all(days)
+    # alice (id=1): won d0, d1, d2, d3 -> 4-day streak (+200 bonus)
+    # bob (id=2): won d0, lost d1, won d2, won d3 -> 2-day streak (+100 bonus)
+    # charlie (id=3): won d2, lost d3 -> 0 streak
+    for day_id, uid, won, pts in [
+        (10, 1, True, 1100),
+        (11, 1, True, 1150),
+        (12, 1, True, 1200),
+        (13, 1, True, 1700),
+        (10, 2, True, 1100),
+        (11, 2, False, 0),
+        (12, 2, True, 1100),
+        (13, 2, True, 1600),
+        (12, 3, True, 1100),
+        (13, 3, False, 0),
+    ]:
+        db.add(
+            CountrydleState(
+                user_id=uid,
+                day_id=day_id,
+                remaining_questions=5,
+                remaining_guesses=2,
+                questions_asked=5,
+                guesses_made=1,
+                is_game_over=True,
+                won=won,
+                points=pts,
+            )
+        )
+    db.commit()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        daily = await client.get(f"/stats/countrydle/leaderboard?date={TODAY.isoformat()}&period=daily")
+        assert daily.status_code == 200
+        daily_entries = daily.json()["entries"]
+        assert [(e["username"], e["streak"], e["streak_bonus"]) for e in daily_entries] == [
+            ("alice", 4, 200),
+            ("bob", 2, 100),
+            ("charlie", 0, 0),
+        ]
+
+        monthly = await client.get(f"/stats/countrydle/leaderboard?date={TODAY.isoformat()}&period=monthly")
+        assert monthly.status_code == 200
+        by_user = {e["username"]: (e["streak"], e["streak_bonus"]) for e in monthly.json()["entries"]}
+        assert by_user["alice"] == (4, 200)
+        assert by_user["bob"] == (2, 100)
+        assert by_user["charlie"] == (0, 0)
+
+
+@pytest.mark.anyio
+async def test_countrydle_leaderboard_streak_bonus_caps_at_500(stats_db):
+    db, _ = stats_db
+    for offset in range(12):
+        day_id = 100 + offset
+        day_date = TODAY - timedelta(days=11 - offset)
+        db.add(CountrydleDay(id=day_id, country_id=1, date=day_date))
+        db.add(
+            CountrydleState(
+                user_id=1,
+                day_id=day_id,
+                remaining_questions=4,
+                remaining_guesses=2,
+                questions_asked=6,
+                guesses_made=1,
+                is_game_over=True,
+                won=True,
+                points=1500,
+            )
+        )
+    db.commit()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        daily = await client.get(f"/stats/countrydle/leaderboard?date={TODAY.isoformat()}&period=daily")
+        assert daily.status_code == 200
+        entry = daily.json()["entries"][0]
+        assert entry["username"] == "alice"
+        assert entry["streak"] == 12
+        assert entry["streak_bonus"] == 500

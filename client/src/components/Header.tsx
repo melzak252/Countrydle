@@ -18,6 +18,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useThemeStore } from '../stores/themeStore';
+import { useUserMessagesStore } from '../stores/userMessagesStore';
 import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -29,6 +30,7 @@ import { primaryGames } from '../lib/gameCatalog';
 
 export default function Header() {
   const { user, logout, isAuthenticated } = useAuthStore();
+  const { unreadCount, openInbox } = useUserMessagesStore();
   const { theme, toggleTheme } = useThemeStore();
   const { t } = useTranslation();
   const location = useLocation();
@@ -243,6 +245,20 @@ export default function Header() {
 
           {showAccount ? (
             <div className="flex items-center gap-2 border-l border-app-border/15 pl-2">
+              <button
+                type="button"
+                onClick={openInbox}
+                aria-label={unreadCount > 0 ? `Messages (${unreadCount} unread)` : 'Messages'}
+                title={unreadCount > 0 ? `Messages (${unreadCount} unread)` : 'Messages'}
+                className="relative flex h-8 w-8 items-center justify-center rounded border border-app-border/20 text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
+              >
+                <Mail size={15} aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 flex min-w-[16px] h-4 items-center justify-center rounded-full bg-app-accent px-1 font-mono text-[10px] font-bold leading-none text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
               <Link
                 to={`/profile/${user?.username}`}
                 className="max-w-28 truncate text-sm text-app-text-secondary hover:text-app-accent transition-colors"
@@ -431,6 +447,24 @@ export default function Header() {
 
           {showAccount ? (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMenu(false);
+                      openInbox();
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm leading-relaxed text-app-text-secondary transition-colors hover:bg-app-surface-muted"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Mail size={16} className="shrink-0" aria-hidden="true" />
+                      <span>Messages</span>
+                    </span>
+                    {unreadCount > 0 && (
+                      <span className="rounded-full bg-app-accent px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </button>
                   <Link
                     to={`/profile/${user?.username}`}
                     className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-lg px-3 py-2.5 text-sm leading-relaxed text-app-accent transition-colors hover:bg-app-surface-muted"

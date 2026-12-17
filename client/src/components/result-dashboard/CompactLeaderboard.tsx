@@ -1,4 +1,4 @@
-import { Trophy, ChevronDown, ChevronUp, LogIn } from 'lucide-react';
+import { Trophy, ChevronDown, ChevronUp, LogIn, Flame } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import type {
@@ -56,13 +56,17 @@ function formatEntrySubMetric(
     if (entry.guesses_used !== null && entry.guesses_used !== undefined) {
       parts.push(`${entry.guesses_used}G`);
     }
-    if (parts.length > 0) return parts.join(' · ');
-    if (entry.elapsed_seconds !== null && entry.elapsed_seconds !== undefined) {
+    if (parts.length === 0 && entry.elapsed_seconds !== null && entry.elapsed_seconds !== undefined) {
       const m = Math.floor(entry.elapsed_seconds / 60);
       const s = Math.round(entry.elapsed_seconds % 60);
-      return `${m}:${String(s).padStart(2, '0')}`;
+      parts.push(`${m}:${String(s).padStart(2, '0')}`);
     }
-    return null;
+    const streakDays = entry.streak ?? 0;
+    const streakBonus = entry.streak_bonus ?? (streakDays > 0 ? Math.min(500, streakDays * 50) : 0);
+    if (streakDays >= 2 && streakBonus > 0) {
+      parts.push(`+${streakBonus} streak`);
+    }
+    return parts.length > 0 ? parts.join(' · ') : null;
   }
   if (entry.games_played > 0) {
     return `${entry.wins}W / ${entry.games_played}`;
@@ -80,6 +84,8 @@ function LeaderboardRow({
   isCurrentUser: boolean;
 }) {
   const sub = formatEntrySubMetric(entry, period);
+  const streakDays = entry.streak ?? 0;
+  const streakBonus = entry.streak_bonus ?? (streakDays > 0 ? Math.min(500, streakDays * 50) : 0);
   const isNamedProfile = Boolean(
     entry.username && !entry.username.toLowerCase().startsWith('guest'),
   );
@@ -96,7 +102,7 @@ function LeaderboardRow({
         #{entry.rank}
       </span>
 
-      <div className="min-w-0 flex items-center gap-2">
+      <div className="min-w-0 flex items-center gap-1.5">
         {isNamedProfile ? (
           <Link
             to={`/profile/${encodeURIComponent(entry.username)}`}
@@ -120,6 +126,20 @@ function LeaderboardRow({
         {isCurrentUser && (
           <span className="shrink-0 rounded-sm bg-app-accent px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-app-canvas">
             YOU
+          </span>
+        )}
+        {streakDays >= 2 && (
+          <span
+            title={
+              period === 'daily'
+                ? `${streakDays}-day win streak (+${streakBonus} pts streak bonus)`
+                : `${streakDays}-day active win streak (+${streakBonus} pts/day bonus)`
+            }
+            aria-label={`${streakDays}-day streak, +${streakBonus} points bonus`}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+          >
+            <Flame size={10} aria-hidden="true" />
+            {streakDays}d
           </span>
         )}
       </div>
@@ -165,6 +185,9 @@ export default function CompactLeaderboard({
   const currentUserVisible = visibleEntries.some(isEntryCurrentUser);
   const showPinnedSelf = Boolean(currentUserEntry && !currentUserVisible);
   const canExpand = totalRanked > 5 || entries.length > 5 || isExpanded;
+  const hasVisibleStreak =
+    visibleEntries.some((entry) => (entry.streak ?? 0) >= 2) ||
+    Boolean(showPinnedSelf && currentUserEntry && (currentUserEntry.streak ?? 0) >= 2);
 
   return (
     <section
@@ -270,6 +293,13 @@ export default function CompactLeaderboard({
                 )}
               </button>
             </div>
+          )}
+
+          {hasVisibleStreak && (
+            <p className="flex items-center gap-1.5 pt-1 text-[11px] text-app-text-muted">
+              <Flame size={12} className="shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <span>Daily win streaks add +50 pts per consecutive day (up to +500 pts).</span>
+            </p>
           )}
         </div>
       )}

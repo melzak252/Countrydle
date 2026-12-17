@@ -347,7 +347,28 @@ const resources = {
           "wins": "Wins",
           "games": "Games",
           "streak": "Current streak",
-          "role": "Role"
+          "role": "Role",
+          "actions": "Actions"
+        },
+        "messageButton": "Message",
+        "messages": {
+          "composerTitle": "Message {{username}}",
+          "severityLabel": "Severity",
+          "severityInfo": "Info",
+          "severityWarning": "Warning",
+          "titleLabel": "Title",
+          "titlePlaceholder": "Notice title",
+          "bodyLabel": "Message",
+          "bodyPlaceholder": "Write a direct message for this player...",
+          "send": "Send message",
+          "sending": "Sending…",
+          "sentSuccess": "Message sent.",
+          "historyHeading": "Sent messages for this user",
+          "recentHeading": "Recent messages sent to users",
+          "noMessages": "No messages sent yet.",
+          "readAt": "Read {{date}}",
+          "unread": "Unread",
+          "delete": "Delete"
         }
       },
       adminFacts: {

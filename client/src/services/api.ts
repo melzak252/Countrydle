@@ -119,6 +119,21 @@ export const authService = {
   }
 };
 
+export const userMessageService = {
+  list: async () => {
+    const response = await api.get<import('../types').UserMessagesResponse>('/users/me/messages');
+    return response.data;
+  },
+  markRead: async (messageId: number) => {
+    const response = await api.post<import('../types').UserMessage>(`/users/me/messages/${messageId}/read`);
+    return response.data;
+  },
+  markAllRead: async (): Promise<{ marked_read: number }> => {
+    const response = await api.post<{ marked_read: number }>('/users/me/messages/read-all');
+    return response.data;
+  },
+};
+
 
 export const gameService = {
   getLeaderboard: async (type: LeaderboardPeriod = 'monthly'): Promise<LeaderboardEntry[]> => {
@@ -1083,6 +1098,28 @@ export const adminService = {
   },
   getCountryFactChangeLog: async (limit = 50, offset = 0): Promise<CountryFactChangeLogEntry[]> => {
     const response = await api.get('/countrydle/admin/country-facts/change-log', { params: { limit, offset } });
+    return response.data;
+  },
+  sendUserMessage: async (payload: {
+    recipient_user_id: number;
+    title: string;
+    body: string;
+    severity: import('../types').UserMessageSeverity;
+  }): Promise<import('../types').AdminUserMessage> => {
+    const response = await api.post<import('../types').AdminUserMessage>('/admin/messages', payload);
+    return response.data;
+  },
+  getUserMessages: async (
+    userId?: number,
+    limit = 50,
+  ): Promise<import('../types').AdminUserMessagesResponse> => {
+    const params: Record<string, number> = { limit };
+    if (userId !== undefined) params.user_id = userId;
+    const response = await api.get<import('../types').AdminUserMessagesResponse>('/admin/messages', { params });
+    return response.data;
+  },
+  deleteUserMessage: async (messageId: number): Promise<{ deleted: boolean; id: number }> => {
+    const response = await api.delete<{ deleted: boolean; id: number }>(`/admin/messages/${messageId}`);
     return response.data;
   },
 };

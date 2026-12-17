@@ -10,6 +10,7 @@ from db.models.heraldry_daily import HeraldryDailySession
 from db.models.heraldry_quiz import QuizRun
 from db.models.mode_result import ModeResultRecord
 from db.models.user import User
+from game_logic import count_consecutive_daily_wins
 from schemas.dashboard_stats import (
     DashboardLeaderboardEntry,
     DashboardLeaderboardResponse,
@@ -478,3 +479,96 @@ def _build_leaderboard_response(
         entries=page_entries,
         current_user_entry=current_user_entry,
     )
+
+
+async def _attach_leaderboard_streaks(
+    session: AsyncSession,
+    spec: ModeStatsSpec,
+    target_date: date,
+    leaderboard: DashboardLeaderboardResponse,
+) -> DashboardLeaderboardResponse:
+    """Attach consecutive daily win streaks and bonus point values to ranked entries."""
+    targets: List[DashboardLeaderboardEntry] = list(leaderboard.entries)
+    if leaderboard.current_user_entry is not None:
+        targets.append(leaderboard.current_user_entry)
+    if not targets:
+        return leaderboard
+
+    if spec.adapter not in ("qa_daily", "guess_daily", "heraldry_daily", "map_quiz_session"):
+        return leaderboard
+
+    user_ids = sorted({entry.user_id for entry in targets if entry.user_id is not None})
+    if not user_ids:
+        return leaderboard
+
+    if spec.adapter in ("qa_daily", "guess_daily"):
+        state_model = spec.state_model
+        day_model = spec.day_model
+        filters = [
+            state_model.user_id.in_(user_ids),
+            state_model.is_game_over.is_(True),
+            day_model.date <= target_date,
+        ]
+        if spec.continent is not None:
+            filters.append(day_model.continent == spec.continent)
+        stmt = (
+            select(
+                state_model.user_id.label("user_id"),
+                day_model.date.label("played_date"),
+                state_model.won.label("won"),
+            )
+            .join(day_model, state_model.day_id == day_model.id)
+            .where(and_(*filters))
+        )
+    elif spec.adapter == "heraldry_daily":
+        stmt = (
+            select(
+                HeraldryDailySession.user_id.label("user_id"),
+                HeraldryDailySession.date.label("played_date"),
+                HeraldryDailySession.won.label("won"),
+            )
+            .where(
+                HeraldryDailySession.user_id.in_(user_ids),
+                HeraldryDailySession.completed_at.is_not(None),
+                HeraldryDailySession.symbol_mode == spec.symbol_mode,
+                HeraldryDailySession.entity_scope == spec.entity_scope,
+                HeraldryDailySession.date <= target_date,
+            )
+        )
+    else:
+        model = spec.session_model
+        filters = [
+            model.user_id.in_(user_ids),
+            model.completed_at.is_not(None),
+            model.date <= target_date,
+        ]
+        if spec.entity_scope is not None:
+            filters.append(model.scope == spec.entity_scope)
+        stmt = select(
+            model.user_id.label("user_id"),
+            model.date.label("played_date"),
+            (model.score >= (spec.win_score_threshold or 0)).label("won"),
+        ).where(and_(*filters))
+
+    rows = (await session.execute(stmt)).all()
+    history_by_user: Dict[int, Dict[date, bool]] = {}
+    for row in rows:
+        day_map = history_by_user.setdefault(row.user_id, {})
+        won = bool(row.won)
+        day_map[row.played_date] = day_map.get(row.played_date, False) or won
+
+    streak_by_user: Dict[int, int] = {}
+    for uid, day_map in history_by_user.items():
+        completed_games = sorted(day_map.items(), key=lambda item: item[0], reverse=True)
+        if target_date in day_map:
+            streak = 1 + count_consecutive_daily_wins(completed_games, target_date) if day_map[target_date] else 0
+        else:
+            streak = count_consecutive_daily_wins(completed_games, target_date)
+        streak_by_user[uid] = streak
+
+    for entry in targets:
+        streak = streak_by_user.get(entry.user_id, 0)
+        entry.streak = streak
+        entry.streak_bonus = min(500, streak * 50) if streak > 0 else 0
+
+    return leaderboard

@@ -49,6 +49,8 @@ class DashboardLeaderboardEntry(BaseModel):
     best_elapsed_seconds: Optional[float] = None
     questions_used: Optional[int] = None
     guesses_used: Optional[int] = None
+    streak: Optional[int] = None
+    streak_bonus: Optional[int] = None
     is_current_user: bool = False
 
 

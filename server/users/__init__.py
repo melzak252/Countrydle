@@ -1,9 +1,12 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from db import get_db
 from db.models import User
+from db.models.user_message import UserMessage
 from schemas.user import ChangePassword, UserDisplay, UserUpdate
+from schemas.user_message import UserMessageItem, UserMessagesResponse
 from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.repositories.user import UserRepository
@@ -21,6 +24,97 @@ async def read_users_me(
     user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)
 ):
     return user
+
+
+@router.get("/me/messages", response_model=UserMessagesResponse)
+async def list_my_messages(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await session.execute(
+            select(UserMessage, User.username)
+            .outerjoin(User, User.id == UserMessage.sender_user_id)
+            .where(UserMessage.recipient_user_id == user.id)
+            .order_by(desc(UserMessage.created_at), desc(UserMessage.id))
+            .limit(50)
+        )
+    ).all()
+    unread_count = (
+        await session.execute(
+            select(func.count(UserMessage.id)).where(
+                UserMessage.recipient_user_id == user.id,
+                UserMessage.read_at.is_(None),
+            )
+        )
+    ).scalar() or 0
+
+    messages = [
+        UserMessageItem(
+            id=msg.id,
+            title=msg.title,
+            body=msg.body,
+            severity=msg.severity,
+            sender_username=sender_username,
+            created_at=msg.created_at,
+            read_at=msg.read_at,
+        )
+        for msg, sender_username in rows
+    ]
+    return UserMessagesResponse(unread_count=int(unread_count), messages=messages)
+
+
+@router.post("/me/messages/read-all")
+async def mark_all_my_messages_read(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    result = await session.execute(
+        update(UserMessage)
+        .where(
+            UserMessage.recipient_user_id == user.id,
+            UserMessage.read_at.is_(None),
+        )
+        .values(read_at=datetime.now(timezone.utc))
+    )
+    await session.commit()
+    return {"marked_read": int(result.rowcount or 0)}
+
+
+@router.post("/me/messages/{message_id}/read", response_model=UserMessageItem)
+async def mark_my_message_read(
+    message_id: int,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    row = (
+        await session.execute(
+            select(UserMessage, User.username)
+            .outerjoin(User, User.id == UserMessage.sender_user_id)
+            .where(
+                UserMessage.id == message_id,
+                UserMessage.recipient_user_id == user.id,
+            )
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+
+    msg, sender_username = row
+    if msg.read_at is None:
+        msg.read_at = datetime.now(timezone.utc)
+        await session.commit()
+        await session.refresh(msg)
+
+    return UserMessageItem(
+        id=msg.id,
+        title=msg.title,
+        body=msg.body,
+        severity=msg.severity,
+        sender_username=sender_username,
+        created_at=msg.created_at,
+        read_at=msg.read_at,
+    )
 
 
 @router.get("/{username}/stats", response_model=UserProfileStatistics)
