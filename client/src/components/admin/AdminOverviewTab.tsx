@@ -391,16 +391,16 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                             {num.format(mode.sessions)}
                           </td>
                           <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                            <div className="inline-flex items-center justify-end gap-2">
-                              <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-app-surface-muted sm:inline-block" aria-hidden="true">
+                            <div className="inline-flex items-center justify-end gap-2.5">
+                              <span className="hidden h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-app-surface-muted sm:inline-block" aria-hidden="true">
                                 <span
                                   className="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
                                   style={{ width: `${pct}%` }}
                                 />
                               </span>
-                              <span>
+                              <span className="inline-flex min-w-[7.25rem] items-baseline justify-end whitespace-nowrap">
                                 <span className="font-medium text-emerald-700 dark:text-emerald-400">{num.format(mode.winners)}</span>
-                                <span className="ml-1 text-xs text-app-text-muted">({num.format(mode.win_rate_pct)}%)</span>
+                                <span className="ml-1 text-xs text-app-text-muted">({mode.win_rate_pct.toFixed(1)}%)</span>
                               </span>
                             </div>
                           </td>
