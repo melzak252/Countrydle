@@ -45,11 +45,22 @@ export default function AdminSuggestionsTab() {
   const pageCount = Math.ceil(total / PAGE_SIZE);
   const numberFormat = new Intl.NumberFormat(dateLocale);
 
+  const ratedItems = items.filter((item) => typeof item.rating === 'number');
+  const avgRating = ratedItems.length > 0
+    ? ratedItems.reduce((sum, item) => sum + (item.rating ?? 0), 0) / ratedItems.length
+    : null;
+
   return (
     <section className="min-w-0 space-y-5 animate-message" aria-labelledby="admin-page-title">
       <div className="admin-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="admin-meta mt-1">{t('adminSuggestions.total', { count: total })}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="admin-meta">{t('adminSuggestions.total', { count: total })}</p>
+          {avgRating !== null && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <Star size={12} className="fill-amber-400 text-amber-500" aria-hidden="true" />
+              {avgRating.toFixed(1)}/5 avg ({ratedItems.length} rated on page)
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -65,7 +76,7 @@ export default function AdminSuggestionsTab() {
       {isLoading ? (
         <p role="status" className="admin-panel">{t('adminSuggestions.loading')}</p>
       ) : error ? (
-        <div role="alert" className="admin-panel border-rose-200 bg-rose-50 text-rose-900">
+        <div role="alert" className="admin-panel admin-outcome-error">
           <p>{t('adminSuggestions.error')}</p>
           <button type="button" onClick={refresh} className="admin-button admin-button-danger mt-3">{t('adminSuggestions.retry')}</button>
         </div>

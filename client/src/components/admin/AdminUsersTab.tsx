@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { Flame, Mail, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminService } from '../../services/api';
@@ -42,6 +43,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
   onRefresh,
 }) => {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const [inputSearch, setInputSearch] = useState(search);
   const locale = 'en-US';
   const numberFormat = new Intl.NumberFormat(locale);
@@ -307,9 +309,9 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
       )}
 
       {error && !queryPending && (
-        <div role="alert" className="admin-panel flex flex-wrap items-center justify-between gap-3 border-rose-200 bg-rose-50 text-rose-900">
+        <div role="alert" className="admin-panel admin-outcome-error flex flex-wrap items-center justify-between gap-3">
           <span>{t(error)}</span>
-          <button type="button" className="admin-button" onClick={onRefresh} disabled={loading}>{t('adminCommon.retry')}</button>
+          <button type="button" className="admin-button admin-button-danger" onClick={onRefresh} disabled={loading}>{t('adminCommon.retry')}</button>
         </div>
       )}
       {loading ? (
@@ -335,15 +337,39 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
             <tbody>
               {users.map((user) => (
                 <tr key={user.id}>
-                  <th scope="row" className="sticky left-0 max-w-52 break-words bg-app-surface px-4 py-3 text-left font-semibold text-app-text">{user.username}</th>
+                  <th scope="row" className="sticky left-0 max-w-56 break-words bg-app-surface px-4 py-3 text-left font-semibold text-app-text">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-app-accent/25 bg-app-accent/10 font-mono text-[11px] font-semibold text-app-accent"
+                      >
+                        {user.username.slice(0, 2).toUpperCase()}
+                      </span>
+                      {inRouter ? (
+                        <Link
+                          to={`/profile/${encodeURIComponent(user.username)}`}
+                          className="truncate hover:text-app-accent hover:underline underline-offset-2"
+                        >
+                          {user.username}
+                        </Link>
+                      ) : (
+                        <a
+                          href={`/profile/${encodeURIComponent(user.username)}`}
+                          className="truncate hover:text-app-accent hover:underline underline-offset-2"
+                        >
+                          {user.username}
+                        </a>
+                      )}
+                    </div>
+                  </th>
                   <td className="max-w-64 break-all px-4 py-3 text-app-text-secondary">{user.email}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-app-text-secondary">{user.created_at ? dateFormat.format(new Date(user.created_at)) : '—'}</td>
-                  <td className="admin-number px-4 py-3 text-right">{numberFormat.format(user.total_points)}</td>
-                  <td className="admin-number px-4 py-3 text-right text-emerald-800">{numberFormat.format(user.total_wins)}</td>
+                  <td className="admin-number px-4 py-3 text-right font-semibold text-app-text">{numberFormat.format(user.total_points)}</td>
+                  <td className="admin-number px-4 py-3 text-right text-emerald-700 dark:text-emerald-400">{numberFormat.format(user.total_wins)}</td>
                   <td className="admin-number px-4 py-3 text-right">{numberFormat.format(user.games_played)}</td>
                   <td className="admin-number px-4 py-3 text-right"><span className="inline-flex items-center gap-1">{numberFormat.format(user.current_streak)}<Flame aria-hidden="true" size={14} className="text-app-accent" /></span></td>
                   <td className="px-4 py-3 text-center">
-                    <span className="admin-badge">{user.is_admin ? t('adminUsers.admin') : t('adminUsers.player')}</span>
+                    <span className={`admin-badge ${user.is_admin ? 'admin-answer-yes' : ''}`}>{user.is_admin ? t('adminUsers.admin') : t('adminUsers.player')}</span>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button

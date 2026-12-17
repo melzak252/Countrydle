@@ -28,10 +28,23 @@ import {
 } from '../services/api';
 import {
   Activity,
+  BookOpen,
   Database,
+  DollarSign,
+  Flag,
+  FlaskConical,
+  GitCompare,
+  HardDrive,
+  History,
+  Lightbulb,
+  Mail,
+  MessageSquareText,
   Play,
+  Radio,
   ShieldCheck,
   Sliders,
+  Swords,
+  Users,
 } from 'lucide-react';
 
 type AdminTab =
@@ -57,6 +70,7 @@ interface SubTab {
   id: AdminTab;
   label: string;
   description: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
 }
 
 interface AdminGroup {
@@ -76,6 +90,7 @@ const GROUPS: AdminGroup[] = [
         id: 'overview',
         label: 'Overview',
         description: 'Completed games, finishers, win rates, and daily targets across all modes.',
+        icon: Activity,
       },
     ],
   },
@@ -84,17 +99,17 @@ const GROUPS: AdminGroup[] = [
     label: 'Games & Activity',
     icon: Play,
     tabs: [
-      { id: 'sessions', label: 'Sessions', description: 'Completed player sessions and full Q&A timelines.' },
-      { id: 'liveFeed', label: 'Live Feed', description: 'Most recent questions and guesses across modes.' },
-      { id: 'questions', label: 'Questions Log', description: 'Searchable archive of player questions and answers.' },
+      { id: 'sessions', label: 'Sessions', description: 'Completed player sessions and full Q&A timelines.', icon: History },
+      { id: 'liveFeed', label: 'Live Feed', description: 'Most recent questions and guesses across modes.', icon: Radio },
+      { id: 'questions', label: 'Questions Log', description: 'Searchable archive of player questions and answers.', icon: MessageSquareText },
     ],
   },
   {
     id: 'facts',
-    label: 'Facts Editor',
+    label: 'Knowledge Base',
     icon: Database,
     tabs: [
-      { id: 'facts', label: 'Facts Editor', description: 'Inspect and edit local SQLite facts for countries, counties, voivodeships, and US states.' },
+      { id: 'facts', label: 'Facts Editor', description: 'Inspect and edit local SQLite facts for countries, counties, voivodeships, and US states.', icon: Database },
     ],
   },
   {
@@ -102,12 +117,12 @@ const GROUPS: AdminGroup[] = [
     label: 'Quality & Content',
     icon: ShieldCheck,
     tabs: [
-      { id: 'reports', label: 'Answer Reports', description: 'Review player-flagged answers and test them in QA.' },
-      { id: 'questionTests', label: 'QA Tester', description: 'Run live question plans against any target entity.' },
-      { id: 'blogs', label: 'Daily Blogs', description: 'Edit daily recaps and manage publication review.' },
-      { id: 'templateDivergences', label: 'Divergences', description: 'Compare fast template answers against planner outputs.' },
-      { id: 'friendAnswers', label: 'Friend Answers', description: 'Review disputed answers in friend duels.' },
-      { id: 'suggestions', label: 'Suggestions', description: 'Player feedback and feature requests.' },
+      { id: 'reports', label: 'Answer Reports', description: 'Review player-flagged answers and test them in QA.', icon: Flag },
+      { id: 'questionTests', label: 'QA Tester', description: 'Run live question plans against any target entity.', icon: FlaskConical },
+      { id: 'blogs', label: 'Daily Blogs', description: 'Edit daily recaps and manage publication review.', icon: BookOpen },
+      { id: 'templateDivergences', label: 'Divergences', description: 'Compare fast template answers against planner outputs.', icon: GitCompare },
+      { id: 'friendAnswers', label: 'Friend Answers', description: 'Review disputed answers in friend duels.', icon: Swords },
+      { id: 'suggestions', label: 'Suggestions', description: 'Player ratings, feedback, and feature requests.', icon: Lightbulb },
     ],
   },
   {
@@ -115,10 +130,10 @@ const GROUPS: AdminGroup[] = [
     label: 'Users & System',
     icon: Sliders,
     tabs: [
-      { id: 'users', label: 'Users', description: 'Search registered accounts and inspect activity.' },
-      { id: 'messages', label: 'Messages', description: 'Send direct notices or warnings to registered users and track read status.' },
-      { id: 'aiCosts', label: 'AI Costs', description: 'Measured daily Gemini and fallback spend for Countrydle.' },
-      { id: 'cache', label: 'Cache', description: 'Inspect and manage planner and answer caches.' },
+      { id: 'users', label: 'Users', description: 'Search registered accounts, inspect stats, and send messages.', icon: Users },
+      { id: 'messages', label: 'Messages', description: 'Send direct notices or warnings to registered users and track read status.', icon: Mail },
+      { id: 'aiCosts', label: 'AI Costs', description: 'Measured daily Gemini and fallback spend for Countrydle.', icon: DollarSign },
+      { id: 'cache', label: 'Cache', description: 'Inspect and manage planner and answer caches.', icon: HardDrive },
     ],
   },
 ];
@@ -479,63 +494,59 @@ export default function AdminDashboard() {
     };
   }, [activeTab, fetchFactEntities]);
 
+  const ActiveIcon = activeSubTab.icon;
+
   return (
-    <div className="min-h-screen bg-app-canvas text-app-text">
+    <div className="admin-workspace min-h-screen bg-app-canvas text-app-text">
       <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row">
-        {/* Desktop Sidebar: 5 clean top-level sections */}
-        <aside className="hidden lg:block lg:w-60 lg:shrink-0 border-r border-app-border bg-app-surface/70 p-4">
-          <div className="mb-5 px-2">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-app-text-muted">Countrydle</p>
-            <p className="font-serif text-lg font-bold text-app-text">Admin Console</p>
+        {/* Desktop Sidebar: all sections expanded cleanly for 1-click switching */}
+        <aside className="hidden lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto custom-scrollbar border-r border-app-border/30 bg-app-surface/90 px-3.5 py-5">
+          <div className="mb-5 flex items-center gap-2.5 px-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-app-accent/30 bg-app-accent/12 text-app-accent">
+              <ShieldCheck size={16} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-muted">Countrydle</p>
+              <p className="font-serif text-base font-semibold leading-tight text-app-text">Admin Console</p>
+            </div>
           </div>
-          <nav className="space-y-1" aria-label="Admin sections">
-            {GROUPS.map((group) => {
-              const Icon = group.icon;
-              const isCurrentGroup = group.id === activeGroup.id;
-              return (
-                <div key={group.id} className="space-y-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab(group.tabs[0].id)}
-                    aria-current={isCurrentGroup && group.tabs.length === 1 ? 'page' : undefined}
-                    className={`flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer ${
-                      isCurrentGroup
-                        ? 'bg-app-accent/10 text-app-accent font-semibold'
-                        : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
-                    }`}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                    <span>{group.label}</span>
-                  </button>
-                  {isCurrentGroup && group.tabs.length > 1 && (
-                    <div className="ml-6 border-l border-app-border pl-2.5 py-0.5 space-y-0.5">
-                      {group.tabs.map((sub) => (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => setActiveTab(sub.id)}
-                          aria-current={activeTab === sub.id ? 'page' : undefined}
-                          className={`block w-full rounded-sm px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                            activeTab === sub.id
-                              ? 'bg-app-accent text-app-canvas font-medium'
-                              : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
-                          }`}
-                        >
-                          {sub.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+          <nav className="space-y-4" aria-label="Admin sections">
+            {GROUPS.map((group) => (
+              <div key={group.id} className="space-y-1">
+                <p className="px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-app-text-muted">
+                  {group.label}
+                </p>
+                <div className="space-y-0.5">
+                  {group.tabs.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const isActive = activeTab === sub.id;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => setActiveTab(sub.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-app-accent/12 font-semibold text-app-accent before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-r before:bg-app-accent'
+                            : 'font-medium text-app-text-secondary hover:bg-app-surface-muted/70 hover:text-app-text'
+                        }`}
+                      >
+                        <SubIcon size={15} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate">{sub.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </nav>
         </aside>
 
         {/* Main Content */}
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 space-y-5">
+        <main className="min-w-0 flex-1 space-y-5 p-4 sm:p-6 lg:p-8">
           {/* Mobile Navigation Bar */}
-          <div className="lg:hidden space-y-2">
+          <div className="space-y-2 lg:hidden">
             <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Admin sections">
               {GROUPS.map((group) => {
                 const Icon = group.icon;
@@ -547,10 +558,10 @@ export default function AdminDashboard() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(group.tabs[0].id)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                       active
                         ? 'border-app-accent bg-app-accent text-app-canvas'
-                        : 'border-app-border bg-app-surface text-app-text-secondary'
+                        : 'border-app-border/35 bg-app-surface text-app-text-secondary hover:text-app-text'
                     }`}
                   >
                     <Icon size={14} aria-hidden="true" />
@@ -561,33 +572,49 @@ export default function AdminDashboard() {
             </div>
             {activeGroup.tabs.length > 1 && (
               <div className="flex gap-1.5 overflow-x-auto pb-1">
-                {activeGroup.tabs.map((sub) => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => setActiveTab(sub.id)}
-                    className={`shrink-0 rounded-sm border px-2.5 py-1 text-xs cursor-pointer ${
-                      activeTab === sub.id
-                        ? 'border-app-accent bg-app-accent/10 text-app-accent font-semibold'
-                        : 'border-app-border bg-app-surface text-app-text-secondary'
-                    }`}
-                  >
-                    {sub.label}
-                  </button>
-                ))}
+                {activeGroup.tabs.map((sub) => {
+                  const SubIcon = sub.icon;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setActiveTab(sub.id)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs cursor-pointer transition-colors ${
+                        activeTab === sub.id
+                          ? 'border-app-accent/50 bg-app-accent/12 text-app-accent font-semibold'
+                          : 'border-app-border/30 bg-app-surface text-app-text-secondary hover:text-app-text'
+                      }`}
+                    >
+                      <SubIcon size={12} aria-hidden="true" />
+                      <span>{sub.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Page Header */}
-          <header className="border-b border-app-border pb-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-app-text-muted">
-              Admin / {activeGroup.label}
-            </p>
-            <h1 id="admin-page-title" tabIndex={-1} className="mt-0.5 font-serif text-2xl font-bold text-app-text">
-              {activeSubTab.label}
-            </h1>
-            <p className="mt-1 text-sm text-app-text-secondary">{activeSubTab.description}</p>
+          {/* Contained Page Header Card */}
+          <header className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-app-border/30 bg-app-surface px-5 py-4 shadow-sm">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border border-app-accent/25 bg-app-accent/10 text-app-accent sm:flex">
+                <ActiveIcon size={18} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-app-text-muted">
+                  Admin / {activeGroup.label}
+                </p>
+                <h1 id="admin-page-title" tabIndex={-1} className="mt-0.5 font-serif text-2xl font-semibold tracking-tight text-app-text">
+                  {activeSubTab.label}
+                </h1>
+                <p className="mt-0.5 text-sm text-app-text-secondary">{activeSubTab.description}</p>
+              </div>
+            </div>
+            {overview?.date && (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-app-border/30 bg-app-surface-muted/70 px-3 py-1 font-mono text-[11px] text-app-text-secondary">
+                UTC {overview.date}
+              </span>
+            )}
           </header>
 
           {/* Active Panel */}
