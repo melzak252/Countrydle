@@ -561,21 +561,21 @@ const createGameStore = (gameType: MapGameType) => {
     syncGuestData: async () => {
         try {
             const clientUser = useAuthStore.getState().user;
-            const { dailyDate } = get();
-            
-            if (!clientUser || !dailyDate) {
+            if (!clientUser) {
                 return;
             }
+            const { dailyDate } = get();
+            const syncDate = dailyDate || new Date().toISOString().slice(0, 10);
 
-            const localKey = getLocalStateKey(gameType, dailyDate);
+            const localKey = getLocalStateKey(gameType, syncDate);
             const stored = readGuestSnapshot(localKey);
             const localData = stored?.snapshot;
             
             if (localData && service.syncGuestData) {
                 const parsed = localData;
-                recordGuestCompletion(gameType, dailyDate, normalizeGameState(
+                recordGuestCompletion(gameType, syncDate, normalizeGameState(
                     gameType, parsed.state, parsed.questions, parsed.guesses
-                ), dailyDate);
+                ), syncDate);
                 if (parsed.questions.length > 0 || parsed.guesses.length > 0) {
                     await service.syncGuestData({
                         state: normalizeGameState(
@@ -586,9 +586,9 @@ const createGameStore = (gameType: MapGameType) => {
                         ),
                         questions: parsed.questions.map((q: any) => q.id),
                         guesses: parsed.guesses.map(guessMapping[gameType]),
-                        date: dailyDate
+                        date: syncDate
                     });
-                    if (removeGuestSnapshot(localKey, stored.raw)) {
+                    if (removeGuestSnapshot(localKey, stored.raw) && dailyDate) {
                         await get().fetchGameState();
                     }
                 } else {
@@ -928,16 +928,18 @@ export const useFlagdleGameStore = create<FlagdleStateData>((set, get) => ({
   },
 
   syncGuestData: async () => {
+    const clientUser = useAuthStore.getState().user;
+    if (!clientUser) return;
     const { dailyDate } = get();
-    if (!dailyDate) return;
-    const localKey = `guess_game_flagdle_${dailyDate}`;
+    const syncDate = dailyDate || new Date().toISOString().slice(0, 10);
+    const localKey = `guess_game_flagdle_${syncDate}`;
     const localRaw = localStorage.getItem(localKey);
     if (!localRaw) return;
 
     try {
       const snapshot = JSON.parse(localRaw);
       await flagdleService.syncGuestData({
-        date: dailyDate,
+        date: syncDate,
         state: snapshot.state,
         guesses: (snapshot.guesses || []).map((g: FlagdleGuess) => ({
           guess: g.guess,
@@ -946,7 +948,9 @@ export const useFlagdleGameStore = create<FlagdleStateData>((set, get) => ({
         })),
       });
       localStorage.removeItem(localKey);
-      await get().fetchGameState();
+      if (dailyDate) {
+        await get().fetchGameState();
+      }
     } catch (err) {
       console.error('Failed to sync Flagdle guest data', err);
     }

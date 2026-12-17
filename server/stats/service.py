@@ -34,7 +34,7 @@ from stats.leaderboards import (
     _build_leaderboard_response,
     _compute_ranked_entries,
 )
-from stats.recording import record_mode_result
+from stats.recording import claim_guest_mode_results, record_mode_result
 from stats.registry import ModeStatsSpec
 
 
@@ -147,6 +147,7 @@ async def get_mode_summary(
 
 __all__ = [
     "record_mode_result",
+    "claim_guest_mode_results",
     "get_mode_leaderboard",
     "get_mode_summary",
     "_PlayRow",

@@ -14,8 +14,13 @@ from schemas.dashboard_stats import (
     ModeStatsSummaryResponse,
 )
 from stats.registry import MODE_STATS_REGISTRY, resolve_mode_spec
-from stats.service import get_mode_leaderboard, get_mode_summary, record_mode_result
-from users.utils import get_current_or_guest_user
+from stats.service import (
+    claim_guest_mode_results,
+    get_mode_leaderboard,
+    get_mode_summary,
+    record_mode_result,
+)
+from users.utils import get_current_or_guest_user, get_current_user
 from utils.guest_session import read_guest_identity
 
 router = APIRouter(prefix="/stats", tags=["stats"])
@@ -31,6 +36,22 @@ def _parse_date_param(date_str: Optional[str]) -> date:
             status_code=400,
             detail="Invalid date format. Expected YYYY-MM-DD.",
         ) from exc
+
+
+@router.post("/sync-guest-results")
+async def sync_guest_mode_results(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    guest_id = read_guest_identity(request)
+    claimed = await claim_guest_mode_results(
+        session,
+        user_id=user.id,
+        guest_id=guest_id,
+        record_date=datetime.now(timezone.utc).date(),
+    )
+    return {"claimed": claimed}
 
 
 @router.get("/{mode}/summary", response_model=ModeStatsSummaryResponse)

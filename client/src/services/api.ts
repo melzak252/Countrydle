@@ -1187,6 +1187,10 @@ export const statsService = {
     });
     return response.data;
   },
+  syncGuestResults: async (): Promise<{ claimed: number }> => {
+    const response = await api.post<{ claimed: number }>('/stats/sync-guest-results', {});
+    return response.data;
+  },
 };
 
 export default api;

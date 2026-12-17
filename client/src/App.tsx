@@ -8,7 +8,18 @@ import HomePage from './pages/HomePage';
 import { MAP_QUIZ_PATHS } from './lib/mapGameMode';
 import { MAP_QUIZ_BY_SLUG } from './lib/mapQuizCatalog';
 import { useAuthStore } from './stores/authStore';
-import { countyFlagsService, mapQuizScopes, mapQuizService, regionalSymbolGames, regionalSymbolPath, regionalSymbolsService, usStateMapQuizService } from './services/api';
+import {
+  countyFlagsService,
+  mapQuizScopes,
+  mapQuizService,
+  powiatHeraldryService,
+  powiatMapQuizService,
+  regionalSymbolGames,
+  regionalSymbolPath,
+  regionalSymbolsService,
+  statsService,
+  usStateMapQuizService,
+} from './services/api';
 import {
   useCountryGameStore,
   usePowiatyGameStore,
@@ -116,6 +127,11 @@ function App() {
         useFlagdleGameStore.getState().syncGuestData();
         try {
           const today = new Date().toISOString().slice(0, 10);
+          if (localStorage.getItem(`powiat_heraldry_daily_token_${today}`)) {
+            void powiatHeraldryService.sync().then((challenge) => {
+              if (challenge.date && challenge.token) localStorage.setItem(`powiat_heraldry_daily_token_${challenge.date}`, challenge.token);
+            }).catch((error) => console.error('Failed to claim county coats guest progress:', error));
+          }
           if (localStorage.getItem(`county_flags_daily_token_${today}`)) {
             void countyFlagsService.sync().then((challenge) => {
               if (challenge.date && challenge.token) localStorage.setItem(`county_flags_daily_token_${challenge.date}`, challenge.token);
@@ -138,6 +154,8 @@ function App() {
           if (localStorage.getItem(`map_quiz_us_states_${today}`)) {
             void usStateMapQuizService.sync().catch((error) => console.error('Failed to claim US state map quiz guest progress:', error));
           }
+          void powiatMapQuizService.claimDaily().catch(() => {});
+          void statsService.syncGuestResults().catch(() => {});
         } catch {
           // Storage may be unavailable; the game page can still use its cookie.
         }

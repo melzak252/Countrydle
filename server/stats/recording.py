@@ -87,3 +87,53 @@ async def record_mode_result(
     session.add(record)
     await session.commit()
     return record
+
+
+async def claim_guest_mode_results(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    guest_id: Optional[str],
+    record_date: Optional[date] = None,
+) -> int:
+    """Attach unowned daily ModeResultRecord rows for guest_id on record_date to user_id."""
+    if not guest_id:
+        return 0
+
+    target_date = record_date or datetime.now(timezone.utc).date()
+    guest_rows = list(
+        (
+            await session.execute(
+                select(ModeResultRecord).where(
+                    ModeResultRecord.user_id.is_(None),
+                    ModeResultRecord.guest_id == guest_id,
+                    ModeResultRecord.date == target_date,
+                )
+            )
+        ).scalars().all()
+    )
+    if not guest_rows:
+        return 0
+
+    existing_modes = set(
+        (
+            await session.execute(
+                select(ModeResultRecord.mode).where(
+                    ModeResultRecord.user_id == user_id,
+                    ModeResultRecord.date == target_date,
+                )
+            )
+        ).scalars().all()
+    )
+
+    claimed = 0
+    for row in guest_rows:
+        if row.mode in existing_modes:
+            continue
+        row.user_id = user_id
+        existing_modes.add(row.mode)
+        claimed += 1
+
+    if claimed > 0:
+        await session.commit()
+    return claimed

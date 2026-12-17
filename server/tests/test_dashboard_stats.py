@@ -29,7 +29,7 @@ from db.models.mode_result import ModeResultRecord
 from db.models.user import User
 from flagdle.utils import generate_shades_token
 from stats.registry import MODE_STATS_REGISTRY, resolve_mode_spec
-from users.utils import get_current_or_guest_user
+from users.utils import get_current_or_guest_user, get_current_user
 from utils.guest_session import ALGORITHM, GUEST_IDENTITY_COOKIE, SECRET_KEY
 
 
@@ -838,3 +838,78 @@ async def test_countrydle_leaderboard_streak_bonus_caps_at_500(stats_db):
         assert entry["username"] == "alice"
         assert entry["streak"] == 12
         assert entry["streak_bonus"] == 500
+
+
+@pytest.mark.anyio
+async def test_sync_guest_mode_results_claims_unowned_and_respects_existing_user_rows(stats_db):
+    db, _ = stats_db
+    utc_today = datetime.now(timezone.utc).date()
+    guest_id = str(uuid4())
+    existing_user_shades_id = str(uuid4())
+    guest_shades_id = str(uuid4())
+    guest_border_id = str(uuid4())
+
+    db.add_all(
+        [
+            ModeResultRecord(
+                id=existing_user_shades_id,
+                mode="flag_shades",
+                date=utc_today,
+                user_id=1,
+                guest_id=None,
+                completed=True,
+                won=True,
+                points=2000,
+                guesses_used=1,
+            ),
+            ModeResultRecord(
+                id=guest_shades_id,
+                mode="flag_shades",
+                date=utc_today,
+                user_id=None,
+                guest_id=guest_id,
+                completed=True,
+                won=True,
+                points=1500,
+                guesses_used=2,
+            ),
+            ModeResultRecord(
+                id=guest_border_id,
+                mode="border_hop",
+                date=utc_today,
+                user_id=None,
+                guest_id=guest_id,
+                completed=True,
+                won=True,
+                points=1000,
+                guesses_used=4,
+            ),
+        ]
+    )
+    db.commit()
+
+    alice = SimpleNamespace(id=1, username="alice", email="alice@example.com", is_admin=False)
+    app.dependency_overrides[get_current_user] = lambda: alice
+    cookies = {GUEST_IDENTITY_COOKIE: _make_guest_cookie(guest_id)}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", cookies=cookies) as client:
+        res = await client.post("/stats/sync-guest-results")
+        assert res.status_code == 200
+        assert res.json() == {"claimed": 1}
+
+        repeat = await client.post("/stats/sync-guest-results")
+        assert repeat.status_code == 200
+        assert repeat.json() == {"claimed": 0}
+
+    db.expire_all()
+    border_row = db.get(ModeResultRecord, guest_border_id)
+    assert border_row is not None
+    assert border_row.user_id == 1
+
+    guest_shades_row = db.get(ModeResultRecord, guest_shades_id)
+    assert guest_shades_row is not None
+    assert guest_shades_row.user_id is None
+
+    user_shades_row = db.get(ModeResultRecord, existing_user_shades_id)
+    assert user_shades_row is not None
+    assert user_shades_row.points == 2000
