@@ -3,10 +3,12 @@ Allow: /
 
 User-agent: *
 Allow: /
+Allow: /api/blog
+Allow: /api/explore/
+Allow: /api/time
+Allow: /api/version
 Disallow: /admin
 Disallow: /api/
-Disallow: /login
-Disallow: /register
 Disallow: /setup-profile
 Disallow: /verify-email
 Disallow: /duel/

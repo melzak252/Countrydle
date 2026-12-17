@@ -456,7 +456,7 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         route = path.rstrip("/") or "/"
         decoded = urllib.parse.unquote(path).rstrip("/") or "/"
-        if decoded != route and (decoded in ROUTES or decoded in GUIDE_ALIASES or decoded == "/blog" or decoded.startswith(("/blog/", "/explore/"))):
+        if decoded != route and (decoded in ROUTES or decoded in GUIDE_ALIASES or decoded == "/blog" or decoded.startswith(("/blog/", "/explore/", "/guides/"))):
             self.respond(404, NOT_FOUND)
             return
         content_type = "text/html; charset=utf-8"
@@ -533,7 +533,7 @@ class PublisherHandler(http.server.BaseHTTPRequestHandler):
                         self.respond(503, UNAVAILABLE)
                         return
                     content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
-                elif path.startswith("/api/") or candidate.suffix or path.startswith("/explore/"):
+                elif path.startswith("/api/") or candidate.suffix or path.startswith("/explore/") or path.startswith("/guides/"):
                     self.respond(404, b"Not found", "text/plain")
                     return
                 elif route == "/game":

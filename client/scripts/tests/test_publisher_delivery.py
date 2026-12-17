@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import subprocess
@@ -288,6 +289,17 @@ class ArtifactFixture(ArtifactSetup, unittest.TestCase):
         with self.http() as request:
             self.assertEqual(request("/blog/one")[0], 404)
             self.assertEqual(request("/blog/2020-01-02")[0], 404)
+
+    def test_unknown_guide_routes_return_404_instead_of_spa_shell(self):
+        self.release()
+        self.refresh()
+        with self.http() as request:
+            self.assertEqual(request("/guides")[0], 200)
+            self.assertEqual(request("/guides/optimal-binary-split-world-geography")[0], 200)
+            self.assertEqual(request("/guides/nonexistent")[0], 404)
+            self.assertEqual(request("/guides/nonexistent/")[0], 404)
+            self.assertEqual(request("/%67uides/optimal-binary-split-world-geography")[0], 404)
+            self.assertEqual(request("/explore/nonexistent")[0], 404)
 
     def test_wrong_bundle_current_retains_previously_validated_release(self):
         first = self.release()
@@ -631,6 +643,7 @@ os.execvp(command[0], command)
         self.shim("rsync", """
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 source = sys.argv[-2]
@@ -875,6 +888,40 @@ class BrowserLaunchFixtures(unittest.TestCase):
                 browser.__enter__()
         self.assertFalse(profile.exists())
         self.assertTrue(browser.stderr.closed)
+
+
+class CrawlabilityConfigTests(unittest.TestCase):
+    CLIENT_DIR = Path(__file__).resolve().parents[2]
+
+    def test_robots_txt_allows_public_render_apis_and_drops_login_register_blocks(self):
+        robots = (self.CLIENT_DIR / "public" / "robots.txt").read_text(encoding="utf-8")
+        lines = [line.strip() for line in robots.splitlines() if line.strip()]
+        for allowed in ("Allow: /api/blog", "Allow: /api/explore/", "Allow: /api/time", "Allow: /api/version"):
+            self.assertIn(allowed, lines)
+            self.assertLess(lines.index(allowed), lines.index("Disallow: /api/"))
+        self.assertIn("Disallow: /api/", lines)
+        self.assertIn("Disallow: /admin", lines)
+        self.assertNotIn("Disallow: /login", lines)
+        self.assertNotIn("Disallow: /register", lines)
+
+    def test_nginx_conf_noindexes_api_and_restricts_map_quiz_slugs_to_catalog(self):
+        nginx_conf = (self.CLIENT_DIR / "nginx.conf").read_text(encoding="utf-8")
+        api_block = re.search(r"location /api/ \{(.*?)\n    \}", nginx_conf, re.S)
+        self.assertIsNotNone(api_block)
+        self.assertIn('add_header X-Robots-Tag "noindex, nofollow" always;', api_block.group(1))
+
+        spa_location = re.search(r"location ~ \^/\(\?:([^\n]*map-quiz[^\n]+)\)/\?\$ \{", nginx_conf)
+        self.assertIsNotNone(spa_location)
+        spa_regex = re.compile(rf"^/(?:{spa_location.group(1)})/?\Z")
+
+        catalog_ts = (self.CLIENT_DIR / "src" / "lib" / "mapQuizCatalog.ts").read_text(encoding="utf-8")
+        slugs = re.findall(r"slug:\s*'([^']+)'", catalog_ts)
+        self.assertGreaterEqual(len(slugs), 32)
+        for slug in slugs:
+            self.assertRegex(f"/map-quiz/{slug}", spa_regex)
+            self.assertRegex(f"/map-quiz/{slug}/type", spa_regex)
+        self.assertNotRegex("/map-quiz/nonexistent-slug", spa_regex)
+        self.assertNotRegex("/map-quiz/nonexistent-slug/type", spa_regex)
 
 
 if __name__ == "__main__":
