@@ -242,3 +242,78 @@ test('ProfilePage allows editing own username', async () => {
     await dispose();
   }
 });
+
+test('ProfilePage displays Map Quizzes in career overview, dossier, and history', async () => {
+  const { container, root, dispose } = await setupDom('/profile/Melzak');
+  const { default: ProfilePage } = await import('../src/pages/ProfilePage');
+  const { gameService } = await import('../src/services/api');
+  const { useAuthStore } = await import('../src/stores/authStore');
+
+  useAuthStore.setState({
+    user: { id: 1, username: 'Melzak', email: 'm@example.com', verified: true, is_admin: true },
+    isAuthenticated: true,
+    isLoading: false,
+    error: null,
+  });
+
+  const stats = {
+    ...sampleProfileStats(),
+    map_quizzes: {
+      silesia_cities: {
+        points: 1845,
+        wins: 2,
+        games_played: 2,
+        completed_games: 2,
+        win_rate: 1,
+        streak: 2,
+        best_streak: 2,
+        average_points: 922.5,
+        average_score: 9.5,
+        best_score: 10,
+        perfect_games: 1,
+        total_rounds: 10,
+        history: [
+          { date: '2026-12-16', score: 10, total_rounds: 10, won: true, points: 995, elapsed_seconds: 34 },
+          { date: '2026-12-15', score: 9, total_rounds: 10, won: true, points: 850, elapsed_seconds: 46 },
+        ],
+      },
+    },
+  };
+  const statsSpy = spyOn(gameService, 'getUserProfileStats').mockResolvedValue(stats);
+
+  try {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/profile/Melzak']}>
+          <Routes>
+            <Route path="/profile/:username" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await nextTurn();
+    });
+
+    // Career overview includes +1 Maps badge and sum of 4,600 + 1,845 = 6,445 pts
+    expect(container.textContent).toContain('+1 Maps');
+    expect(container.textContent).toContain('6,445');
+
+    // Switch to Silesia map quiz via mode switcher
+    const modeGroup = container.querySelector('[role="group"][aria-label]')!;
+    const silesiaBtn = Array.from(modeGroup.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Silesia'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      silesiaBtn.click();
+      await nextTurn();
+    });
+
+    expect(container.textContent).toContain('Score Distribution');
+    expect(container.textContent).toContain('Average Score');
+    expect(container.textContent).toContain('10 / 10 correct');
+    expect(container.textContent).toContain('Perfect');
+    expect(container.textContent).toContain('0:34');
+  } finally {
+    statsSpy.mockRestore();
+    await dispose();
+  }
+});
