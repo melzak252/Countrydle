@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminSuggestionService } from '../../services/api';
 import type { Suggestion } from '../../types';
@@ -82,6 +82,15 @@ export default function AdminSuggestionsTab() {
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="admin-badge">{t(`suggestion.topics.${suggestion.topic}`)}</span>
+                    {typeof suggestion.rating === 'number' && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300"
+                        aria-label={`Rated ${suggestion.rating} out of 5`}
+                      >
+                        <Star size={12} className="fill-amber-400 text-amber-500" aria-hidden="true" />
+                        {suggestion.rating}/5
+                      </span>
+                    )}
                     <span className="text-sm text-app-text-secondary">{suggestion.reporter_username || t('adminSuggestions.guest')}</span>
                   </div>
                   <time dateTime={createdAt} className="admin-meta shrink-0">
@@ -94,7 +103,11 @@ export default function AdminSuggestionsTab() {
                     {suggestion.email && <span>{t('adminSuggestions.email')}: <a href={`mailto:${suggestion.email}`} className="break-all text-app-accent underline underline-offset-2">{suggestion.email}</a></span>}
                   </div>
                 )}
-                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-app-text">{suggestion.message}</p>
+                {suggestion.message ? (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-app-text">{suggestion.message}</p>
+                ) : (
+                  <p className="text-xs italic text-app-text-muted">(Rating only — no written comment)</p>
+                )}
               </article>
             );
           })}

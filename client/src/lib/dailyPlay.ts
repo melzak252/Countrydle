@@ -1,4 +1,7 @@
+import { recordPlayedDay } from './playDays';
+
 export function recordDailyPlay(mode: string, date: string) {
+  recordPlayedDay(date);
   try {
     window.localStorage.setItem(`daily_play_${mode}`, date);
   } catch {

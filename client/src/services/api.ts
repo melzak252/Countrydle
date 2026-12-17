@@ -919,6 +919,10 @@ export const suggestionService = {
     const response = await api.post<{ id: number }>('/suggestions', suggestion);
     return response.data;
   },
+  getRatingStatus: async (): Promise<import('../types').RatingStatus> => {
+    const response = await api.get<import('../types').RatingStatus>('/suggestions/rating-status');
+    return response.data;
+  },
 };
 
 export const adminSuggestionService = {

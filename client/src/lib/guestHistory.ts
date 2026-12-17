@@ -1,3 +1,5 @@
+import { recordPlayedDay } from './playDays';
+
 export type GuestGameType = 'country' | 'powiaty' | 'us_states' | 'wojewodztwa' | 'countydle' | 'flagdle' | 'europe' | 'asia' | 'africa' | 'americas';
 
 export interface GuestHistory {
@@ -94,8 +96,12 @@ export function recordGuestCompletion(
   if (!result || !isDate(date) || !isDate(today) || date > today) return false;
   try {
     const key = `${RESULT_PREFIX}${gameType}_${date}`;
-    if (readResult(gameType, parse(localStorage.getItem(key)))) return true;
+    if (readResult(gameType, parse(localStorage.getItem(key)))) {
+      recordPlayedDay(date);
+      return true;
+    }
     localStorage.setItem(key, JSON.stringify(result));
+    recordPlayedDay(date);
     notifyGuestHistoryChanged();
     return true;
   } catch {

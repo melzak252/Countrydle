@@ -188,3 +188,137 @@ async def test_submission_limit_rejects_without_persisting_and_recovers(suggesti
     assert {item["message"] for item in saved["items"]} == {
         "First suggestion", "Second suggestion", "Another client", "After cooldown",
     }
+
+
+@pytest.mark.anyio
+async def test_rating_validation_and_rating_only_submission(suggestions_api):
+    api = suggestions_api
+    # Rating out of bounds fails 422
+    assert (await api.client.post("/suggestions", json={"rating": 0, "message": "x"})).status_code == 422
+    assert (await api.client.post("/suggestions", json={"rating": 6, "message": "x"})).status_code == 422
+    # Empty message AND no rating fails 422
+    assert (await api.client.post("/suggestions", json={"message": "   "})).status_code == 422
+
+    # Rating-only guest submission succeeds and sets guest_identity cookie
+    res_guest = await api.client.post("/suggestions", json={"topic": "feedback", "rating": 5})
+    assert res_guest.status_code == 201
+    assert "guest_identity" in res_guest.cookies
+
+    # Rating + comment as authenticated user succeeds
+    login(api.player)
+    res_user = await api.client.post(
+        "/suggestions",
+        json={"topic": "feedback", "rating": 4, "message": "Great daily puzzles!"},
+    )
+    assert res_user.status_code == 201
+
+    login(api.admin)
+    items = (await api.client.get("/admin/suggestions")).json()["items"]
+    assert len(items) == 2
+    assert items[0]["rating"] == 4
+    assert items[0]["message"] == "Great daily puzzles!"
+    assert items[1]["rating"] == 5
+    assert items[1]["message"] == ""
+
+
+@pytest.mark.anyio
+async def test_rating_status_tracks_3_distinct_days_for_users_and_guests(monkeypatch):
+    from datetime import date, datetime, timedelta, timezone
+    from uuid import uuid4
+    from jose import jwt
+    from db.models import Country, CountrydleDay, CountrydleState, GuestParticipation, Suggestion
+    from utils.guest_session import ALGORITHM, GUEST_IDENTITY_COOKIE, SECRET_KEY
+
+    engine = create_engine("sqlite://")
+    monkeypatch.setattr(suggestions, "submission_limiter", QuestionAttemptLimiter(), raising=False)
+    Base.metadata.create_all(
+        engine,
+        tables=[
+            User.__table__,
+            Country.__table__,
+            CountrydleDay.__table__,
+            CountrydleState.__table__,
+            GuestParticipation.__table__,
+            Suggestion.__table__,
+        ],
+    )
+    saved_overrides = app.dependency_overrides.copy()
+    guest_uuid = str(uuid4())
+    guest_cookie = jwt.encode(
+        {
+            "sub": guest_uuid,
+            "purpose": "guest_identity",
+            "exp": datetime.now(timezone.utc) + timedelta(days=1),
+        },
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+
+    try:
+        with Session(engine, expire_on_commit=False) as session:
+            player = User(id=1, username="player", email="player@example.com", is_admin=False)
+            country = Country(id=1, name="Poland", official_name="Poland", md_file="poland.md")
+            days = [
+                CountrydleDay(id=1, country_id=1, date=date(2026, 12, 14)),
+                CountrydleDay(id=2, country_id=1, date=date(2026, 12, 15)),
+                CountrydleDay(id=3, country_id=1, date=date(2026, 12, 16)),
+            ]
+            session.add_all([player, country, *days])
+            # Player played only 2 days so far; guest played 3 days.
+            session.add_all([
+                CountrydleState(
+                    user_id=1, day_id=1, remaining_questions=5, remaining_guesses=2,
+                    questions_asked=5, guesses_made=1, is_game_over=True, won=True, points=1200,
+                ),
+                CountrydleState(
+                    user_id=1, day_id=2, remaining_questions=5, remaining_guesses=2,
+                    questions_asked=5, guesses_made=1, is_game_over=True, won=True, points=1200,
+                ),
+                GuestParticipation(guest_id=guest_uuid, mode="countrydle", day_id=1, questions_asked=5, guesses_made=1, won=True),
+                GuestParticipation(guest_id=guest_uuid, mode="countrydle", day_id=2, questions_asked=5, guesses_made=1, won=True),
+                GuestParticipation(guest_id=guest_uuid, mode="countrydle", day_id=3, questions_asked=5, guesses_made=1, won=True),
+            ])
+            session.commit()
+
+            async def database():
+                yield AsyncSessionAdapter(session)
+
+            app.dependency_overrides[get_db] = database
+
+            # Guest with 3 played days is eligible; after rating, eligible=False & has_rated=True
+            async with AsyncClient(
+                transport=ASGITransport(app=app),
+                base_url="http://test",
+                cookies={GUEST_IDENTITY_COOKIE: guest_cookie},
+            ) as client:
+                status_before = await client.get("/suggestions/rating-status")
+                assert status_before.status_code == 200
+                assert status_before.json() == {"days_played": 3, "eligible": True, "has_rated": False, "min_days": 3}
+
+                rated = await client.post("/suggestions", json={"rating": 5, "message": "Fun!"})
+                assert rated.status_code == 201
+
+                status_after = await client.get("/suggestions/rating-status")
+                assert status_after.status_code == 200
+                assert status_after.json() == {"days_played": 3, "eligible": False, "has_rated": True, "min_days": 3}
+
+            # Logged-in user with 2 days is ineligible until playing 3rd day
+            login(player)
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                two_days = await client.get("/suggestions/rating-status")
+                assert two_days.json() == {"days_played": 2, "eligible": False, "has_rated": False, "min_days": 3}
+
+                session.add(
+                    CountrydleState(
+                        user_id=1, day_id=3, remaining_questions=5, remaining_guesses=2,
+                        questions_asked=5, guesses_made=1, is_game_over=True, won=True, points=1200,
+                    )
+                )
+                session.commit()
+
+                three_days = await client.get("/suggestions/rating-status")
+                assert three_days.json() == {"days_played": 3, "eligible": True, "has_rated": False, "min_days": 3}
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(saved_overrides)
+        engine.dispose()

@@ -11,6 +11,7 @@ import DistributionChart from './DistributionChart';
 import CompactLeaderboard from './CompactLeaderboard';
 import ShareActionBar from './ShareActionBar';
 import NextModeShelf from './NextModeShelf';
+import RateUsCard from './RateUsCard';
 import type { GameResultDashboardProps, ResultDashboardMetric } from './types';
 
 function formatDuration(seconds: number): string {
@@ -735,6 +736,8 @@ export default function GameResultDashboard(props: GameResultDashboardProps) {
             )}
           </section>
         )}
+
+        <RateUsCard />
 
       </div>
     </section>

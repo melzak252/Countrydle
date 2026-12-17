@@ -546,6 +546,7 @@ export type SuggestionTopic = 'feedback' | 'bug' | 'feature' | 'data';
 export interface SuggestionSubmission {
   topic: SuggestionTopic;
   message: string;
+  rating?: number | null;
   name: string | null;
   email: string | null;
 }
@@ -554,10 +555,18 @@ export interface Suggestion {
   id: number;
   topic: SuggestionTopic;
   message: string;
+  rating?: number | null;
   name: string | null;
   email: string | null;
   created_at: string;
   reporter_username: string | null;
+}
+
+export interface RatingStatus {
+  days_played: number;
+  eligible: boolean;
+  has_rated: boolean;
+  min_days: number;
 }
 
 export interface AdminSuggestionsResponse {
