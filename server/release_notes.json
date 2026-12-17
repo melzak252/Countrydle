@@ -1,5 +1,5 @@
 {
-  "version": "2.3.7",
-  "title": "5 New Map Quizzes: Romania, Gdańsk, Poznań, Lublin & Silesian Cities",
-  "body": "- Added Romania Counties Map Quiz (42 counties: 41 județe + Bucharest) with Romanian, English, Polish, and plain-Latin typing support.\n- Added 3 new Polish city district/osiedla map quizzes: Gdańsk Districts (35), Poznań Osiedla (42), and Lublin Districts (27).\n- Added Silesian Cities (Aglomeracja Śląska) Map Quiz featuring all 19 Silesian city counties (miasta na prawach powiatu) to help master Silesia’s urban geography.\n- All 5 new maps support both interactive Click and Type All modes with label-free street, dark cartographic, and satellite basemaps."
+  "version": "2.4.0",
+  "title": "Redesigned Player Profiles, Map Quizzes Stats & Admin Console",
+  "body": "- Redesigned Player Profile pages in Countrydle's cartographic atlas style with career totals, active modes breakdown, solve/score distributions, recent expedition log, and filtered game history.\n- Added full Map Quizzes statistics to Player Profiles across Powiaty, US States, UK maps, and all city and country-region map quizzes, including average scores, perfect runs, streaks, and completion times.\n- Overhauled the Admin Console layout, sidebar navigation, dark-mode contrast, category filters, and win-rate alignment.\n- Improved profile setup and nickname update handling to support modern email formats (including + tags and longer top-level domains) and guard missing-session states."
 }
