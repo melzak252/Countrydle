@@ -214,3 +214,55 @@ async def test_get_me_protected(auth_client):
     data = response.json()
     assert data["username"] == "pytest_user"
 
+
+@pytest.mark.parametrize(
+    "email,expected",
+    [
+        ("melzak@countrydle.online", True),
+        ("player+daily@gmail.com", True),
+        ("a.b-c@sub.domain.info", True),
+        ("not-an-email", False),
+        ("user@localhost", False),
+        ("a@b.c", False),
+    ],
+)
+def test_user_email_pattern_handles_modern_addresses(email, expected):
+    from db.repositories.user import EMAIL_PATTERN
+
+    assert bool(EMAIL_PATTERN.fullmatch(email)) is expected
+
+
+@pytest.mark.anyio
+async def test_update_user_email_username_accepts_long_tld_and_plus_tag():
+    from unittest.mock import MagicMock
+    from db.repositories.user import UserRepository
+    from schemas.user import UserUpdate
+
+    existing_user = SimpleNamespace(
+        id=1,
+        username=None,
+        email="player+daily@countrydle.online",
+        verified=True,
+    )
+    mock_scalars = MagicMock()
+    mock_scalars.first.return_value = None
+    mock_execute_result = MagicMock()
+    mock_execute_result.scalars.return_value = mock_scalars
+
+    session = AsyncMock()
+    session.add = MagicMock()
+    session.execute = AsyncMock(return_value=mock_execute_result)
+
+    repo = UserRepository(session)
+    repo.get = AsyncMock(return_value=existing_user)
+
+    updated = await repo.update_user_email_username(
+        1,
+        UserUpdate(username="NewNick", email="player+daily@countrydle.online"),
+    )
+
+    assert updated.username == "NewNick"
+    assert updated.email == "player+daily@countrydle.online"
+    session.commit.assert_awaited_once()
+
+

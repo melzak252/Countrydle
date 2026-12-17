@@ -10,6 +10,9 @@ from db.models.countrydle import CountrydleState
 from db.models.user import UserPoints
 
 
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+
+
 class UserRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -61,14 +64,12 @@ class UserRepository:
         return result.scalars().first()
 
     async def register_user(self, user: UserCreate) -> User:
-        if re.fullmatch(r"^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$", user.username):
+        if EMAIL_PATTERN.fullmatch(user.username):
             raise HTTPException(
                 status_code=400, detail="Username cannot be an email address!"
             )
 
-        if not re.fullmatch(
-            r"^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$", user.email
-        ):
+        if not EMAIL_PATTERN.fullmatch(user.email):
 
             raise HTTPException(
                 status_code=400, detail="Email is not valid email address!"
@@ -169,9 +170,7 @@ class UserRepository:
         ):
             raise HTTPException(status_code=400, detail="Email already taken!")
 
-        if not re.fullmatch(
-            r"^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$", user_update.email
-        ):
+        if not EMAIL_PATTERN.fullmatch(user_update.email):
             raise HTTPException(
                 status_code=400, detail="Email is not valid email address!"
             )

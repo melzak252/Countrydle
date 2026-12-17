@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
@@ -8,12 +8,23 @@ import { toast } from 'react-hot-toast';
 export default function SetupProfilePage() {
   const [username, setUsername] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, setUser } = useAuthStore();
+  const { user, isLoading: authLoading, setUser } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!authLoading && !user?.email) {
+      navigate('/login', { replace: true });
+    }
+  }, [authLoading, user?.email, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !user?.email) return;
+    if (!username.trim()) return;
+    if (!user?.email) {
+      toast.error('Your session is missing an email address. Please sign in again.');
+      navigate('/login', { replace: true });
+      return;
+    }
 
     setLoading(true);
     try {
@@ -34,6 +45,10 @@ export default function SetupProfilePage() {
       setLoading(false);
     }
   };
+
+  if (!authLoading && !user?.email) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh]">
