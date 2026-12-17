@@ -47,7 +47,7 @@ async function setupDom() {
   };
 }
 
-test('HomePage showcases 30 new city & region maps with category tabs and Click/Type links', async () => {
+test('HomePage showcases 35 new city & region maps with category tabs and Click/Type links', async () => {
   const { container, root, dispose } = await setupDom();
   const { default: HomePage } = await import('../src/pages/HomePage');
 
@@ -64,23 +64,27 @@ test('HomePage showcases 30 new city & region maps with category tabs and Click/
     // Hero badge links to #new-maps and Explore appears once
     const badgeLink = container.querySelector('a[href="#new-maps"]');
     expect(badgeLink).not.toBeNull();
-    expect(badgeLink?.textContent).toContain('30 city & region maps');
+    expect(badgeLink?.textContent).toContain('35 city & region maps');
     expect(container.querySelectorAll('a[href="/explore"]')).toHaveLength(1);
 
     const section = container.querySelector('#new-maps')!;
     expect(section).not.toBeNull();
-    expect(section.textContent).toContain('World Cities (16)');
-    expect(section.textContent).toContain('Country Regions (14)');
+    expect(section.textContent).toContain('World Cities (20)');
+    expect(section.textContent).toContain('Country Regions (15)');
 
     // City tab active by default
     expect(section.querySelector('a[href="/map-quiz/warsaw-districts"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/warsaw-districts/type"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/olsztyn-districts"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/gdansk-districts"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/poznan-districts"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/lublin-districts"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/silesia-cities"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/tokyo-wards"]')).not.toBeNull();
 
     // Switch to Country Regions tab
     const regionTab = Array.from(section.querySelectorAll('[role="tab"]')).find((el) =>
-      el.textContent?.includes('Country Regions (14)'),
+      el.textContent?.includes('Country Regions (15)'),
     ) as HTMLButtonElement;
     await act(async () => {
       regionTab.click();
@@ -91,6 +95,8 @@ test('HomePage showcases 30 new city & region maps with category tabs and Click/
     expect(section.querySelector('a[href="/map-quiz/france-regions/type"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/germany-states"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/poland-voivodeships"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/romania-counties"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/romania-counties/type"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/warsaw-districts"]')).toBeNull();
   } finally {
     await dispose();

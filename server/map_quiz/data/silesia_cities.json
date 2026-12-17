@@ -1,0 +1,150 @@
+{
+  "scope": "silesia_cities",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Bielsko-Biała",
+      "aliases": [
+        "Bielsko"
+      ],
+      "latitude": 49.81297,
+      "longitude": 19.03688
+    },
+    {
+      "id": 2,
+      "name": "Bytom",
+      "aliases": [],
+      "latitude": 50.36322,
+      "longitude": 18.87414
+    },
+    {
+      "id": 3,
+      "name": "Chorzów",
+      "aliases": [],
+      "latitude": 50.29492,
+      "longitude": 18.95884
+    },
+    {
+      "id": 4,
+      "name": "Częstochowa",
+      "aliases": [],
+      "latitude": 50.80533,
+      "longitude": 19.1195
+    },
+    {
+      "id": 5,
+      "name": "Dąbrowa Górnicza",
+      "aliases": [
+        "Dąbrowa"
+      ],
+      "latitude": 50.35472,
+      "longitude": 19.3013
+    },
+    {
+      "id": 6,
+      "name": "Gliwice",
+      "aliases": [],
+      "latitude": 50.29939,
+      "longitude": 18.65458
+    },
+    {
+      "id": 7,
+      "name": "Jastrzębie-Zdrój",
+      "aliases": [
+        "Jastrzębie"
+      ],
+      "latitude": 49.95713,
+      "longitude": 18.61441
+    },
+    {
+      "id": 8,
+      "name": "Jaworzno",
+      "aliases": [],
+      "latitude": 50.20417,
+      "longitude": 19.29109
+    },
+    {
+      "id": 9,
+      "name": "Katowice",
+      "aliases": [],
+      "latitude": 50.21762,
+      "longitude": 19.02528
+    },
+    {
+      "id": 10,
+      "name": "Mysłowice",
+      "aliases": [],
+      "latitude": 50.19727,
+      "longitude": 19.14618
+    },
+    {
+      "id": 11,
+      "name": "Piekary Śląskie",
+      "aliases": [
+        "Piekary"
+      ],
+      "latitude": 50.37259,
+      "longitude": 18.96673
+    },
+    {
+      "id": 12,
+      "name": "Ruda Śląska",
+      "aliases": [
+        "Ruda"
+      ],
+      "latitude": 50.266,
+      "longitude": 18.86841
+    },
+    {
+      "id": 13,
+      "name": "Rybnik",
+      "aliases": [],
+      "latitude": 50.10661,
+      "longitude": 18.54561
+    },
+    {
+      "id": 14,
+      "name": "Siemianowice Śląskie",
+      "aliases": [
+        "Siemianowice"
+      ],
+      "latitude": 50.31289,
+      "longitude": 19.02489
+    },
+    {
+      "id": 15,
+      "name": "Sosnowiec",
+      "aliases": [],
+      "latitude": 50.2769,
+      "longitude": 19.19532
+    },
+    {
+      "id": 16,
+      "name": "Świętochłowice",
+      "aliases": [],
+      "latitude": 50.29756,
+      "longitude": 18.90945
+    },
+    {
+      "id": 17,
+      "name": "Tychy",
+      "aliases": [],
+      "latitude": 50.12238,
+      "longitude": 19.00145
+    },
+    {
+      "id": 18,
+      "name": "Zabrze",
+      "aliases": [],
+      "latitude": 50.31509,
+      "longitude": 18.78532
+    },
+    {
+      "id": 19,
+      "name": "Żory",
+      "aliases": [],
+      "latitude": 50.03674,
+      "longitude": 18.695
+    }
+  ]
+}

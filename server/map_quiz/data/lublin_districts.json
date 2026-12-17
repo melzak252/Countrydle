@@ -1,0 +1,201 @@
+{
+  "scope": "lublin_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Abramowice",
+      "aliases": [],
+      "latitude": 51.17506,
+      "longitude": 22.55644
+    },
+    {
+      "id": 2,
+      "name": "Bronowice",
+      "aliases": [],
+      "latitude": 51.23605,
+      "longitude": 22.59376
+    },
+    {
+      "id": 3,
+      "name": "Czechów Północny",
+      "aliases": [],
+      "latitude": 51.27655,
+      "longitude": 22.55119
+    },
+    {
+      "id": 4,
+      "name": "Czechów Południowy",
+      "aliases": [],
+      "latitude": 51.2625,
+      "longitude": 22.55031
+    },
+    {
+      "id": 5,
+      "name": "Czuby Północne",
+      "aliases": [],
+      "latitude": 51.23107,
+      "longitude": 22.51719
+    },
+    {
+      "id": 6,
+      "name": "Czuby Południowe",
+      "aliases": [],
+      "latitude": 51.22287,
+      "longitude": 22.51912
+    },
+    {
+      "id": 7,
+      "name": "Dziesiąta",
+      "aliases": [],
+      "latitude": 51.21457,
+      "longitude": 22.57516
+    },
+    {
+      "id": 8,
+      "name": "Felin",
+      "aliases": [],
+      "latitude": 51.22773,
+      "longitude": 22.63194
+    },
+    {
+      "id": 9,
+      "name": "Głusk",
+      "aliases": [],
+      "latitude": 51.19228,
+      "longitude": 22.60561
+    },
+    {
+      "id": 10,
+      "name": "Hajdów-Zadębie",
+      "aliases": [
+        "Hajdów",
+        "Zadębie"
+      ],
+      "latitude": 51.25093,
+      "longitude": 22.63698
+    },
+    {
+      "id": 11,
+      "name": "Kalinowszczyzna",
+      "aliases": [],
+      "latitude": 51.25553,
+      "longitude": 22.58955
+    },
+    {
+      "id": 12,
+      "name": "Konstantynów",
+      "aliases": [],
+      "latitude": 51.24375,
+      "longitude": 22.50649
+    },
+    {
+      "id": 13,
+      "name": "Kośminek",
+      "aliases": [],
+      "latitude": 51.21978,
+      "longitude": 22.60091
+    },
+    {
+      "id": 14,
+      "name": "Ponikwoda",
+      "aliases": [],
+      "latitude": 51.27558,
+      "longitude": 22.60684
+    },
+    {
+      "id": 15,
+      "name": "Rury",
+      "aliases": [],
+      "latitude": 51.23769,
+      "longitude": 22.53363
+    },
+    {
+      "id": 16,
+      "name": "Sławin",
+      "aliases": [],
+      "latitude": 51.27157,
+      "longitude": 22.5081
+    },
+    {
+      "id": 17,
+      "name": "Sławinek",
+      "aliases": [],
+      "latitude": 51.25498,
+      "longitude": 22.51738
+    },
+    {
+      "id": 18,
+      "name": "Śródmieście",
+      "aliases": [
+        "City Center"
+      ],
+      "latitude": 51.24938,
+      "longitude": 22.56067
+    },
+    {
+      "id": 19,
+      "name": "Stare Miasto",
+      "aliases": [
+        "Old Town"
+      ],
+      "latitude": 51.24664,
+      "longitude": 22.5745
+    },
+    {
+      "id": 20,
+      "name": "Szerokie",
+      "aliases": [],
+      "latitude": 51.25643,
+      "longitude": 22.48684
+    },
+    {
+      "id": 21,
+      "name": "Tatary",
+      "aliases": [],
+      "latitude": 51.24629,
+      "longitude": 22.60398
+    },
+    {
+      "id": 22,
+      "name": "Węglin Północny",
+      "aliases": [],
+      "latitude": 51.23778,
+      "longitude": 22.48155
+    },
+    {
+      "id": 23,
+      "name": "Węglin Południowy",
+      "aliases": [],
+      "latitude": 51.22294,
+      "longitude": 22.48278
+    },
+    {
+      "id": 24,
+      "name": "Wieniawa",
+      "aliases": [],
+      "latitude": 51.25017,
+      "longitude": 22.53661
+    },
+    {
+      "id": 25,
+      "name": "Wrotków",
+      "aliases": [],
+      "latitude": 51.20743,
+      "longitude": 22.55329
+    },
+    {
+      "id": 26,
+      "name": "Za Cukrownią",
+      "aliases": [],
+      "latitude": 51.23062,
+      "longitude": 22.55623
+    },
+    {
+      "id": 27,
+      "name": "Zemborzyce",
+      "aliases": [],
+      "latitude": 51.18122,
+      "longitude": 22.51304
+    }
+  ]
+}

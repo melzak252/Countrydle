@@ -314,9 +314,9 @@ def test_city_map_quiz_scopes_parity_scoring_and_registries():
     )
     from stats.registry import resolve_mode_spec
 
-    assert len(WORLD_CITY_SCOPES) == 16
-    assert len(COUNTRY_REGION_SCOPES) == 14
-    assert len(CITY_MAP_QUIZ_SCOPES) == 30
+    assert len(WORLD_CITY_SCOPES) == 20
+    assert len(COUNTRY_REGION_SCOPES) == 15
+    assert len(CITY_MAP_QUIZ_SCOPES) == 35
     repo_root = Path(__file__).resolve().parents[2]
     day_a = date(2026, 12, 15)
     day_b = date(2026, 12, 16)

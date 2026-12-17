@@ -1,0 +1,338 @@
+{
+  "scope": "poznan_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Antoninek-Zieliniec-Kobylepole",
+      "aliases": [
+        "Antoninek",
+        "Kobylepole"
+      ],
+      "latitude": 52.40188,
+      "longitude": 17.02806
+    },
+    {
+      "id": 2,
+      "name": "Chartowo",
+      "aliases": [],
+      "latitude": 52.38768,
+      "longitude": 16.9848
+    },
+    {
+      "id": 3,
+      "name": "Fabianowo-Kotowo",
+      "aliases": [
+        "Fabianowo",
+        "Kotowo"
+      ],
+      "latitude": 52.36238,
+      "longitude": 16.84738
+    },
+    {
+      "id": 4,
+      "name": "Główna",
+      "aliases": [],
+      "latitude": 52.43293,
+      "longitude": 16.99094
+    },
+    {
+      "id": 5,
+      "name": "Głuszyna",
+      "aliases": [],
+      "latitude": 52.32086,
+      "longitude": 16.9658
+    },
+    {
+      "id": 6,
+      "name": "Górczyn",
+      "aliases": [],
+      "latitude": 52.37871,
+      "longitude": 16.87909
+    },
+    {
+      "id": 7,
+      "name": "Grunwald Północ",
+      "aliases": [],
+      "latitude": 52.40784,
+      "longitude": 16.87492
+    },
+    {
+      "id": 8,
+      "name": "Grunwald Południe",
+      "aliases": [],
+      "latitude": 52.39367,
+      "longitude": 16.8705
+    },
+    {
+      "id": 9,
+      "name": "Jeżyce",
+      "aliases": [],
+      "latitude": 52.41308,
+      "longitude": 16.90268
+    },
+    {
+      "id": 10,
+      "name": "Junikowo",
+      "aliases": [],
+      "latitude": 52.38762,
+      "longitude": 16.84112
+    },
+    {
+      "id": 11,
+      "name": "Kiekrz",
+      "aliases": [],
+      "latitude": 52.46719,
+      "longitude": 16.77939
+    },
+    {
+      "id": 12,
+      "name": "Krzesiny-Pokrzywno-Garaszewo",
+      "aliases": [
+        "Krzesiny",
+        "Pokrzywno",
+        "Garaszewo"
+      ],
+      "latitude": 52.34977,
+      "longitude": 16.98031
+    },
+    {
+      "id": 13,
+      "name": "Krzyżowniki-Smochowice",
+      "aliases": [
+        "Krzyżowniki",
+        "Smochowice"
+      ],
+      "latitude": 52.44112,
+      "longitude": 16.82024
+    },
+    {
+      "id": 14,
+      "name": "Kwiatowe",
+      "aliases": [],
+      "latitude": 52.38226,
+      "longitude": 16.81376
+    },
+    {
+      "id": 15,
+      "name": "Ławica",
+      "aliases": [],
+      "latitude": 52.41053,
+      "longitude": 16.82873
+    },
+    {
+      "id": 16,
+      "name": "Morasko-Radojewo",
+      "aliases": [
+        "Morasko",
+        "Radojewo"
+      ],
+      "latitude": 52.48593,
+      "longitude": 16.93109
+    },
+    {
+      "id": 17,
+      "name": "Naramowice",
+      "aliases": [],
+      "latitude": 52.44848,
+      "longitude": 16.9518
+    },
+    {
+      "id": 18,
+      "name": "Nowe Winogrady Północ",
+      "aliases": [],
+      "latitude": 52.43927,
+      "longitude": 16.93044
+    },
+    {
+      "id": 19,
+      "name": "Nowe Winogrady Południe",
+      "aliases": [],
+      "latitude": 52.43206,
+      "longitude": 16.93093
+    },
+    {
+      "id": 20,
+      "name": "Nowe Winogrady Wschód",
+      "aliases": [],
+      "latitude": 52.43736,
+      "longitude": 16.9437
+    },
+    {
+      "id": 21,
+      "name": "Ogrody",
+      "aliases": [],
+      "latitude": 52.41726,
+      "longitude": 16.88175
+    },
+    {
+      "id": 22,
+      "name": "Ostrów Tumski-Śródka-Zawady-Komandoria",
+      "aliases": [
+        "Ostrów Tumski",
+        "Śródka",
+        "Komandoria",
+        "Zawady"
+      ],
+      "latitude": 52.41517,
+      "longitude": 16.95557
+    },
+    {
+      "id": 23,
+      "name": "Piątkowo",
+      "aliases": [],
+      "latitude": 52.45422,
+      "longitude": 16.91428
+    },
+    {
+      "id": 24,
+      "name": "Piątkowo Północ",
+      "aliases": [],
+      "latitude": 52.4629,
+      "longitude": 16.90783
+    },
+    {
+      "id": 25,
+      "name": "Podolany",
+      "aliases": [],
+      "latitude": 52.45337,
+      "longitude": 16.88624
+    },
+    {
+      "id": 26,
+      "name": "Rataje",
+      "aliases": [],
+      "latitude": 52.39271,
+      "longitude": 16.95409
+    },
+    {
+      "id": 27,
+      "name": "Sołacz",
+      "aliases": [],
+      "latitude": 52.42914,
+      "longitude": 16.89093
+    },
+    {
+      "id": 28,
+      "name": "Stare Miasto",
+      "aliases": [
+        "Old Town"
+      ],
+      "latitude": 52.40868,
+      "longitude": 16.92997
+    },
+    {
+      "id": 29,
+      "name": "Stare Winogrady",
+      "aliases": [],
+      "latitude": 52.42652,
+      "longitude": 16.94054
+    },
+    {
+      "id": 30,
+      "name": "Starołęka-Minikowo",
+      "aliases": [
+        "Starołęka",
+        "Minikowo"
+      ],
+      "latitude": 52.35314,
+      "longitude": 16.93609
+    },
+    {
+      "id": 31,
+      "name": "Stary Grunwald",
+      "aliases": [],
+      "latitude": 52.40434,
+      "longitude": 16.88299
+    },
+    {
+      "id": 32,
+      "name": "Strzeszyn",
+      "aliases": [],
+      "latitude": 52.45645,
+      "longitude": 16.84743
+    },
+    {
+      "id": 33,
+      "name": "Św. Łazarz",
+      "aliases": [
+        "Łazarz",
+        "Święty Łazarz"
+      ],
+      "latitude": 52.3971,
+      "longitude": 16.89834
+    },
+    {
+      "id": 34,
+      "name": "Świerczewo",
+      "aliases": [],
+      "latitude": 52.36594,
+      "longitude": 16.88703
+    },
+    {
+      "id": 35,
+      "name": "Szczepankowo-Spławie-Krzesinki",
+      "aliases": [
+        "Szczepankowo",
+        "Spławie",
+        "Krzesinki"
+      ],
+      "latitude": 52.35729,
+      "longitude": 17.02298
+    },
+    {
+      "id": 36,
+      "name": "Umultowo",
+      "aliases": [],
+      "latitude": 52.46795,
+      "longitude": 16.95441
+    },
+    {
+      "id": 37,
+      "name": "Warszawskie-Pomet-Maltańskie",
+      "aliases": [
+        "Maltańskie",
+        "Warszawskie",
+        "Pomet"
+      ],
+      "latitude": 52.41257,
+      "longitude": 16.98717
+    },
+    {
+      "id": 38,
+      "name": "Wilda",
+      "aliases": [],
+      "latitude": 52.38609,
+      "longitude": 16.92142
+    },
+    {
+      "id": 39,
+      "name": "Winiary",
+      "aliases": [],
+      "latitude": 52.43405,
+      "longitude": 16.91226
+    },
+    {
+      "id": 40,
+      "name": "Wola",
+      "aliases": [],
+      "latitude": 52.42346,
+      "longitude": 16.86067
+    },
+    {
+      "id": 41,
+      "name": "Żegrze",
+      "aliases": [],
+      "latitude": 52.3765,
+      "longitude": 16.96907
+    },
+    {
+      "id": 42,
+      "name": "Zielony Dębiec",
+      "aliases": [
+        "Dębiec"
+      ],
+      "latitude": 52.36058,
+      "longitude": 16.91107
+    }
+  ]
+}

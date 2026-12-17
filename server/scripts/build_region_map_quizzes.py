@@ -66,6 +66,7 @@ REGION_SPECS: tuple[RegionBuildSpec, ...] = (
     RegionBuildSpec("switzerland_cantons", "switzerland-cantons", "CHE", "ADM1", (5.9, 45.7, 10.6, 47.9), 26, precision=4, epsilon=0.004, min_island_area=0.0003),
     RegionBuildSpec("netherlands_provinces", "netherlands-provinces", "NLD", "ADM1", (3.2, 50.7, 7.3, 53.6), 12, precision=4, epsilon=0.004, min_island_area=0.0005),
     RegionBuildSpec("czechia_regions", "czechia-regions", "CZE", "ADM1", (12.0, 48.5, 18.9, 51.1), 14, precision=4, epsilon=0.005, min_island_area=0.0005),
+    RegionBuildSpec("romania_counties", "romania-counties", "ROU", "ADM1", (20.2, 43.5, 29.8, 48.3), 42, precision=3, epsilon=0.010, min_island_area=0.0005),
 )
 SPEC_BY_SCOPE = {spec.scope: spec for spec in REGION_SPECS}
 
@@ -573,6 +574,54 @@ def build_czechia() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return _build_from_map(SPEC_BY_SCOPE["czechia_regions"], m)
 
 
+def build_romania() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    m = {
+        "Alba": ("Alba", []),
+        "Arad": ("Arad", []),
+        "Arges": ("Argeș", ["Arges"]),
+        "Bacau": ("Bacău", ["Bacau"]),
+        "Bihor": ("Bihor", []),
+        "Bistrita-Nasaud": ("Bistrița-Năsăud", ["Bistrita-Nasaud", "Bistrita"]),
+        "Botosani": ("Botoșani", ["Botosani"]),
+        "Braila": ("Brăila", ["Braila", "Braiła"]),
+        "Brasov": ("Brașov", ["Brasov", "Braszów"]),
+        "Bucuresti": ("Bucharest", ["București", "Bucuresti", "Bukareszt"]),
+        "Buzau": ("Buzău", ["Buzau"]),
+        "Calarasi": ("Călărași", ["Calarasi"]),
+        "Caras-Severin": ("Caraș-Severin", ["Caras-Severin"]),
+        "Cluj": ("Cluj", ["Kluż"]),
+        "Constanta": ("Constanța", ["Constanta", "Konstanca"]),
+        "Covasna": ("Covasna", []),
+        "Dambovita": ("Dâmbovița", ["Dambovita"]),
+        "Dolj": ("Dolj", []),
+        "Galati": ("Galați", ["Galati", "Gałacz"]),
+        "Giurgiu": ("Giurgiu", []),
+        "Gorj": ("Gorj", []),
+        "Harghita": ("Harghita", []),
+        "Hunedoara": ("Hunedoara", []),
+        "Ialomita": ("Ialomița", ["Ialomita"]),
+        "Iasi": ("Iași", ["Iasi", "Jassy"]),
+        "Ilfov": ("Ilfov", []),
+        "Maramures": ("Maramureș", ["Maramures", "Marmarosz"]),
+        "Mehedinti": ("Mehedinți", ["Mehedinti"]),
+        "Mures": ("Mureș", ["Mures"]),
+        "Neamt": ("Neamț", ["Neamt"]),
+        "Olt": ("Olt", []),
+        "Prahova": ("Prahova", []),
+        "Salaj": ("Sălaj", ["Salaj"]),
+        "Satu Mare": ("Satu Mare", []),
+        "Sibiu": ("Sibiu", ["Sybin"]),
+        "Suceava": ("Suceava", ["Suczawa"]),
+        "Teleorman": ("Teleorman", []),
+        "Timis": ("Timiș", ["Timis", "Temesz"]),
+        "Tulcea": ("Tulcea", ["Tulcza"]),
+        "Valcea": ("Vâlcea", ["Valcea"]),
+        "Vaslui": ("Vaslui", []),
+        "Vrancea": ("Vrancea", []),
+    }
+    return _build_from_map(SPEC_BY_SCOPE["romania_counties"], m)
+
+
 BUILDERS = {
     "poland_voivodeships": build_poland,
     "france_regions": build_france,
@@ -588,6 +637,7 @@ BUILDERS = {
     "switzerland_cantons": build_switzerland,
     "netherlands_provinces": build_netherlands,
     "czechia_regions": build_czechia,
+    "romania_counties": build_romania,
 }
 
 

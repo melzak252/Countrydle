@@ -1,0 +1,282 @@
+{
+  "scope": "gdansk_districts",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Aniołki",
+      "aliases": [],
+      "latitude": 54.36373,
+      "longitude": 18.6293
+    },
+    {
+      "id": 2,
+      "name": "Brętowo",
+      "aliases": [],
+      "latitude": 54.36934,
+      "longitude": 18.55134
+    },
+    {
+      "id": 3,
+      "name": "Brzeźno",
+      "aliases": [],
+      "latitude": 54.40432,
+      "longitude": 18.63319
+    },
+    {
+      "id": 4,
+      "name": "Chełm",
+      "aliases": [],
+      "latitude": 54.33688,
+      "longitude": 18.61695
+    },
+    {
+      "id": 5,
+      "name": "Jasień",
+      "aliases": [],
+      "latitude": 54.33867,
+      "longitude": 18.54571
+    },
+    {
+      "id": 6,
+      "name": "Kokoszki",
+      "aliases": [],
+      "latitude": 54.35125,
+      "longitude": 18.48246
+    },
+    {
+      "id": 7,
+      "name": "Krakowiec–Górki Zachodnie",
+      "aliases": [
+        "Krakowiec",
+        "Górki Zachodnie"
+      ],
+      "latitude": 54.36152,
+      "longitude": 18.75539
+    },
+    {
+      "id": 8,
+      "name": "Letnica",
+      "aliases": [],
+      "latitude": 54.38903,
+      "longitude": 18.64874
+    },
+    {
+      "id": 9,
+      "name": "Matarnia",
+      "aliases": [],
+      "latitude": 54.38231,
+      "longitude": 18.48462
+    },
+    {
+      "id": 10,
+      "name": "Młyniska",
+      "aliases": [],
+      "latitude": 54.3715,
+      "longitude": 18.6498
+    },
+    {
+      "id": 11,
+      "name": "Nowy Port",
+      "aliases": [],
+      "latitude": 54.40092,
+      "longitude": 18.66361
+    },
+    {
+      "id": 12,
+      "name": "Oliwa",
+      "aliases": [],
+      "latitude": 54.40194,
+      "longitude": 18.53607
+    },
+    {
+      "id": 13,
+      "name": "Olszynka",
+      "aliases": [],
+      "latitude": 54.32832,
+      "longitude": 18.68126
+    },
+    {
+      "id": 14,
+      "name": "Orunia Górna–Gdańsk Południe",
+      "aliases": [
+        "Orunia Górna",
+        "Gdańsk Południe"
+      ],
+      "latitude": 54.3094,
+      "longitude": 18.60692
+    },
+    {
+      "id": 15,
+      "name": "Orunia–Św. Wojciech–Lipce",
+      "aliases": [
+        "Orunia",
+        "Święty Wojciech",
+        "Lipce",
+        "Orunia-Święty Wojciech-Lipce"
+      ],
+      "latitude": 54.30761,
+      "longitude": 18.64425
+    },
+    {
+      "id": 16,
+      "name": "Osowa",
+      "aliases": [],
+      "latitude": 54.41963,
+      "longitude": 18.4771
+    },
+    {
+      "id": 17,
+      "name": "Piecki–Migowo",
+      "aliases": [
+        "Morena",
+        "Piecki",
+        "Migowo"
+      ],
+      "latitude": 54.35509,
+      "longitude": 18.57812
+    },
+    {
+      "id": 18,
+      "name": "Przeróbka",
+      "aliases": [],
+      "latitude": 54.38058,
+      "longitude": 18.67565
+    },
+    {
+      "id": 19,
+      "name": "Przymorze Małe",
+      "aliases": [],
+      "latitude": 54.40745,
+      "longitude": 18.58182
+    },
+    {
+      "id": 20,
+      "name": "Przymorze Wielkie",
+      "aliases": [],
+      "latitude": 54.41079,
+      "longitude": 18.603
+    },
+    {
+      "id": 21,
+      "name": "Rudniki",
+      "aliases": [],
+      "latitude": 54.3441,
+      "longitude": 18.72717
+    },
+    {
+      "id": 22,
+      "name": "Siedlce",
+      "aliases": [],
+      "latitude": 54.35004,
+      "longitude": 18.61587
+    },
+    {
+      "id": 23,
+      "name": "Śródmieście",
+      "aliases": [
+        "City Center",
+        "Old Town",
+        "Stare Miasto"
+      ],
+      "latitude": 54.35029,
+      "longitude": 18.65622
+    },
+    {
+      "id": 24,
+      "name": "Stogi",
+      "aliases": [],
+      "latitude": 54.38084,
+      "longitude": 18.70611
+    },
+    {
+      "id": 25,
+      "name": "Strzyża",
+      "aliases": [],
+      "latitude": 54.3871,
+      "longitude": 18.58361
+    },
+    {
+      "id": 26,
+      "name": "Suchanino",
+      "aliases": [],
+      "latitude": 54.35536,
+      "longitude": 18.60614
+    },
+    {
+      "id": 27,
+      "name": "Ujeścisko–Łostowice",
+      "aliases": [
+        "Ujeścisko",
+        "Łostowice"
+      ],
+      "latitude": 54.32804,
+      "longitude": 18.58412
+    },
+    {
+      "id": 28,
+      "name": "VII Dwór",
+      "aliases": [
+        "7 Dwór",
+        "Siódmy Dwór"
+      ],
+      "latitude": 54.38661,
+      "longitude": 18.56095
+    },
+    {
+      "id": 29,
+      "name": "Wrzeszcz Dolny",
+      "aliases": [],
+      "latitude": 54.38736,
+      "longitude": 18.62099
+    },
+    {
+      "id": 30,
+      "name": "Wrzeszcz Górny",
+      "aliases": [],
+      "latitude": 54.37298,
+      "longitude": 18.59733
+    },
+    {
+      "id": 31,
+      "name": "Wyspa Sobieszewska",
+      "aliases": [
+        "Sobieszewo"
+      ],
+      "latitude": 54.33375,
+      "longitude": 18.87938
+    },
+    {
+      "id": 32,
+      "name": "Wzgórze Mickiewicza",
+      "aliases": [],
+      "latitude": 54.34376,
+      "longitude": 18.60884
+    },
+    {
+      "id": 33,
+      "name": "Żabianka–Wejhera–Jelitkowo–Tysiąclecia",
+      "aliases": [
+        "Żabianka",
+        "Jelitkowo",
+        "Wejhera",
+        "Tysiąclecia"
+      ],
+      "latitude": 54.42183,
+      "longitude": 18.58706
+    },
+    {
+      "id": 34,
+      "name": "Zaspa Młyniec",
+      "aliases": [],
+      "latitude": 54.39205,
+      "longitude": 18.59614
+    },
+    {
+      "id": 35,
+      "name": "Zaspa Rozstaje",
+      "aliases": [],
+      "latitude": 54.39834,
+      "longitude": 18.60977
+    }
+  ]
+}

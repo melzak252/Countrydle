@@ -119,4 +119,74 @@ describe('mapQuizTyping', () => {
     expect(formatQuizDuration(65)).toBe('01:05');
     expect(formatQuizDuration(612)).toBe('10:12');
   });
+
+  test('Romania, Gdansk, Poznan, Lublin, and Silesia entity catalogs have zero alias collisions and match folded inputs', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const dataRoot = path.resolve(import.meta.dir, '../../server/map_quiz/data');
+
+    const cases: Array<{ scope: string; queries: Array<[string, string]> }> = [
+      {
+        scope: 'romania_counties',
+        queries: [
+          ['brasov', 'Brașov'],
+          ['arges', 'Argeș'],
+          ['bistrita nasaud', 'Bistrița-Năsăud'],
+          ['bucharest', 'Bucharest'],
+          ['bukareszt', 'Bucharest'],
+          ['judetul timis', 'Timiș'],
+          ['municipiul bucuresti', 'Bucharest'],
+        ],
+      },
+      {
+        scope: 'gdansk_districts',
+        queries: [
+          ['siodmy dwor', 'VII Dwór'],
+          ['orunia', 'Orunia–Św. Wojciech–Lipce'],
+          ['zabianka', 'Żabianka–Wejhera–Jelitkowo–Tysiąclecia'],
+          ['morena', 'Piecki–Migowo'],
+        ],
+      },
+      {
+        scope: 'poznan_districts',
+        queries: [
+          ['lazarz', 'Św. Łazarz'],
+          ['ostrow tumski', 'Ostrów Tumski-Śródka-Zawady-Komandoria'],
+          ['debiec', 'Zielony Dębiec'],
+        ],
+      },
+      {
+        scope: 'lublin_districts',
+        queries: [
+          ['srodmiescie', 'Śródmieście'],
+          ['za cukrownia', 'Za Cukrownią'],
+          ['hajdow', 'Hajdów-Zadębie'],
+        ],
+      },
+      {
+        scope: 'silesia_cities',
+        queries: [
+          ['swietochlowice', 'Świętochłowice'],
+          ['dabrowa gornicza', 'Dąbrowa Górnicza'],
+          ['siemianowice', 'Siemianowice Śląskie'],
+          ['piekary', 'Piekary Śląskie'],
+        ],
+      },
+    ];
+
+    for (const { scope, queries } of cases) {
+      const payload = JSON.parse(fs.readFileSync(path.join(dataRoot, `${scope}.json`), 'utf8')) as {
+        entities: MapQuizEntity[];
+      };
+      const index = buildTypingIndex(payload.entities);
+      for (const [key, ids] of index.keyToEntityIds.entries()) {
+        expect({ scope, key, count: ids.length }).toEqual({ scope, key, count: 1 });
+      }
+      const solved = new Set<number>();
+      for (const [q, expectedName] of queries) {
+        const res = matchTypingInput(q, index, solved, { allowPrefixMatch: true });
+        expect(res).toMatchObject({ status: 'matched', entity: { name: expectedName } });
+      }
+    }
+  });
 });

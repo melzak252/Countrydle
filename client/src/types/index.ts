@@ -390,6 +390,10 @@ export type MapQuizScope =
   | 'warsaw_districts'
   | 'krakow_districts'
   | 'olsztyn_districts'
+  | 'gdansk_districts'
+  | 'poznan_districts'
+  | 'lublin_districts'
+  | 'silesia_cities'
   | 'paris_arrondissements'
   | 'berlin_boroughs'
   | 'rome_rioni'
@@ -416,7 +420,8 @@ export type MapQuizScope =
   | 'mexico_states'
   | 'switzerland_cantons'
   | 'netherlands_provinces'
-  | 'czechia_regions';
+  | 'czechia_regions'
+  | 'romania_counties';
 
 export interface MapQuizEntity {
   id: number;

@@ -49,6 +49,10 @@ const ADMIN_NOISE_WORDS = new Set([
   'autonomous',
   'community',
   'municipality',
+  'judetul',
+  'judet',
+  'county',
+  'municipiul',
 ]);
 
 export function foldLatin(raw: string): string {

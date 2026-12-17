@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import io
 import json
 import math
 import os
 from pathlib import Path
 import re
+import struct
 import sys
 import time
 from typing import Any
@@ -25,6 +27,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SERVER_DATA_ROOT = REPO_ROOT / "server" / "map_quiz" / "data"
@@ -54,6 +57,9 @@ TOKYO_URL = "https://raw.githubusercontent.com/dataofjapan/land/master/tokyo.geo
 SEOUL_URL = "https://raw.githubusercontent.com/southkorea/seoul-maps/master/kostat/2013/json/seoul_municipalities_geo_simple.json"
 ISTANBUL_URL = "https://raw.githubusercontent.com/ozanyerli/istanbul-districts-geojson/master/istanbul-districts.json"
 HK_BASE_URL = "https://raw.githubusercontent.com/Paulkit/HKMap/master/json/"
+GDANSK_ZIP_URL = "https://ckan.multimediagdansk.pl/dataset/6a7eb20f-7b5a-478c-a5c6-385ff0c4247d/resource/9ebca2d2-7771-49c3-9321-2165cc61e3a3/download/dzielnice.zip"
+POZNAN_SIP_URL = "https://sip.poznan.pl/sip/api/g2?api_name=jp_osiedla&id_api=135&geom="
+LUBLIN_BASE_URL = "https://raw.githubusercontent.com/KSi3m/dzielnice-lublina-geojson/master/"
 
 
 @dataclass(frozen=True)
@@ -84,6 +90,10 @@ CITY_SPECS: tuple[CityBuildSpec, ...] = (
     CityBuildSpec("budapest_districts", "budapest-districts", (18.90, 47.33, 19.36, 47.63), 23, precision=4, epsilon=0.00018),
     CityBuildSpec("sf_neighborhoods", "sf-neighborhoods", (-122.55, 37.69, -122.34, 37.85), 37, precision=5, epsilon=0.00008),
     CityBuildSpec("olsztyn_districts", "olsztyn-districts", (20.36, 53.71, 20.59, 53.84), 23, precision=5, epsilon=0.00010),
+    CityBuildSpec("gdansk_districts", "gdansk-districts", (18.41, 54.27, 18.96, 54.46), 35, precision=5, epsilon=0.00012),
+    CityBuildSpec("poznan_districts", "poznan-districts", (16.72, 52.28, 17.09, 52.52), 42, precision=5, epsilon=0.00010),
+    CityBuildSpec("lublin_districts", "lublin-districts", (22.42, 51.13, 22.69, 51.31), 27, precision=5, epsilon=0.00010),
+    CityBuildSpec("silesia_cities", "silesia-cities", (18.40, 49.70, 19.55, 50.92), 19, precision=4, epsilon=0.00035),
 )
 SPEC_BY_SCOPE = {spec.scope: spec for spec in CITY_SPECS}
 
@@ -945,8 +955,8 @@ def build_budapest() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return _match_overpass_relations("budapest_v2", q, enriched_districts, SPEC_BY_SCOPE["budapest_districts"], allow_substring=False)
 
 
-def _epsg2178_to_wgs84(x: float, y: float) -> list[float]:
-    """Convert Poland CS2000 zone 7 (EPSG:2178) easting/northing meters to WGS84 [lon, lat]."""
+def _pl2000_to_wgs84(x: float, y: float, lon0_deg: float, fe: float) -> list[float]:
+    """Convert Poland CS2000 zone easting/northing meters to WGS84 [lon, lat]."""
     a = 6378137.0
     f = 1.0 / 298.257222101
     e2 = 2.0 * f - f * f
@@ -954,8 +964,7 @@ def _epsg2178_to_wgs84(x: float, y: float) -> list[float]:
     e6 = e4 * e2
     ep2 = e2 / (1.0 - e2)
     k0 = 0.999923
-    lon0 = math.radians(21.0)
-    fe = 7500000.0
+    lon0 = math.radians(lon0_deg)
 
     m = y / k0
     mu = m / (a * (1.0 - e2 / 4.0 - 3.0 * e4 / 64.0 - 5.0 * e6 / 256.0))
@@ -986,6 +995,16 @@ def _epsg2178_to_wgs84(x: float, y: float) -> list[float]:
         + (5.0 - 2.0 * c1 + 28.0 * t1 - 3.0 * c1 * c1 + 8.0 * ep2 + 24.0 * t1 * t1) * (d**5) / 120.0
     ) / cos_p
     return [math.degrees(lon), math.degrees(lat)]
+
+
+def _epsg2177_to_wgs84(x: float, y: float) -> list[float]:
+    """Convert Poland CS2000 zone 6 (EPSG:2177) easting/northing meters to WGS84 [lon, lat]."""
+    return _pl2000_to_wgs84(x, y, 18.0, 6500000.0)
+
+
+def _epsg2178_to_wgs84(x: float, y: float) -> list[float]:
+    """Convert Poland CS2000 zone 7 (EPSG:2178) easting/northing meters to WGS84 [lon, lat]."""
+    return _pl2000_to_wgs84(x, y, 21.0, 7500000.0)
 
 
 def build_olsztyn() -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -1063,6 +1082,253 @@ def build_sf() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return _finalize_features(spec, canonical, geoms)
 
 
+def _read_dbf_records(dbf_bytes: bytes, encoding: str = "utf-8") -> list[dict[str, str]]:
+    nrec, hdr_len, rec_len = struct.unpack("<IHH", dbf_bytes[4:12])
+    fields: list[tuple[str, int]] = []
+    off = 32
+    while off < hdr_len and dbf_bytes[off] != 0x0D:
+        name = dbf_bytes[off : off + 11].split(b"\x00")[0].decode("ascii", errors="ignore")
+        flen = dbf_bytes[off + 16]
+        fields.append((name, flen))
+        off += 32
+    rows: list[dict[str, str]] = []
+    for i in range(nrec):
+        rec = dbf_bytes[hdr_len + i * rec_len : hdr_len + (i + 1) * rec_len]
+        pos = 1
+        row: dict[str, str] = {}
+        for fn, fl in fields:
+            row[fn] = rec[pos : pos + fl].decode(encoding, errors="replace").strip()
+            pos += fl
+        rows.append(row)
+    return rows
+
+
+def _read_shp_polygons(shp_bytes: bytes, transform_fn) -> list[dict[str, Any]]:
+    geoms: list[dict[str, Any]] = []
+    off = 100
+    while off < len(shp_bytes):
+        _, content_len = struct.unpack(">II", shp_bytes[off : off + 8])
+        off += 8
+        stype = struct.unpack("<I", shp_bytes[off : off + 4])[0]
+        if stype not in (5, 15, 25):
+            raise RuntimeError(f"Unsupported shapefile shape type: {stype}")
+        nparts, npts = struct.unpack("<II", shp_bytes[off + 36 : off + 44])
+        parts = list(struct.unpack(f"<{nparts}I", shp_bytes[off + 44 : off + 44 + 4 * nparts]))
+        pts_start = off + 44 + 4 * nparts
+        pts = [
+            transform_fn(*struct.unpack("<dd", shp_bytes[pts_start + idx * 16 : pts_start + (idx + 1) * 16]))
+            for idx in range(npts)
+        ]
+        off += content_len * 2
+
+        outers: list[list[list[list[float]]]] = []
+        holes: list[list[list[float]]] = []
+        for pidx, start in enumerate(parts):
+            end = parts[pidx + 1] if pidx + 1 < nparts else npts
+            ring = pts[start:end]
+            if len(ring) >= 3 and ring[0] != ring[-1]:
+                ring.append(ring[0])
+            if len(ring) < 4:
+                continue
+            signed_a, _, _ = _ring_signed_area_and_centroid(ring)
+            # In ESRI Shapefiles, CW (signed_a < 0 in lon/lat) is outer boundary and CCW is hole.
+            if signed_a <= 0:
+                outers.append([list(reversed(ring))])
+            else:
+                holes.append(list(reversed(ring)))
+        if not outers and holes:
+            outers = [[list(reversed(r))] for r in holes]
+            holes = []
+        for hole in holes:
+            for poly in outers:
+                if _point_in_ring(hole[0][0], hole[0][1], poly[0]):
+                    poly.append(hole)
+                    break
+        if len(outers) == 1:
+            geoms.append({"type": "Polygon", "coordinates": outers[0]})
+        elif outers:
+            geoms.append({"type": "MultiPolygon", "coordinates": outers})
+        else:
+            raise RuntimeError("Shapefile record produced no valid rings")
+    return geoms
+
+
+def build_gdansk() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    spec = SPEC_BY_SCOPE["gdansk_districts"]
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    zip_path = CACHE_DIR / "gdansk_dzielnice.zip"
+    if not zip_path.is_file() or zip_path.stat().st_size < 1000:
+        req = urllib.request.Request(GDANSK_ZIP_URL, headers={"User-Agent": USER_AGENT})
+        zip_path.write_bytes(urllib.request.urlopen(req, timeout=60).read())
+
+    zf = zipfile.ZipFile(io.BytesIO(zip_path.read_bytes()))
+    cpg = zf.read("Dzielnice.cpg").decode("ascii", errors="ignore").strip() or "utf-8"
+    rows = _read_dbf_records(zf.read("Dzielnice.dbf"), encoding=cpg)
+    geoms = _read_shp_polygons(zf.read("Dzielnice.shp"), _epsg2177_to_wgs84)
+    if len(rows) != len(geoms):
+        raise RuntimeError(f"gdansk_districts: DBF/SHP record mismatch {len(rows)} vs {len(geoms)}")
+
+    alias_map: dict[str, list[str]] = {
+        "Śródmieście": ["City Center", "Old Town", "Stare Miasto"],
+        "VII Dwór": ["7 Dwór", "Siódmy Dwór"],
+        "Orunia–Św. Wojciech–Lipce": ["Orunia", "Święty Wojciech", "Lipce", "Orunia-Święty Wojciech-Lipce"],
+        "Orunia Górna–Gdańsk Południe": ["Orunia Górna", "Gdańsk Południe"],
+        "Krakowiec–Górki Zachodnie": ["Krakowiec", "Górki Zachodnie"],
+        "Piecki–Migowo": ["Morena", "Piecki", "Migowo"],
+        "Ujeścisko–Łostowice": ["Ujeścisko", "Łostowice"],
+        "Żabianka–Wejhera–Jelitkowo–Tysiąclecia": ["Żabianka", "Jelitkowo", "Wejhera", "Tysiąclecia"],
+        "Wyspa Sobieszewska": ["Sobieszewo"],
+    }
+    entries: list[tuple[str, list[str], dict[str, Any]]] = []
+    for row, geom in zip(rows, geoms):
+        name = str(row.get("NAZWA") or "").strip()
+        if not name or fold_text(name) == "zatoka gdanska":
+            continue
+        entries.append((name, alias_map.get(name, []), geom))
+    entries.sort(key=lambda item: fold_text(item[0]))
+    if len(entries) != spec.expected_count:
+        raise RuntimeError(f"gdansk_districts: expected {spec.expected_count}, got {len(entries)}")
+    canonical = [(n, al) for n, al, _ in entries]
+    by_idx = {idx: gm for idx, (_, _, gm) in enumerate(entries)}
+    return _finalize_features(spec, canonical, by_idx)
+
+
+def build_poznan() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    spec = SPEC_BY_SCOPE["poznan_districts"]
+    payload = fetch_cached_json("poznan_jp_osiedla", POZNAN_SIP_URL)
+    alias_map: dict[str, list[str]] = {
+        "Św. Łazarz": ["Łazarz", "Święty Łazarz"],
+        "Stare Miasto": ["Old Town"],
+        "Ostrów Tumski-Śródka-Zawady-Komandoria": ["Ostrów Tumski", "Śródka", "Komandoria", "Zawady"],
+        "Antoninek-Zieliniec-Kobylepole": ["Antoninek", "Kobylepole"],
+        "Starołęka-Minikowo": ["Starołęka", "Minikowo"],
+        "Szczepankowo-Spławie-Krzesinki": ["Szczepankowo", "Spławie", "Krzesinki"],
+        "Krzesiny-Pokrzywno-Garaszewo": ["Krzesiny", "Pokrzywno", "Garaszewo"],
+        "Krzyżowniki-Smochowice": ["Krzyżowniki", "Smochowice"],
+        "Morasko-Radojewo": ["Morasko", "Radojewo"],
+        "Fabianowo-Kotowo": ["Fabianowo", "Kotowo"],
+        "Warszawskie-Pomet-Maltańskie": ["Maltańskie", "Warszawskie", "Pomet"],
+        "Zielony Dębiec": ["Dębiec"],
+    }
+    entries: list[tuple[str, list[str], dict[str, Any]]] = []
+    for feat in payload.get("features") or []:
+        props = feat.get("properties") or {}
+        name = str(props.get("DYMEK") or "").strip()
+        geom = feat.get("geometry") or {}
+        gtype = geom.get("type")
+        raw_polys = [geom["coordinates"]] if gtype == "Polygon" else geom.get("coordinates") or []
+        converted_polys: list[list[list[list[float]]]] = []
+        for poly in raw_polys:
+            rings: list[list[list[float]]] = []
+            for ridx, raw_ring in enumerate(poly):
+                wgs = [_epsg2177_to_wgs84(float(pt[0]), float(pt[1])) for pt in raw_ring]
+                if len(wgs) >= 3 and wgs[0] != wgs[-1]:
+                    wgs.append(wgs[0])
+                if len(wgs) < 4:
+                    continue
+                sa, _, _ = _ring_signed_area_and_centroid(wgs)
+                if ridx == 0 and sa < 0:
+                    wgs = list(reversed(wgs))
+                elif ridx > 0 and sa > 0:
+                    wgs = list(reversed(wgs))
+                rings.append(wgs)
+            if rings:
+                converted_polys.append(rings)
+        if not name or not converted_polys:
+            continue
+        wgs_geom = (
+            {"type": "Polygon", "coordinates": converted_polys[0]}
+            if len(converted_polys) == 1
+            else {"type": "MultiPolygon", "coordinates": converted_polys}
+        )
+        entries.append((name, alias_map.get(name, []), wgs_geom))
+    entries.sort(key=lambda item: fold_text(item[0]))
+    if len(entries) != spec.expected_count:
+        raise RuntimeError(f"poznan_districts: expected {spec.expected_count}, got {len(entries)}")
+    canonical = [(n, al) for n, al, _ in entries]
+    by_idx = {idx: gm for idx, (_, _, gm) in enumerate(entries)}
+    return _finalize_features(spec, canonical, by_idx)
+
+
+def build_lublin() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    spec = SPEC_BY_SCOPE["lublin_districts"]
+    manifest = fetch_cached_json("lublin_manifest", f"{LUBLIN_BASE_URL}dzielnice.json")
+    raw_names = manifest.get("names") or []
+    canonical_display: dict[str, str] = {
+        "środmieście": "Śródmieście",
+        "śródmieście": "Śródmieście",
+        "hajdów-zadębie": "Hajdów-Zadębie",
+        "czechów południowy": "Czechów Południowy",
+        "czechów północny": "Czechów Północny",
+        "czuby południowe": "Czuby Południowe",
+        "czuby północne": "Czuby Północne",
+        "stare miasto": "Stare Miasto",
+        "węglin południowy": "Węglin Południowy",
+        "węglin północny": "Węglin Północny",
+        "za cukrownią": "Za Cukrownią",
+    }
+    alias_map: dict[str, list[str]] = {
+        "Stare Miasto": ["Old Town"],
+        "Śródmieście": ["City Center"],
+        "Hajdów-Zadębie": ["Hajdów", "Zadębie"],
+    }
+    entries: list[tuple[str, list[str], dict[str, Any]]] = []
+    for raw_name in raw_names:
+        slug_file = str(raw_name).strip().lower().replace(" ", "_")
+        display = canonical_display.get(raw_name.lower(), raw_name.title())
+        if display == "Środmieście":
+            display = "Śródmieście"
+        encoded = urllib.parse.quote(f"{slug_file}.geojson")
+        geom = fetch_cached_json(f"lublin_{fold_text(raw_name).replace(' ', '_')}", f"{LUBLIN_BASE_URL}districts/{encoded}")
+        if geom.get("type") not in ("Polygon", "MultiPolygon"):
+            raise RuntimeError(f"lublin_districts: unexpected geometry in {slug_file}: {geom.get('type')}")
+        entries.append((display, alias_map.get(display, []), {"type": geom["type"], "coordinates": geom["coordinates"]}))
+    entries.sort(key=lambda item: fold_text(item[0]))
+    if len(entries) != spec.expected_count:
+        raise RuntimeError(f"lublin_districts: expected {spec.expected_count}, got {len(entries)}")
+    canonical = [(n, al) for n, al, _ in entries]
+    by_idx = {idx: gm for idx, (_, _, gm) in enumerate(entries)}
+    return _finalize_features(spec, canonical, by_idx)
+
+
+def build_silesia_cities() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    spec = SPEC_BY_SCOPE["silesia_cities"]
+    src_path = REPO_ROOT / "client" / "public" / "powiaty-min.geojson"
+    payload = json.loads(src_path.read_text(encoding="utf-8"))
+    city_aliases: dict[str, list[str]] = {
+        "Bielsko-Biała": ["Bielsko"],
+        "Bytom": [],
+        "Chorzów": [],
+        "Częstochowa": [],
+        "Dąbrowa Górnicza": ["Dąbrowa"],
+        "Gliwice": [],
+        "Jastrzębie-Zdrój": ["Jastrzębie"],
+        "Jaworzno": [],
+        "Katowice": [],
+        "Mysłowice": [],
+        "Piekary Śląskie": ["Piekary"],
+        "Ruda Śląska": ["Ruda"],
+        "Rybnik": [],
+        "Siemianowice Śląskie": ["Siemianowice"],
+        "Sosnowiec": [],
+        "Świętochłowice": [],
+        "Tychy": [],
+        "Zabrze": [],
+        "Żory": [],
+    }
+    entries: list[tuple[str, list[str], dict[str, Any]]] = []
+    for feat in payload.get("features") or []:
+        name = str((feat.get("properties") or {}).get("nazwa") or "").strip()
+        if name in city_aliases:
+            entries.append((name, city_aliases[name], feat["geometry"]))
+    entries.sort(key=lambda item: fold_text(item[0]))
+    if len(entries) != spec.expected_count:
+        raise RuntimeError(f"silesia_cities: expected {spec.expected_count}, got {len(entries)}")
+    canonical = [(n, al) for n, al, _ in entries]
+    by_idx = {idx: gm for idx, (_, _, gm) in enumerate(entries)}
+    return _finalize_features(spec, canonical, by_idx)
+
+
 BUILDERS = {
     "warsaw_districts": build_warsaw,
     "krakow_districts": build_krakow,
@@ -1080,6 +1346,10 @@ BUILDERS = {
     "budapest_districts": build_budapest,
     "sf_neighborhoods": build_sf,
     "olsztyn_districts": build_olsztyn,
+    "gdansk_districts": build_gdansk,
+    "poznan_districts": build_poznan,
+    "lublin_districts": build_lublin,
+    "silesia_cities": build_silesia_cities,
 }
 
 

@@ -1,0 +1,361 @@
+{
+  "scope": "romania_counties",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Alba",
+      "aliases": [],
+      "latitude": 46.17272,
+      "longitude": 23.48596
+    },
+    {
+      "id": 2,
+      "name": "Arad",
+      "aliases": [],
+      "latitude": 46.27281,
+      "longitude": 21.7568
+    },
+    {
+      "id": 3,
+      "name": "Argeș",
+      "aliases": [
+        "Arges"
+      ],
+      "latitude": 45.04351,
+      "longitude": 24.886
+    },
+    {
+      "id": 4,
+      "name": "Bacău",
+      "aliases": [
+        "Bacau"
+      ],
+      "latitude": 46.42227,
+      "longitude": 26.77249
+    },
+    {
+      "id": 5,
+      "name": "Bihor",
+      "aliases": [],
+      "latitude": 46.94077,
+      "longitude": 22.20985
+    },
+    {
+      "id": 6,
+      "name": "Bistrița-Năsăud",
+      "aliases": [
+        "Bistrita-Nasaud",
+        "Bistrita"
+      ],
+      "latitude": 47.23651,
+      "longitude": 24.52015
+    },
+    {
+      "id": 7,
+      "name": "Botoșani",
+      "aliases": [
+        "Botosani"
+      ],
+      "latitude": 47.85963,
+      "longitude": 26.76099
+    },
+    {
+      "id": 8,
+      "name": "Brăila",
+      "aliases": [
+        "Braila",
+        "Braiła"
+      ],
+      "latitude": 45.08777,
+      "longitude": 27.67095
+    },
+    {
+      "id": 9,
+      "name": "Brașov",
+      "aliases": [
+        "Brasov",
+        "Braszów"
+      ],
+      "latitude": 45.76518,
+      "longitude": 25.30101
+    },
+    {
+      "id": 10,
+      "name": "Bucharest",
+      "aliases": [
+        "Bucuresti",
+        "București",
+        "Bukareszt"
+      ],
+      "latitude": 44.44247,
+      "longitude": 26.08651
+    },
+    {
+      "id": 11,
+      "name": "Buzău",
+      "aliases": [
+        "Buzau"
+      ],
+      "latitude": 45.24544,
+      "longitude": 26.74808
+    },
+    {
+      "id": 12,
+      "name": "Călărași",
+      "aliases": [
+        "Calarasi"
+      ],
+      "latitude": 44.31301,
+      "longitude": 27.01761
+    },
+    {
+      "id": 13,
+      "name": "Caraș-Severin",
+      "aliases": [
+        "Caras-Severin"
+      ],
+      "latitude": 45.15046,
+      "longitude": 22.04006
+    },
+    {
+      "id": 14,
+      "name": "Cluj",
+      "aliases": [
+        "Kluż"
+      ],
+      "latitude": 46.81216,
+      "longitude": 23.53387
+    },
+    {
+      "id": 15,
+      "name": "Constanța",
+      "aliases": [
+        "Constanta",
+        "Konstanca"
+      ],
+      "latitude": 44.24524,
+      "longitude": 28.24824
+    },
+    {
+      "id": 16,
+      "name": "Covasna",
+      "aliases": [],
+      "latitude": 45.93797,
+      "longitude": 25.99004
+    },
+    {
+      "id": 17,
+      "name": "Dâmbovița",
+      "aliases": [
+        "Dambovita"
+      ],
+      "latitude": 44.8642,
+      "longitude": 25.49624
+    },
+    {
+      "id": 18,
+      "name": "Dolj",
+      "aliases": [],
+      "latitude": 44.14055,
+      "longitude": 23.61211
+    },
+    {
+      "id": 19,
+      "name": "Galați",
+      "aliases": [
+        "Galati",
+        "Gałacz"
+      ],
+      "latitude": 45.79181,
+      "longitude": 27.75696
+    },
+    {
+      "id": 20,
+      "name": "Giurgiu",
+      "aliases": [],
+      "latitude": 44.14443,
+      "longitude": 25.88023
+    },
+    {
+      "id": 21,
+      "name": "Gorj",
+      "aliases": [],
+      "latitude": 45.00344,
+      "longitude": 23.32124
+    },
+    {
+      "id": 22,
+      "name": "Harghita",
+      "aliases": [],
+      "latitude": 46.54891,
+      "longitude": 25.55594
+    },
+    {
+      "id": 23,
+      "name": "Hunedoara",
+      "aliases": [],
+      "latitude": 45.75332,
+      "longitude": 22.93693
+    },
+    {
+      "id": 24,
+      "name": "Ialomița",
+      "aliases": [
+        "Ialomita"
+      ],
+      "latitude": 44.62751,
+      "longitude": 27.2537
+    },
+    {
+      "id": 25,
+      "name": "Iași",
+      "aliases": [
+        "Iasi",
+        "Jassy"
+      ],
+      "latitude": 47.19879,
+      "longitude": 27.28362
+    },
+    {
+      "id": 26,
+      "name": "Ilfov",
+      "aliases": [],
+      "latitude": 44.52162,
+      "longitude": 26.14585
+    },
+    {
+      "id": 27,
+      "name": "Maramureș",
+      "aliases": [
+        "Maramures",
+        "Marmarosz"
+      ],
+      "latitude": 47.6702,
+      "longitude": 23.97903
+    },
+    {
+      "id": 28,
+      "name": "Mehedinți",
+      "aliases": [
+        "Mehedinti"
+      ],
+      "latitude": 44.58793,
+      "longitude": 22.78438
+    },
+    {
+      "id": 29,
+      "name": "Mureș",
+      "aliases": [
+        "Mures"
+      ],
+      "latitude": 46.60948,
+      "longitude": 24.69578
+    },
+    {
+      "id": 30,
+      "name": "Neamț",
+      "aliases": [
+        "Neamt"
+      ],
+      "latitude": 46.96906,
+      "longitude": 26.37159
+    },
+    {
+      "id": 31,
+      "name": "Olt",
+      "aliases": [],
+      "latitude": 44.27082,
+      "longitude": 24.43881
+    },
+    {
+      "id": 32,
+      "name": "Prahova",
+      "aliases": [],
+      "latitude": 45.11619,
+      "longitude": 26.01531
+    },
+    {
+      "id": 33,
+      "name": "Sălaj",
+      "aliases": [
+        "Salaj"
+      ],
+      "latitude": 47.18389,
+      "longitude": 23.10316
+    },
+    {
+      "id": 34,
+      "name": "Satu Mare",
+      "aliases": [],
+      "latitude": 47.70611,
+      "longitude": 22.89766
+    },
+    {
+      "id": 35,
+      "name": "Sibiu",
+      "aliases": [
+        "Sybin"
+      ],
+      "latitude": 45.85869,
+      "longitude": 24.24252
+    },
+    {
+      "id": 36,
+      "name": "Suceava",
+      "aliases": [
+        "Suczawa"
+      ],
+      "latitude": 47.55265,
+      "longitude": 25.74805
+    },
+    {
+      "id": 37,
+      "name": "Teleorman",
+      "aliases": [],
+      "latitude": 44.02741,
+      "longitude": 25.1964
+    },
+    {
+      "id": 38,
+      "name": "Timiș",
+      "aliases": [
+        "Timis",
+        "Temesz"
+      ],
+      "latitude": 45.74307,
+      "longitude": 21.375
+    },
+    {
+      "id": 39,
+      "name": "Tulcea",
+      "aliases": [
+        "Tulcza"
+      ],
+      "latitude": 45.04763,
+      "longitude": 28.86003
+    },
+    {
+      "id": 40,
+      "name": "Vâlcea",
+      "aliases": [
+        "Valcea"
+      ],
+      "latitude": 45.09575,
+      "longitude": 24.10842
+    },
+    {
+      "id": 41,
+      "name": "Vaslui",
+      "aliases": [],
+      "latitude": 46.52701,
+      "longitude": 27.7692
+    },
+    {
+      "id": 42,
+      "name": "Vrancea",
+      "aliases": [],
+      "latitude": 45.78783,
+      "longitude": 26.97851
+    }
+  ]
+}
