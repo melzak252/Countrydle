@@ -99,6 +99,13 @@ CREATE TABLE IF NOT EXISTS country_hemispheres (
     FOREIGN KEY (country_id) REFERENCES countries(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS country_cultural_groups (
+    country_id INTEGER NOT NULL,
+    group_name TEXT NOT NULL,
+    PRIMARY KEY (country_id, group_name),
+    FOREIGN KEY (country_id) REFERENCES countries(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS country_fact_provenance (
     country_id INTEGER NOT NULL REFERENCES countries(id) ON DELETE CASCADE,
     relation TEXT NOT NULL,
@@ -115,3 +122,4 @@ CREATE INDEX IF NOT EXISTS idx_borders_country ON country_borders(border_country
 CREATE INDEX IF NOT EXISTS idx_water_body ON country_water_access(water_body);
 CREATE INDEX IF NOT EXISTS idx_memberships_org ON country_memberships(organization);
 CREATE INDEX IF NOT EXISTS idx_country_hemispheres ON country_hemispheres(hemisphere);
+CREATE INDEX IF NOT EXISTS idx_country_cultural_groups ON country_cultural_groups(group_name);

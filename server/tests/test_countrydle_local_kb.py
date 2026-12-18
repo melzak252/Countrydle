@@ -516,18 +516,21 @@ def test_unsupported_slavic_country_question_falls_back_without_api_key(monkeypa
     monkeypatch.setattr(local_planner, "load_dotenv_if_present", lambda: None)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
-    plan = local_planner.analyze_question_for_local_plan("Czy to państwo jest państwem słowiańskim?")
+    slavic_plan = local_planner.analyze_question_for_local_plan("Czy to państwo jest państwem słowiańskim?")
+    assert slavic_plan.valid is True
+    assert slavic_plan.supported is True
+    assert slavic_plan.plan == contains_plan("cultural_group", "Slavic")
 
-    assert plan.valid is True
-    assert plan.supported is False
-    assert plan.plan is None
-    assert "GEMINI_API_KEY" in plan.fallback_reason
+    fallback_plan = local_planner.analyze_question_for_local_plan("Does this country belong to the Germanic cultural sphere?")
+    assert fallback_plan.valid is True
+    assert fallback_plan.supported is False
+    assert fallback_plan.plan is None
+    assert "GEMINI_API_KEY" in fallback_plan.fallback_reason
 
 
 def test_slavic_country_is_not_accidentally_a_supported_local_relation():
     unsupported_relations = {
         "slavic_country",
-        "cultural_group",
         "ethnolinguistic_group",
         "language_family",
         "ethnicity",

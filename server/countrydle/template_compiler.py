@@ -61,10 +61,22 @@ AREAS = {
     "Northern Europe": ("Northern Europe", "northern part of europe", "north part of europe", "north of europe"),
     "Southern Europe": ("Southern Europe", "southern part of europe", "south part of europe", "south of europe"),
     "Scandinavia": ("Scandinavia",),
+    "Nordic countries": ("Nordic countries", "the Nordic countries", "Nordics", "the Nordics"),
     "Iberia": ("Iberia", "Iberian Peninsula"),
     "Middle East": ("Middle East", "the Middle East", "Mid East", "Mideast", "Middle-East"),
     "Arabian Peninsula": ("Arabian Peninsula", "the Arabian Peninsula"),
     "Indochina": ("Indochina",),
+    "Benelux": ("Benelux",),
+    "Caucasus": ("Caucasus", "the Caucasus", "South Caucasus"),
+    "British Isles": ("British Isles", "the British Isles"),
+    "Polynesia": ("Polynesia",),
+    "Melanesia": ("Melanesia",),
+    "Micronesia": ("Micronesia",),
+    "Latin America": ("Latin America",),
+    "Sub-Saharan Africa": ("Sub-Saharan Africa", "Sub Saharan Africa", "Subsaharan Africa"),
+    "Visegrad Group": ("Visegrad Group", "the Visegrad Group", "Visegrad Four", "Visegrad", "V4"),
+    "GCC": ("GCC", "Gulf Cooperation Council", "the Gulf Cooperation Council", "Gulf states", "the Gulf states", "Persian Gulf states"),
+    "DACH": ("DACH", "DACH region", "the DACH region"),
     "Central Asia": ("Central Asia", "central part of asia", "middle part of asia"),
     "Southeast Asia": ("Southeast Asia", "South East Asia", "South-East Asia", "South-Eastern Asia", "South Eastern Asia", "Southeastern Asia", "southeastern part of asia", "south eastern part of asia"),
     "South Asia": ("South Asia", "Southern Asia", "southern part of asia", "south part of asia", "south of asia"),
@@ -112,7 +124,7 @@ WATERS = {
 _COUNTRY_NAMES = "Afghanistan|Albania|Algeria|Andorra|Angola|Antigua and Barbuda|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belarus|Belgium|Belize|Benin|Bhutan|Bolivia|Bosnia and Herzegovina|Botswana|Brazil|Brunei|Bulgaria|Burkina Faso|Burundi|Cambodia|Cameroon|Canada|Cape Verde|Central African Republic|Chad|Chile|China|Colombia|Comoros|Costa Rica|Croatia|Cuba|Cyprus|Czech Republic|Democratic Republic of the Congo|Denmark|Djibouti|Dominica|Dominican Republic|East Timor|Ecuador|Egypt|El Salvador|Equatorial Guinea|Eritrea|Estonia|Eswatini|Ethiopia|Federated States of Micronesia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Grenada|Guatemala|Guinea|Guinea-Bissau|Guyana|Haiti|Honduras|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Ivory Coast|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kiribati|Kosovo|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Liechtenstein|Lithuania|Luxembourg|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Marshall Islands|Mauritania|Mauritius|Mexico|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nauru|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Korea|North Macedonia|Norway|Oman|Pakistan|Palau|Palestine|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Republic of the Congo|Romania|Russia|Rwanda|Saint Kitts and Nevis|Saint Lucia|Saint Vincent and the Grenadines|Samoa|San Marino|Saudi Arabia|Senegal|Serbia|Seychelles|Sierra Leone|Singapore|Slovakia|Slovenia|Solomon Islands|Somalia|South Africa|South Korea|South Sudan|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|São Tomé and Príncipe|Taiwan|Tajikistan|Tanzania|Thailand|Togo|Tonga|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Tuvalu|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Vanuatu|Vatican City|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe".split("|")
 from countrydle.local_answering import (
     POLISH_COUNTRY_ALIASES, COUNTRY_NAME_SYNONYMS,
-    CONTINENT_ALIASES, SUBREGION_ALIASES, REGION_ALIASES,
+    CONTINENT_ALIASES, CULTURAL_GROUP_ALIASES, SUBREGION_ALIASES, REGION_ALIASES,
 )
 
 _CANONICAL_COUNTRIES = {_norm(name): name for name in _COUNTRY_NAMES}
@@ -274,6 +286,9 @@ _POLISH_BARE_ENTITIES = frozenset(
         "Bałkany", "Kraje Bałtyckie", "Europa Środkowa", "Europa Wschodnia",
         "Europa Zachodnia", "Europa Północna", "Europa Południowa", "Skandynawia",
         "Półwysep Iberyjski", "Bliski Wschód", "Półwysep Arabski", "Indochiny",
+        "Kraje nordyckie", "Ameryka Łacińska", "Afryka Subsaharyjska",
+        "Grupa Wyszehradzka", "Kaukaz", "Polinezja", "Melanezja", "Mikronezja",
+        "Beneluks", "Wyspy Brytyjskie",
     )
 )
 
@@ -527,6 +542,152 @@ def _bind_named_country_subject(question: str | None) -> str | None:
     return question[:start] + "the country" + rest
 
 
+_LANGUAGE_FAMILIES: dict[str, tuple[str, ...]] = {
+    "Romance": ("Catalan", "French", "Italian", "Latin", "Portuguese", "Romanian", "Romansh", "Spanish"),
+    "Germanic": (
+        "Afrikaans", "Danish", "Dutch", "English", "German", "Icelandic",
+        "Luxembourgish", "Norwegian", "Norwegian Bokmål", "Norwegian Nynorsk",
+        "Swedish", "Swiss German",
+    ),
+    "Slavic": (
+        "Belarusian", "Bosnian", "Bulgarian", "Croatian", "Czech", "Macedonian",
+        "Montenegrin", "Polish", "Russian", "Serbian", "Slovak", "Slovene", "Ukrainian",
+    ),
+}
+
+_ENGLISH_AREA_ADJECTIVES: dict[str, str] = {
+    "nordic": "Nordic countries",
+    "scandinavian": "Scandinavia",
+    "balkan": "Balkans",
+    "baltic": "Baltic states",
+    "iberian": "Iberia",
+    "caribbean": "Caribbean",
+    "latin american": "Latin America",
+    "sub saharan": "Sub-Saharan Africa",
+    "sub-saharan": "Sub-Saharan Africa",
+    "subsaharan": "Sub-Saharan Africa",
+    "sub saharan african": "Sub-Saharan Africa",
+    "sub-saharan african": "Sub-Saharan Africa",
+    "middle eastern": "Middle East",
+    "central american": "Central America",
+    "central european": "Central Europe",
+    "eastern european": "Eastern Europe",
+    "western european": "Western Europe",
+    "northern european": "Northern Europe",
+    "southern european": "Southern Europe",
+    "southeast asian": "Southeast Asia",
+    "south asian": "South Asia",
+    "east asian": "East Asia",
+    "central asian": "Central Asia",
+    "west asian": "Western Asia",
+    "north african": "Northern Africa",
+    "west african": "Western Africa",
+    "east african": "Eastern Africa",
+    "southern african": "Southern Africa",
+    "central african": "Middle Africa",
+    "polynesian": "Polynesia",
+    "melanesian": "Melanesia",
+    "micronesian": "Micronesia",
+    "caucasian": "Caucasus",
+    "benelux": "Benelux",
+    "visegrad": "Visegrad Group",
+    "v4": "Visegrad Group",
+    "gcc": "GCC",
+    "gulf": "GCC",
+    "dach": "DACH",
+}
+
+_ENGLISH_CULTURAL_GROUP_ADJECTIVES: dict[str, str] = {
+    "slavic": "Slavic",
+    "arab": "Arab",
+    "arabic": "Arab",
+    "turkic": "Turkic",
+}
+
+_COMPOUND_OR_NEGATED_EN = re.compile(
+    r"\b(?:and|or|not|never|neither|nor|but|except|without)\b"
+)
+
+
+def _language_family_nodes(family: str) -> list[dict]:
+    langs = _LANGUAGE_FAMILIES[family]
+    return [_node("contains", "official_language", lang) for lang in langs] + [
+        {"operator": "or", "args": list(range(len(langs)))}
+    ]
+
+
+def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] | None:
+    """Compile well-defined country groups, regional adjectives, post-Soviet, and language families."""
+    if _COMPOUND_OR_NEGATED_EN.search(q):
+        return None
+    normalized_q = re.sub(r"\s+", " ", q).strip()
+
+    # 1. Post-Soviet / Former USSR
+    if re.fullmatch(
+        r"(?:(?:is|was) (?:it|the country|this country) (?:a )?)?"
+        r"(?:post[- ]?soviet|former soviet|ex[- ]?soviet)(?: country| state| nation| republic)?",
+        normalized_q,
+    ):
+        return [_node("contains", "historical_union", "USSR")], "Was the country part of the USSR?"
+
+    # 2. Language-family questions (checked BEFORE cultural groups so "Slavic speaking" -> official_language)
+    lang_fam_patterns = (
+        r"(?:does (?:it|the country|this country)|do they) speak (?:a |an )?(?P<fam>romance|germanic|slavic) language",
+        r"is (?:the |an )?official language (?:of (?:it|the country|this country) )?(?:a |an )?(?P<fam>romance|germanic|slavic)(?: language)?",
+        r"is (?:it|the country|this country) (?:a |an )?(?P<fam>romance|germanic|slavic)[- ]?speaking(?: country| nation| state)?",
+        r"does (?:it|the country|this country) have (?:a |an )?(?P<fam>romance|germanic|slavic)(?: official)? language",
+    )
+    for pat in lang_fam_patterns:
+        m_fam = re.fullmatch(pat, normalized_q)
+        if m_fam is not None:
+            fam = m_fam.group("fam").capitalize()
+            return _language_family_nodes(fam), f"Does the country have an official {fam} language?"
+
+    # 3. Cultural groups (explicitly only Slavic, Arab, Turkic; Germanic stays fallback)
+    m_cg = re.fullmatch(
+        r"(?:(?:is (?:it|the country|this country) )?"
+        r"(?:(?:a |an )?(?P<cg>slavic|arab|arabic|turkic)(?: country| nation| state)?|"
+        r"(?:in |part of |(?:a )?member of )?(?:the )?(?P<cg2>arab world|arab league|slavic world|turkic world))|"
+        r"does (?:it|the country|this country) belong to (?:the )?(?P<cg3>arab world|arab league|slavic world|turkic world))",
+        normalized_q,
+    )
+    if m_cg is not None:
+        raw_cg = m_cg.group("cg") or m_cg.group("cg2") or m_cg.group("cg3")
+        group = (
+            _ENGLISH_CULTURAL_GROUP_ADJECTIVES.get(raw_cg)
+            or CULTURAL_GROUP_ALIASES.get(raw_cg)
+        )
+        if group is not None:
+            article = "an" if group == "Arab" else "a"
+            return [_node("contains", "cultural_group", group)], f"Is the country {article} {group} country?"
+
+    # 4. Geographic-area adjective forms ("Is it a Nordic/Balkan/Latin American country?")
+    m_adj = re.fullmatch(
+        r"(?:is (?:it|the country|this country) )?(?:a |an )?"
+        r"(?P<adj>[a-z-]+(?: [a-z-]+){0,2}?)(?: country| nation| state| republic)?",
+        normalized_q,
+    )
+    if m_adj is not None:
+        area = _ENGLISH_AREA_ADJECTIVES.get(m_adj.group("adj"))
+        if area is not None:
+            return [_node("contains", "geographic_area", area)], f"Is the country in {area}?"
+
+    # 5. Membership / location in geographic_area ("Is it part of the Visegrad Group / GCC / DACH / Latin America?")
+    m_in_area = re.fullmatch(
+        r"(?:is (?:it|the country|this country) (?:located )?"
+        r"(?:in|part of|a member of|a country in|one of)|does (?:it|the country|this country) belong to) "
+        r"(?:the )?(?P<area>[a-z0-9 -]+)",
+        normalized_q,
+    )
+    if m_in_area is not None:
+        area_key = _norm(m_in_area.group("area"))
+        area = _ENTITY_AREAS.get(area_key)
+        if area is not None:
+            return [_node("contains", "geographic_area", area)], f"Is the country in {area}?"
+
+    return None
+
+
 def compile_template_plan(
     question: str, *, english_only: bool = False,
 ) -> tuple[list[dict], str] | None:
@@ -569,6 +730,9 @@ def compile_template_plan(
         return numeric
     if re.fullmatch(r"is (?:it|the country|this country) land[- ]?locked", q):
         return [_node("exists", "marine_access"), {"operator": "not", "args": [0]}], "Is the country landlocked?"
+    group_or_family = _compile_english_group_or_family_question(q)
+    if group_or_family is not None:
+        return group_or_family
     if _UNHANDLED_ENGLISH.search(q):
         return None
     comparison = re.fullmatch(
@@ -734,6 +898,8 @@ _POLISH_BASE_REGIONS = {
     "Kraj bałtycki": "Baltic states",
     "Kraje bałtyckie": "Baltic states",
     "Skandynawia": "Scandinavia",
+    "Kraje nordyckie": "Nordic countries",
+    "Kraj nordycki": "Nordic countries",
     "Półwysep Iberyjski": "Iberia",
     "Iberia": "Iberia",
     "Bliski Wschód": "Middle East",
@@ -741,6 +907,18 @@ _POLISH_BASE_REGIONS = {
     "Indochiny": "Indochina",
     "Ameryka Środkowa": "Central America",
     "Karaiby": "Caribbean",
+    "Ameryka Łacińska": "Latin America",
+    "Afryka Subsaharyjska": "Sub-Saharan Africa",
+    "Grupa Wyszehradzka": "Visegrad Group",
+    "Kaukaz": "Caucasus",
+    "Beneluks": "Benelux",
+    "Benelux": "Benelux",
+    "Wyspy Brytyjskie": "British Isles",
+    "Polinezja": "Polynesia",
+    "Melanezja": "Melanesia",
+    "Mikronezja": "Micronesia",
+    "Państwa Zatoki Perskiej": "GCC",
+    "Kraje Zatoki Perskiej": "GCC",
     "Maghreb": "Maghreb",
     "Sahel": "Sahel",
     "Róg Afryki": "Horn of Africa",
@@ -1348,6 +1526,125 @@ def _match_polish_canonical_skeletons(
     return None
 
 
+def _compile_polish_group_or_family_question(norm_q: str) -> tuple[list[dict], str] | None:
+    """Compile Polish group, regional adjective, post-Soviet, and language-family questions."""
+    clause = norm_q.rstrip(" ?!.")
+    if re.search(r"\b(?:nie|lub|albo|ani)\b", clause):
+        return None
+    subj = r"(?:(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:jest |to |byl |bylo |byla )?(?:jednym z )?)"
+
+    # 1. Post-Soviet / Former USSR
+    if re.fullmatch(
+        rf"{subj}(?:(?:kraj\w*|panstw\w*|republik\w*) )?(?:poradzieck\w*|postsowieck\w*|byl\w* (?:republik\w* )?(?:radzieck\w*|zsrr|sowieck\w*))",
+        clause,
+    ):
+        return [_node("contains", "historical_union", "USSR")], "Was the country part of the USSR?"
+
+    # 2. Polish language-family questions (checked BEFORE cultural groups)
+    _pl_family_roots = {
+        "romans": "Romance",
+        "germans": "Germanic",
+        "slowians": "Slavic",
+    }
+    m_pl_lang_adj = re.fullmatch(
+        r"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:jest |to )?(?:kraj\w*|panstw\w*)? ?"
+        r"(?P<fam>romans|germans|slowians)kojezyczn\w*",
+        clause,
+    )
+    if m_pl_lang_adj:
+        fam = _pl_family_roots[m_pl_lang_adj.group("fam")]
+        return _language_family_nodes(fam), f"Does the country have an official {fam} language?"
+
+    if re.search(r"\b(?:jezyk\w*|mowi\w*)\b", clause):
+        m_pl_fam = re.fullmatch(
+            r"(?:czy )?(?:(?:w )?(?:tym |danym )?(?:kraju|panstwie) )?"
+            r"(?:(?:ten |to )?(?:kraj|panstwo) )?"
+            r"(?:(?:ma|posiada|uzywa|mowi|mowi sie|jest|to|ma jako|za) )*"
+            r"(?:(?:oficjaln\w*|urzedow\w*|glown\w*) )*"
+            r"(?:(?:jako |z )?jezyk\w*(?: urzedow\w*| oficjaln\w*)? )*"
+            r"(?:(?:jest|to|byl\w*|ma|posiada|sie) )*"
+            r"(?:jezyk\w* )*"
+            r"(?:po )?(?P<fam>romans|germans|slowians)k\w*"
+            r"(?: (?:jezyk\w*(?: urzedow\w*| oficjaln\w*)?))?",
+            clause,
+        )
+        if m_pl_fam:
+            fam = _pl_family_roots[m_pl_fam.group("fam")]
+            return _language_family_nodes(fam), f"Does the country have an official {fam} language?"
+
+    # 3. Cultural groups (Slavic, Arab, Turkic ONLY; Germanic stays fallback)
+    if re.fullmatch(
+        rf"{subj}(?:kraj\w* |panstw\w* )?slowiansk\w*|czy to slowiansk\w* (?:kraj|panstwo)",
+        clause,
+    ):
+        return [_node("contains", "cultural_group", "Slavic")], "Is the country a Slavic country?"
+    if re.fullmatch(
+        rf"{subj}(?:kraj\w* |panstw\w* )?arabsk\w*|(?:czy )?(?:(?:ten )?kraj )?(?:nalezy|zalicz\w*) do (?:swiata arabskiego|ligi panstw arabskich)",
+        clause,
+    ):
+        return [_node("contains", "cultural_group", "Arab")], "Is the country an Arab country?"
+    if re.fullmatch(
+        rf"{subj}(?:kraj\w* |panstw\w* )?tureckojezyczn\w*|czy (?:ten |to )?(?:kraj|panstwo) nalezy do panstw tureckich",
+        clause,
+    ):
+        return [_node("contains", "cultural_group", "Turkic")], "Is the country a Turkic country?"
+
+    # 4. Geographic-area adjective & explicit membership forms
+    pl_area_adj_patterns = (
+        (r"nordyck\w*", "Nordic countries"),
+        (r"skandynawsk\w*", "Scandinavia"),
+        (r"balkansk\w*", "Balkans"),
+        (r"baltyck\w*", "Baltic states"),
+        (r"iberyjsk\w*", "Iberia"),
+        (r"latynoamerykansk\w*", "Latin America"),
+        (r"subsaharyjsk\w*", "Sub-Saharan Africa"),
+        (r"kaukask\w*", "Caucasus"),
+        (r"polinezyjsk\w*", "Polynesia"),
+        (r"melanezyjsk\w*", "Melanesia"),
+        (r"mikronezyjsk\w*", "Micronesia"),
+        (r"(?:grupy |grupie |grupa )?wyszehradzk\w*", "Visegrad Group"),
+    )
+    for stem_pat, canonical_area in pl_area_adj_patterns:
+        if re.fullmatch(
+            rf"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:jest |to |nalezy do )?"
+            rf"(?:kraj\w* |panstw\w* )?{stem_pat}",
+            clause,
+        ):
+            return [_node("contains", "geographic_area", canonical_area)], f"Is the country in {canonical_area}?"
+
+    if re.fullmatch(
+        r"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:jest |nalezy do |wchodzi w sklad |to )?"
+        r"(?:kraj\w* |panstw\w* |grupy )?(?:v4|wyszehradzkiej)",
+        clause,
+    ):
+        return [_node("contains", "geographic_area", "Visegrad Group")], "Is the country in Visegrad Group?"
+    if re.fullmatch(
+        r"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:jest |nalezy do |wchodzi w sklad |lezy )?"
+        r"(?:kraj\w* |panstw\w* )?(?:gcc|zatoki perskiej|rady wspolpracy zatoki perskiej)",
+        clause,
+    ):
+        return [_node("contains", "geographic_area", "GCC")], "Is the country in GCC?"
+    if re.fullmatch(
+        r"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:jest |nalezy do |wchodzi w sklad |lezy w )?"
+        r"(?:kraj\w* |panstw\w* |region\w* )?dach",
+        clause,
+    ):
+        return [_node("contains", "geographic_area", "DACH")], "Is the country in DACH?"
+    if re.fullmatch(
+        r"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:lezy |jest |znajduje sie )?"
+        r"(?:w |z )?(?:ameryce lacinskiej|ameryki lacinskiej)|(?:czy )?to kraj ameryki lacinskiej",
+        clause,
+    ):
+        return [_node("contains", "geographic_area", "Latin America")], "Is the country in Latin America?"
+    if re.fullmatch(
+        r"(?:czy )?(?:(?:ten |to )?(?:kraj|panstwo) )?(?:lezy |jest |znajduje sie )?"
+        r"(?:w |z )?(?:afryce subsaharyjskiej|afryki subsaharyjskiej)|(?:czy )?to kraj afryki subsaharyjskiej",
+        clause,
+    ):
+        return [_node("contains", "geographic_area", "Sub-Saharan Africa")], "Is the country in Sub-Saharan Africa?"
+    return None
+
+
 def _compile_polish_template_plan(question: str) -> tuple[list[dict], str] | None:
     """Compile Polish natural language questions via whole-sentence canonical skeletons."""
     if not isinstance(question, str) or not question.strip():
@@ -1407,6 +1704,10 @@ def _compile_polish_template_plan(question: str) -> tuple[list[dict], str] | Non
             op = "contains_text"
             desc = f"Does the country name contain “{val}”?"
         return [_node(op, "name", val)], desc
+
+    pl_group = _compile_polish_group_or_family_question(norm_q)
+    if pl_group is not None:
+        return pl_group
 
     # Step 3b: Check match_slot_template
     from slot_template_engine import match_slot_template

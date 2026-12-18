@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 
 from countrydle.answering.aliases import (
+    CULTURAL_GROUP_ALIASES,
     CURRENCY_ALIASES,
     FLAG_COLOR_ALIASES,
     FLAG_SYMBOL_ALIASES,
@@ -39,7 +40,12 @@ def _known_normalized_values(
     cache_key = (-1, f"__vocab__{table}_{column}")
     if list_cache is not None and cache_key in list_cache:
         return frozenset(list_cache[cache_key])
-    rows = conn.execute(f"SELECT DISTINCT {column} FROM {table}").fetchall()
+    try:
+        rows = conn.execute(f"SELECT DISTINCT {column} FROM {table}").fetchall()
+    except sqlite3.OperationalError as exc:
+        if "no such table" in str(exc).lower():
+            return frozenset()
+        raise
     values = frozenset(normalize_value(row[0]) for row in rows if row[0] is not None)
     if list_cache is not None:
         list_cache[cache_key] = list(values)
@@ -174,11 +180,15 @@ def evaluate_plan_node(
             if not isinstance(left, list) or isinstance(right, (list, dict, bool)):
                 return None
             right_norm = normalize_value(right)
-            if relation == "historical_union" and not conn.execute(
-                "SELECT 1 FROM country_historical_unions WHERE union_name = ? COLLATE NOCASE LIMIT 1",
-                (right,),
-            ).fetchone():
-                return None
+            if relation == "historical_union":
+                if right_norm in {"post-soviet", "post soviet", "former soviet union", "former soviet", "poradziecki", "postsowiecki"}:
+                    right = "USSR"
+                    right_norm = normalize_value(right)
+                if not conn.execute(
+                    "SELECT 1 FROM country_historical_unions WHERE union_name = ? COLLATE NOCASE LIMIT 1",
+                    (right,),
+                ).fetchone():
+                    return None
             if relation == "borders_country":
                 resolved = find_country(conn, right)
                 if resolved is None:
@@ -211,6 +221,13 @@ def evaluate_plan_node(
                 canonical = FLAG_COLOR_ALIASES.get(right_norm, right_norm)
                 target_norm = normalize_value(canonical)
                 known = _known_normalized_values(conn, "country_flag_colors", "color", list_cache)
+                if target_norm not in known:
+                    return None
+                return any(normalize_value(value) == target_norm for value in left)
+            if relation == "cultural_group":
+                canonical = CULTURAL_GROUP_ALIASES.get(right_norm, right)
+                target_norm = normalize_value(canonical)
+                known = _known_normalized_values(conn, "country_cultural_groups", "group_name", list_cache)
                 if target_norm not in known:
                     return None
                 return any(normalize_value(value) == target_norm for value in left)
@@ -417,9 +434,15 @@ def _normalize_geographic_area_plan(conn: sqlite3.Connection, node: dict | None)
         and isinstance(right.get("value"), str)
     ):
         value = normalize(right["value"])
-        if value in {"north america", "south america"}:
+        if value in CULTURAL_GROUP_ALIASES:
+            left["relation"] = "cultural_group"
+            canonical_group = CULTURAL_GROUP_ALIASES[value]
+            right["value"] = canonical_group
+            value = normalize(canonical_group)
+        elif value in {"north america", "south america"}:
             left["relation"] = "continent"
             canonical_area = value.title()
+            right["value"] = canonical_area
         else:
             canonical_area = GEOGRAPHIC_AREA_ALIASES.get(value)
             if canonical_area is None:
@@ -434,9 +457,34 @@ def _normalize_geographic_area_plan(conn: sqlite3.Connection, node: dict | None)
                     ),
                     None,
                 )
-        if canonical_area is None:
+            if canonical_area is None:
+                return None
+            right["value"] = canonical_area
+    if (
+        isinstance(left, dict)
+        and left.get("relation") == "cultural_group"
+        and isinstance(right, dict)
+        and isinstance(right.get("value"), str)
+    ):
+        value = normalize(right["value"])
+        canonical_group = CULTURAL_GROUP_ALIASES.get(value)
+        if canonical_group is None:
+            try:
+                canonical_group = next(
+                    (
+                        row[0]
+                        for row in conn.execute("SELECT DISTINCT group_name FROM country_cultural_groups")
+                        if normalize(row[0]) == value
+                    ),
+                    None,
+                )
+            except sqlite3.OperationalError as exc:
+                if "no such table" not in str(exc).lower():
+                    raise
+                canonical_group = None
+        if canonical_group is None:
             return None
-        right["value"] = canonical_area
+        right["value"] = canonical_group
     if isinstance(normalized.get("condition"), dict):
         normalized["condition"] = _normalize_geographic_area_plan(conn, normalized["condition"])
     if isinstance(normalized.get("conditions"), list):

@@ -71,6 +71,24 @@ def generate_factual_explanation(
                     _append_unique_detail(true_facts, seen_true, detail)
             if true_facts:
                 return " ".join(true_facts)
+        if op == "or" and answer is False:
+            conditions = node.get("conditions") or []
+            if (
+                len(conditions) >= 3
+                and all(
+                    isinstance(c, dict)
+                    and c.get("operator") == "contains"
+                    and isinstance(c.get("left"), dict)
+                    and c["left"].get("relation") == "official_language"
+                    for c in conditions
+                )
+            ):
+                langs = [r[0] for r in conn.execute("SELECT language_name FROM country_languages WHERE country_id=?", (country["id"],))]
+                if langs:
+                    label = "language" if len(langs) == 1 else "languages"
+                    verb = "is" if len(langs) == 1 else "are"
+                    return f"None of those languages are official in {name}. The official {label} of {name} {verb} {', '.join(langs)}."
+                return f"None of those languages are official in {name}."
         facts: list[str] = []
         seen_facts: set[str] = set()
         for child in node.get("conditions", []):
@@ -178,6 +196,7 @@ def generate_factual_explanation(
                 "flag_symbol": ("flag symbol", "flag symbols"),
                 "historical_union": ("historical union", "historical unions"),
                 "hemisphere": ("hemisphere", "hemispheres"),
+                "cultural_group": ("cultural group", "cultural groups"),
             }
             label = labels[rel][0 if len(values) == 1 else 1]
             listing = f": {', '.join(map(str, values))}" if values else ""
@@ -287,6 +306,21 @@ def generate_factual_explanation(
                 return f"{name} is located in {target_val}."
             return f"{name} is not located in {target_val}. Its geographic regions are {areas_str or 'not recorded'}."
         return f"The geographic regions recorded for {name} are {areas_str}." if all_areas else f"No geographic regions are recorded for {name}."
+
+    if rel == "cultural_group":
+        try:
+            groups = [r[0] for r in conn.execute("SELECT group_name FROM country_cultural_groups WHERE country_id=?", (country["id"],))]
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc).lower():
+                raise
+            groups = []
+        if target_val:
+            article = "an" if str(target_val).strip().lower().startswith(("a", "e", "i", "o", "u")) else "a"
+            if answer:
+                return f"{name} is {article} {target_val} country."
+            actual = f" Its recorded cultural groups: {', '.join(groups)}." if groups else ""
+            return f"{name} is not {article} {target_val} country.{actual}"
+        return f"Cultural groups recorded for {name}: {', '.join(groups)}." if groups else f"No cultural groups are recorded for {name}."
 
     if rel == "currency":
         curr_rows = conn.execute("SELECT currency_name, currency_code FROM country_currencies WHERE country_id=?", (country["id"],)).fetchall()

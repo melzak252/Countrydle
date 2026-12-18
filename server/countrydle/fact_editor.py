@@ -73,6 +73,7 @@ LIST_RELATIONS: dict[str, ListRelation] = {
     "membership": ListRelation("membership", "country_memberships", "organization"),
     "hemisphere": ListRelation("hemisphere", "country_hemispheres", "hemisphere"),
     "major_rivers": ListRelation("major_rivers", "country_major_rivers", "river_name"),
+    "cultural_group": ListRelation("cultural_group", "country_cultural_groups", "group_name"),
 }
 
 

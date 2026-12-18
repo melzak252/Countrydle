@@ -22,6 +22,150 @@ COUNTRY_ADDITION_SEEDS = (
     ("Taiwan", "taiwan.json", "Taiwan.md"),
 )
 
+CULTURAL_GROUP_MEMBERS: dict[str, tuple[str, ...]] = {
+    "Slavic": (
+        "Belarus",
+        "Bosnia and Herzegovina",
+        "Bulgaria",
+        "Croatia",
+        "Czech Republic",
+        "Montenegro",
+        "North Macedonia",
+        "Poland",
+        "Russia",
+        "Serbia",
+        "Slovakia",
+        "Slovenia",
+        "Ukraine",
+    ),
+    "Arab": (
+        "Algeria",
+        "Bahrain",
+        "Comoros",
+        "Djibouti",
+        "Egypt",
+        "Iraq",
+        "Jordan",
+        "Kuwait",
+        "Lebanon",
+        "Libya",
+        "Mauritania",
+        "Morocco",
+        "Oman",
+        "Palestine",
+        "Qatar",
+        "Saudi Arabia",
+        "Somalia",
+        "Sudan",
+        "Syria",
+        "Tunisia",
+        "United Arab Emirates",
+        "Yemen",
+    ),
+    "Turkic": (
+        "Azerbaijan",
+        "Kazakhstan",
+        "Kyrgyzstan",
+        "Turkey",
+        "Turkmenistan",
+        "Uzbekistan",
+    ),
+}
+
+ADDITIONAL_SUBREGION_GROUPS: dict[str, tuple[str, ...]] = {
+    "Latin America": (
+        "Argentina",
+        "Bolivia",
+        "Brazil",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Cuba",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Guatemala",
+        "Haiti",
+        "Honduras",
+        "Mexico",
+        "Nicaragua",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Uruguay",
+        "Venezuela",
+    ),
+    "Sub-Saharan Africa": (
+        "Angola",
+        "Benin",
+        "Botswana",
+        "Burkina Faso",
+        "Burundi",
+        "Cameroon",
+        "Cape Verde",
+        "Central African Republic",
+        "Chad",
+        "Comoros",
+        "Democratic Republic of the Congo",
+        "Djibouti",
+        "Equatorial Guinea",
+        "Eritrea",
+        "Eswatini",
+        "Ethiopia",
+        "Gabon",
+        "Gambia",
+        "Ghana",
+        "Guinea",
+        "Guinea-Bissau",
+        "Ivory Coast",
+        "Kenya",
+        "Lesotho",
+        "Liberia",
+        "Madagascar",
+        "Malawi",
+        "Mali",
+        "Mauritania",
+        "Mauritius",
+        "Mozambique",
+        "Namibia",
+        "Niger",
+        "Nigeria",
+        "Republic of the Congo",
+        "Rwanda",
+        "Senegal",
+        "Seychelles",
+        "Sierra Leone",
+        "Somalia",
+        "South Africa",
+        "South Sudan",
+        "São Tomé and Príncipe",
+        "Tanzania",
+        "Togo",
+        "Uganda",
+        "Zambia",
+        "Zimbabwe",
+    ),
+    "Visegrad Group": (
+        "Czech Republic",
+        "Hungary",
+        "Poland",
+        "Slovakia",
+    ),
+    "GCC": (
+        "Bahrain",
+        "Kuwait",
+        "Oman",
+        "Qatar",
+        "Saudi Arabia",
+        "United Arab Emirates",
+    ),
+    "DACH": (
+        "Austria",
+        "Germany",
+        "Switzerland",
+    ),
+}
+
 
 def provision_country_sources(data_dir: Path) -> None:
     """Add the CSV entries and source articles without replacing the existing corpus."""
@@ -185,6 +329,45 @@ def add_turkey_sea_of_marmara(connection: sqlite3.Connection) -> bool:
     return True
 
 
+def provision_country_groups(connection: sqlite3.Connection) -> int:
+    """Idempotently ensure cultural_group and additional subregion group memberships exist."""
+    before = connection.total_changes
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS country_cultural_groups (
+            country_id INTEGER NOT NULL,
+            group_name TEXT NOT NULL,
+            PRIMARY KEY (country_id, group_name),
+            FOREIGN KEY (country_id) REFERENCES countries(id) ON DELETE CASCADE
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_country_cultural_groups ON country_cultural_groups(group_name)"
+    )
+    country_ids = {
+        row[0]: row[1]
+        for row in connection.execute("SELECT app_country_name, id FROM countries")
+    }
+    for group_name, members in CULTURAL_GROUP_MEMBERS.items():
+        for member in members:
+            country_id = country_ids.get(member)
+            if country_id is not None:
+                connection.execute(
+                    "INSERT OR IGNORE INTO country_cultural_groups (country_id, group_name) VALUES (?, ?)",
+                    (country_id, group_name),
+                )
+    for subregion_name, members in ADDITIONAL_SUBREGION_GROUPS.items():
+        for member in members:
+            country_id = country_ids.get(member)
+            if country_id is not None:
+                connection.execute(
+                    "INSERT OR IGNORE INTO country_subregions (country_id, subregion_name) VALUES (?, ?)",
+                    (country_id, subregion_name),
+                )
+    return connection.total_changes - before
+
+
 def provision_country_additions(data_dir: Path) -> None:
     """Apply additions to an existing mounted corpus without rebuilding other facts."""
     data_dir = Path(data_dir)
@@ -198,6 +381,7 @@ def provision_country_additions(data_dir: Path) -> None:
         add_kosovo_facts(connection)
         add_taiwan_facts(connection)
         add_turkey_sea_of_marmara(connection)
+        provision_country_groups(connection)
 
 
 async def provision_country_addition_fragments(session) -> None:

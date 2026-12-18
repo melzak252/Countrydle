@@ -7,6 +7,24 @@ import sqlite3
 from countrydle.answering.db import find_country
 
 
+_LANGUAGE_FAMILY_SETS: dict[str, frozenset[str]] = {
+    "Romance": frozenset({"Catalan", "French", "Italian", "Latin", "Portuguese", "Romanian", "Romansh", "Spanish"}),
+    "Germanic": frozenset({
+        "Afrikaans", "Danish", "Dutch", "English", "German", "Icelandic",
+        "Luxembourgish", "Norwegian", "Norwegian Bokmål", "Norwegian Nynorsk",
+        "Swedish", "Swiss German",
+    }),
+    "Slavic": frozenset({
+        "Belarusian", "Bosnian", "Bulgarian", "Croatian", "Czech", "Macedonian",
+        "Montenegrin", "Polish", "Russian", "Serbian", "Slovak", "Slovene", "Ukrainian",
+    }),
+}
+
+
+def _cultural_group_article(group: str) -> str:
+    return "an" if str(group).strip().lower().startswith(("a", "e", "i", "o", "u")) else "a"
+
+
 def _flatten_op_args(plan: dict, op: str) -> list[dict] | None:
     raw = plan.get("conditions") or plan.get("args") or []
     flattened: list[dict] = []
@@ -138,13 +156,20 @@ def generate_plan_clarification(
                 if answer
                 else f"The country does not border any country that drives on the {c_val} side."
             )
-        if c_rel == "dominant_religion" and c_val:
-            return (
-                f"The country borders a country where the dominant religion is {c_val}."
-                if answer
-                else f"The country does not border any country where the dominant religion is {c_val}."
-            )
-        return None
+            if c_rel == "dominant_religion" and c_val:
+                return (
+                    f"The country borders a country where the dominant religion is {c_val}."
+                    if answer
+                    else f"The country does not border any country where the dominant religion is {c_val}."
+                )
+            if c_rel == "cultural_group" and c_val:
+                article = _cultural_group_article(str(c_val))
+                return (
+                    f"The country borders {article} {c_val} country."
+                    if answer
+                    else f"The country does not border any {c_val} country."
+                )
+            return None
 
     # Handle compound boolean nodes (or/and)
     if op in ("or", "and"):
@@ -268,6 +293,15 @@ def generate_plan_clarification(
                 )
             if arg_rels == {"official_language"} and arg_vals:
                 deduped = list(dict.fromkeys(arg_vals))
+                if op == "or":
+                    val_set = set(deduped)
+                    for family_name, family_langs in _LANGUAGE_FAMILY_SETS.items():
+                        if val_set == family_langs:
+                            return (
+                                f"The country has an official {family_name} language."
+                                if answer
+                                else f"The country does not have an official {family_name} language."
+                            )
                 target = _join_choices(deduped, op)
                 if answer:
                     verb = "are official/co-official languages" if op == "and" else "is an official/co-official language"
@@ -275,6 +309,14 @@ def generate_plan_clarification(
                 if op == "or" and len(deduped) == 2:
                     return f"Neither {deduped[0]} nor {deduped[1]} is an official language of the country."
                 return f"{target} is not an official language of the country."
+            if arg_rels == {"cultural_group"} and arg_vals:
+                deduped = list(dict.fromkeys(arg_vals))
+                if len(deduped) == 1:
+                    grp = deduped[0]
+                    article = _cultural_group_article(grp)
+                    return f"The country is {article} {grp} country." if answer else f"The country is not {article} {grp} country."
+                target = _join_choices(deduped, op)
+                return f"The country belongs to {target}." if answer else f"The country does not belong to {target}."
             if arg_rels == {"flag_color"} and arg_vals:
                 target = _join_choices(list(dict.fromkeys(arg_vals)), op)
                 if answer:
@@ -336,7 +378,21 @@ def generate_plan_clarification(
     # Geography: Continents & Regions
     if rel in ("continent", "geographic_area", "region", "subregion"):
         target = val or "this region"
+        if target == "Nordic countries":
+            return "The country is a Nordic country." if answer else "The country is not a Nordic country."
+        if target == "Visegrad Group":
+            return "The country is part of the Visegrad Group." if answer else "The country is not part of the Visegrad Group."
+        if target == "GCC":
+            return "The country is a GCC (Gulf) state." if answer else "The country is not a GCC (Gulf) state."
+        if target == "DACH":
+            return "The country is part of the DACH region." if answer else "The country is not part of the DACH region."
         return f"The country is located in {target}." if answer else f"The country is not located in {target}."
+
+    # Cultural / Ethnolinguistic Groups
+    if rel == "cultural_group":
+        target = val or "this group"
+        article = _cultural_group_article(str(target))
+        return f"The country is {article} {target} country." if answer else f"The country is not {article} {target} country."
 
     # Borders
     if rel == "borders_country":

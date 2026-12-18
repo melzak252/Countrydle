@@ -22,6 +22,7 @@ from countrydle.answering.country_aliases import (
 )
 from countrydle.answering.geo_aliases import (
     CONTINENT_ALIASES,
+    CULTURAL_GROUP_ALIASES,
     GEOGRAPHIC_AREA_ALIASES,
     GEOGRAPHIC_SUBREGION_PARENT_MAP,
     REGION_ALIASES,
@@ -458,6 +459,7 @@ __all__ = [
     "SUBREGION_ALIASES",
     "GEOGRAPHIC_SUBREGION_PARENT_MAP",
     "GEOGRAPHIC_AREA_ALIASES",
+    "CULTURAL_GROUP_ALIASES",
     "expand_geographic_areas",
     "CURRENCY_ALIASES",
     "HEMISPHERE_ALIASES",

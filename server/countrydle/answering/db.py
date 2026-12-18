@@ -86,6 +86,7 @@ LIST_RELATION_QUERIES = {
     "flag_symbol": "SELECT symbol FROM country_flag_symbols WHERE country_id=?",
     "historical_union": "SELECT union_name FROM country_historical_unions WHERE country_id=?",
     "hemisphere": "SELECT hemisphere FROM country_hemispheres WHERE country_id=?",
+    "cultural_group": "SELECT group_name FROM country_cultural_groups WHERE country_id=?",
 }
 
 BULK_LIST_RELATION_QUERIES = {
@@ -104,6 +105,7 @@ BULK_LIST_RELATION_QUERIES = {
     "flag_symbol": "SELECT country_id, symbol FROM country_flag_symbols",
     "historical_union": "SELECT country_id, union_name FROM country_historical_unions",
     "hemisphere": "SELECT country_id, hemisphere FROM country_hemispheres",
+    "cultural_group": "SELECT country_id, group_name FROM country_cultural_groups",
 }
 
 
@@ -135,9 +137,13 @@ def preload_list_relations(
         if not bulk_sql:
             continue
         grouped: dict[int, list] = {cid: [] for cid in country_ids}
-        for cid, val in conn.execute(bulk_sql):
-            if cid in grouped and val is not None:
-                grouped[cid].append(val)
+        try:
+            for cid, val in conn.execute(bulk_sql):
+                if cid in grouped and val is not None:
+                    grouped[cid].append(val)
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc).lower():
+                raise
         for cid, raw_values in grouped.items():
             cache[(cid, relation)] = _finalize_list_relation(relation, raw_values)
     return cache
@@ -278,7 +284,12 @@ def resolve_ref(
                 return cached
         query = LIST_RELATION_QUERIES[relation]
         params = (entity["id"],) * query.count("?")
-        res = [row[0] for row in conn.execute(query, params) if row[0] is not None]
+        try:
+            res = [row[0] for row in conn.execute(query, params) if row[0] is not None]
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc).lower():
+                raise
+            res = []
         return _finalize_list_relation(relation, res)
     return None
 

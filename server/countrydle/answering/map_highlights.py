@@ -7,7 +7,7 @@ import sqlite3
 from countrydle.answering.db import find_country, preload_list_relations
 from countrydle.answering.evaluator import evaluate_plan_node, plan_relations
 
-_MAX_AUTO_COLOR_NODES = 8
+_MAX_AUTO_COLOR_NODES = 20
 _MAX_AUTO_COLOR_DEPTH = 4
 
 
@@ -68,6 +68,7 @@ GEOGRAPHIC_AUTO_COLOR_RELATIONS = frozenset({
     "flag_color",
     "flag_symbol",
     "historical_union",
+    "cultural_group",
     "capital",
 })
 

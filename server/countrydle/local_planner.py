@@ -30,7 +30,7 @@ APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent if (APP_DIR.parent / "data").exists() else APP_DIR.parents[1]
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 # Countrydle-only prompt/generation revision; shared contracts/modes keep PLANNER_VERSION.
-COUNTRYDLE_PROMPT_REVISION = "compact-v11-english-output-t1024"
+COUNTRYDLE_PROMPT_REVISION = "compact-v12-groups-english-output-t1024"
 
 
 SUPPORTED_RELATIONS = [
@@ -57,6 +57,7 @@ SUPPORTED_RELATIONS = [
     "flag_symbol",
     "historical_union",
     "hemisphere",
+    "cultural_group",
 ]
 
 @dataclass(frozen=True)
@@ -107,6 +108,7 @@ def build_planner_prompt(question: str) -> str:
         "flag_symbol": "symbols/designs present on flag",
         "historical_union": "past membership in named historical polities",
         "hemisphere": "hemispheres containing country territory",
+        "cultural_group": "stored cultural/ethnolinguistic country groups ONLY: Slavic, Arab, Turkic",
     }
     relations = "\n".join(
         f"- {relation} ({'list' if relation in LIST_RELATION_QUERIES else 'scalar'}): "
@@ -233,12 +235,21 @@ Semantic mapping:
   Europe OR Asia; unqualified America/Americas = North America OR South America, never
   silently USA. `geographic_area` is a list for user-facing broad and subregions
   (Africa, Americas, Asia, Europe, Oceania; e.g. Caribbean, Central Europe, Balkans,
-  Middle East). Latin America / "Latin country" is cultural, not Americas: fallback.
+  Middle East, Latin America, Sub-Saharan Africa, Nordic countries, Scandinavia,
+  Baltic states, Benelux, Caucasus, British Isles, Iberia, Visegrad Group, GCC, DACH,
+  Polynesia, Melanesia, Micronesia).
   Preserve north/south/east/west qualifiers. "In Europe" is not "entirely in Europe";
   precise full territorial extent not in regional tags requires fallback.
-  Cultural/ethnic/language-family labels (Slavic, Germanic, Romance, Celtic, Turkic,
-  Arab, Francophone, Anglophone, Lusophone) are not geographic_area/official_language;
-  fallback. Established shorthand remains valid; Nordic/Scandinavian is geographic.
+  `cultural_group` covers ONLY the stored country groups `Slavic`, `Arab`, and `Turkic`
+  (e.g. "Is it a Slavic country?" -> contains(target_country.cultural_group, "Slavic");
+  "Is it an Arab country?" -> contains(target_country.cultural_group, "Arab");
+  "Is it a Turkic country?" -> contains(target_country.cultural_group, "Turkic")).
+  Other cultural/language-sphere labels (Germanic, Celtic, Anglophone, Francophone,
+  Lusophone) are NOT in `cultural_group` and require fallback.
+  Questions explicitly about *official* languages belonging to the Romance, Germanic, or
+  Slavic family ("Does it speak a Romance/Germanic/Slavic language?") may OR all member
+  languages in `official_language`; ethnic/cultural Germanic-sphere questions stay fallback.
+  Established shorthand remains valid; Nordic/Scandinavian is geographic.
   "Touch/border a continent or region" means any land-border country is in that
   continent/region: any(target_country.borders_country, contains(item.continent,
   continent)) or item.geographic_area for a region. Never replace this with the
