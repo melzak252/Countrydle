@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
-  "title": "World Random Challenge: Rotating Rule Bans & Chaos Roulette",
-  "body": "- Added World Random Challenge (/world-challenge), a new world-country deduction mode where active rule bans and gameplay twists reshape how you solve each puzzle.\n- Includes a Daily World Challenge plus 10 curated presets — including Lost on the Globe, Broken Compass, Where on Earth?!, Border Blind, Silent Diplomat, Vexillologist's Nightmare, Pure Culture & Trivia, Blind Cartographer, One Shot, and Chaos Roulette.\n- Enforces 9 rule bans (No Continents, No Hemispheres, No Neighbors, No Languages, No Water, No Flags, No Numbers, No Alphabet Cheese, No Blocs) and 5 twists (Fog of War, No Compass Hints, Sudden Death, Tight Budget, Starting Clue) in English and Polish without deducting questions on rule-blocked prompts.\n- Added shareable challenge seeds and rule-stamped result cards so players can replay or share the exact same country and ruleset with friends."
+  "version": "2.5.1",
+  "title": "Direct Route Fix for World Random Challenge",
+  "body": "- Fixed direct navigation and page refreshes on /world-challenge (including shared seed links) so Nginx serves the SPA shell directly instead of returning 404."
 }
