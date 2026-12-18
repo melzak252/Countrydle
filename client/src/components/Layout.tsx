@@ -42,6 +42,7 @@ export default function Layout() {
 
   const isGameFullscreen = [
     '/game',
+    '/world-challenge',
     '/europe',
     '/asia',
     '/africa',

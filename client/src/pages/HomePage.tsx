@@ -30,6 +30,7 @@ const FEATURED_GAMES = [
 
 const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string }> = {
   '/game': { tag: '10 questions · 3 guesses', summary: 'Ask yes-or-no questions to uncover today’s secret country.', stripe: 'border-t-[#2a5942]' },
+  '/world-challenge': { tag: 'Random & daily rules', summary: 'Deduce a secret country with rotating bans like No Continents or No Neighbors.', stripe: 'border-t-[#a84436]' },
   '/flagdle': { tag: '12 tile guesses', summary: 'Identify the country as its national flag is uncovered.', stripe: 'border-t-[#a84436]' },
   '/flag-shades': { tag: 'Grayscale challenge', summary: 'Recognize the flag from proportions and luminance alone.', stripe: 'border-t-[#355c7d]' },
   '/us-states': { tag: '8 questions · 3 guesses', summary: 'Deduce today’s hidden US state on the map.', stripe: 'border-t-[#9a6b2f]' },
@@ -40,6 +41,7 @@ const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: str
 };
 
 const QUICK_OTHER_MODES: { path: string; name: string; tag: string; geography: CatalogGeography }[] = [
+  { path: '/world-challenge', name: 'World Challenge', tag: 'Daily & random rules', geography: 'worldwide' },
   { path: '/map-quiz/england-counties', name: 'English Counties Map Quiz', tag: 'Click English counties', geography: 'uk' },
   { path: '/map-quiz/london-boroughs', name: 'London Boroughs Map Quiz', tag: 'Click London boroughs', geography: 'uk' },
   { path: '/map-border-hop?mode=powiaty', name: 'Map Border Hop · Powiaty', tag: 'Polish county chains', geography: 'poland' },

@@ -70,6 +70,7 @@ const countyFlagArtworkFallbackUrl = 'https://upload.wikimedia.org/wikipedia/com
 export const gameCatalog: CatalogGroup[] = [
   { id: 'true-false', title: 'True / False games', games: [
     { path: '/game', name: 'Countrydle', geography: 'worldwide', primary: 1 },
+    { path: '/world-challenge', name: 'World Challenge', geography: 'worldwide' },
     { path: '/us-states', name: 'US Statedle', geography: 'united-states', primary: 4 },
     { path: '/europe', name: 'Europedle', geography: 'continents' },
     { path: '/asia', name: 'Asiadle', geography: 'continents' },

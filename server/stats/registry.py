@@ -183,6 +183,15 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             is_daily=True,
             record_mode="border_hop:powiaty",
         ),
+        "world_challenge": ModeStatsSpec(
+            mode="world_challenge",
+            adapter="mode_result",
+            mode_kind="qa_daily",
+            is_daily=True,
+            max_questions=10,
+            max_guesses=3,
+            record_mode="world_challenge",
+        ),
         # New Area 1-3 Modes (ready adapters)
         "plates_quiz": ModeStatsSpec(
             mode="plates_quiz",

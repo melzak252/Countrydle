@@ -1197,4 +1197,50 @@ export const statsService = {
   },
 };
 
+export const worldChallengeService = {
+  getPresets: async (): Promise<import('../types').ChallengePreset[]> => {
+    const response = await api.get<import('../types').ChallengePreset[]>('/world-challenge/presets');
+    return response.data;
+  },
+  getSession: async (params?: {
+    seed?: string;
+    preset?: string;
+  }): Promise<import('../types').WorldChallengeSession> => {
+    const query: Record<string, string> = {};
+    if (params?.seed) query.seed = params.seed;
+    if (params?.preset) query.preset = params.preset;
+    const response = await api.get<import('../types').WorldChallengeSession>('/world-challenge/session', {
+      params: query,
+    });
+    return response.data;
+  },
+  askQuestion: async (payload: {
+    token: string;
+    question: string;
+    questions_asked: number;
+    guesses_made: number;
+    elapsed_seconds?: number;
+  }): Promise<import('../types').WorldChallengeQuestionResponse> => {
+    const response = await api.post<import('../types').WorldChallengeQuestionResponse>(
+      '/world-challenge/question',
+      payload,
+    );
+    return response.data;
+  },
+  makeGuess: async (payload: {
+    token: string;
+    guess?: string;
+    country_id?: number;
+    questions_asked: number;
+    guesses_made: number;
+    elapsed_seconds?: number;
+  }): Promise<import('../types').WorldChallengeGuessResponse> => {
+    const response = await api.post<import('../types').WorldChallengeGuessResponse>(
+      '/world-challenge/guess',
+      payload,
+    );
+    return response.data;
+  },
+};
+
 export default api;
