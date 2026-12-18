@@ -1,5 +1,5 @@
 {
-  "version": "2.5.1",
-  "title": "Direct Route Fix for World Random Challenge",
-  "body": "- Fixed direct navigation and page refreshes on /world-challenge (including shared seed links) so Nginx serves the SPA shell directly instead of returning 404."
+  "version": "2.6.0",
+  "title": "Cultural, Regional & Language-Family Country Groups",
+  "body": "- Added instant, deterministic local knowledge-base support for Slavic (13), Arab (22), and Turkic (6) country groups, with automatic map highlighting and bilingual English/Polish support.\n- Expanded regional group coverage to include Latin America (20), Sub-Saharan Africa (48), Nordic countries (5), Scandinavia (3), Balkans, Baltic states, Benelux, Caucasus, British Isles, Iberia, Visegrad Group (V4), GCC, DACH, Polynesia, Melanesia, Micronesia, and Post-Soviet states.\n- Added official language-family question support for Romance, Germanic, and Slavic languages with clean explanations and map auto-coloring."
 }
