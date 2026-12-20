@@ -1,5 +1,5 @@
 {
-  "version": "2.6.0",
-  "title": "Cultural, Regional & Language-Family Country Groups",
-  "body": "- Added instant, deterministic local knowledge-base support for Slavic (13), Arab (22), and Turkic (6) country groups, with automatic map highlighting and bilingual English/Polish support.\n- Expanded regional group coverage to include Latin America (20), Sub-Saharan Africa (48), Nordic countries (5), Scandinavia (3), Balkans, Baltic states, Benelux, Caucasus, British Isles, Iberia, Visegrad Group (V4), GCC, DACH, Polynesia, Melanesia, Micronesia, and Post-Soviet states.\n- Added official language-family question support for Romance, Germanic, and Slavic languages with clean explanations and map auto-coloring."
+  "version": "2.6.1",
+  "title": "Question Accuracy Fixes & Navigation Polish",
+  "body": "- Fixed typos and phrasing variations on official language-family questions (such as Germanic, Romance, and Slavic languages) so they resolve deterministically without contradicting individual language answers.\n- Added instant local knowledge-base support for organization membership questions such as Commonwealth, NATO, EU, OPEC, BRICS, and African Union countries.\n- Prevented meaningless continent-existence plans on geological-continent questions and fixed the navigation label to \"Play with a friend\"."
 }
