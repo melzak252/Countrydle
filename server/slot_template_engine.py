@@ -233,7 +233,7 @@ MEMBERSHIPS_MAP = {
     "eu": "EU", "european union": "EU",
     "nato": "NATO", "un": "UN", "united nations": "UN",
     "schengen": "Schengen", "benelux": "Benelux",
-    "african union": "African Union", "asean": "ASEAN",
+    "african union": "AU", "asean": "ASEAN",
     "commonwealth": "Commonwealth", "g7": "G7", "g20": "G20", "oecd": "OECD",
 }
 _SORTED_MEMBERSHIPS = sorted(MEMBERSHIPS_MAP.keys(), key=len, reverse=True)

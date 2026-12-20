@@ -377,7 +377,9 @@ def generate_plan_clarification(
 
     # Geography: Continents & Regions
     if rel in ("continent", "geographic_area", "region", "subregion"):
-        target = val or "this region"
+        if op == "exists" or not val:
+            return None
+        target = val
         if target == "Nordic countries":
             return "The country is a Nordic country." if answer else "The country is not a Nordic country."
         if target == "Visegrad Group":

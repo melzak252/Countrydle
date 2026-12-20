@@ -282,8 +282,88 @@ def test_world_challenge_rules_respect_new_groups():
 
 
 def test_planner_prompt_documents_groups_and_revises_cache():
-    assert local_planner.COUNTRYDLE_PROMPT_REVISION != "compact-v11-english-output-t1024"
+    assert local_planner.COUNTRYDLE_PROMPT_REVISION not in {
+        "compact-v11-english-output-t1024",
+        "compact-v12-groups-english-output-t1024",
+    }
     prompt = local_planner.build_planner_prompt("Is it a Slavic country?")
     assert "cultural_group" in prompt
     assert "Latin America" in prompt
     assert "Sub-Saharan Africa" in prompt
+    assert "outside Romance, Germanic, and Slavic official languages" in prompt
+    assert "Never use\n  exists(continent)" in prompt
+
+
+@pytest.mark.parametrize(
+    "question, true_country, false_country",
+    [
+        ("Do they speak a germanic lenguage?", "Germany", "Sri Lanka"),
+        ("Do tehy speak a germanic langauge?", "Sweden", "Sri Lanka"),
+        ("Does the country speak an official Germanic language?", "Germany", "Sri Lanka"),
+    ],
+)
+def test_language_family_typos_and_official_modifier(
+    provisioned_db: pathlib.Path,
+    question: str,
+    true_country: str,
+    false_country: str,
+):
+    compiled = compile_template_plan(question)
+    assert compiled is not None, f"Failed to compile: {question}"
+    plan, improved = compiled
+
+    ans_true = execute_local_plan(plan, true_country, improved)
+    assert ans_true is not None and ans_true.answer is True
+    assert ans_true.clarification == "The country has an official Germanic language."
+
+    ans_false = execute_local_plan(plan, false_country, improved)
+    assert ans_false is not None and ans_false.answer is False
+    assert ans_false.clarification == "The country does not have an official Germanic language."
+
+
+@pytest.mark.parametrize(
+    "question, expected_org, true_country, false_country",
+    [
+        ("Is this a commonwealth country?", "Commonwealth", "Sri Lanka", "Poland"),
+        ("Is it a NATO country?", "NATO", "Poland", "Switzerland"),
+        ("Is it an OPEC country?", "OPEC", "Saudi Arabia", "Poland"),
+        ("Does it belong to the African Union?", "AU", "Kenya", "France"),
+    ],
+)
+def test_membership_country_templates(
+    provisioned_db: pathlib.Path,
+    question: str,
+    expected_org: str,
+    true_country: str,
+    false_country: str,
+):
+    compiled = compile_template_plan(question)
+    assert compiled is not None, f"Failed to compile: {question}"
+    plan, improved = compiled
+    assert plan[0]["left"]["relation"] == "membership"
+    assert plan[0]["right"]["value"] == expected_org
+
+    ans_true = execute_local_plan(plan, true_country, improved)
+    assert ans_true is not None and ans_true.answer is True
+    assert ans_true.map_highlight is not None and ans_true.map_highlight["supported"] is True
+    assert true_country in ans_true.map_highlight["matched"]
+    assert false_country in ans_true.map_highlight["eliminated"]
+
+    ans_false = execute_local_plan(plan, false_country, improved)
+    assert ans_false is not None and ans_false.answer is False
+
+
+def test_au_identity_not_hijacked_by_membership():
+    compiled = compile_template_plan("Is it AU?")
+    assert compiled is None or compiled[0][0]["left"]["relation"] != "membership"
+
+
+def test_exists_continent_rejected_by_validator_and_clarification():
+    from countrydle.answering.clarifications import generate_plan_clarification
+
+    bad_plan = {"operator": "exists", "left": {"entity": "target_country", "relation": "continent"}}
+    with pytest.raises(ValueError, match=r"exists\(continent\)"):
+        local_planner._validate_country_plan(bad_plan, "Is this country on a standard geological continent?")
+
+    assert generate_plan_clarification(bad_plan, True) is None
+

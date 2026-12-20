@@ -30,7 +30,7 @@ APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent if (APP_DIR.parent / "data").exists() else APP_DIR.parents[1]
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 # Countrydle-only prompt/generation revision; shared contracts/modes keep PLANNER_VERSION.
-COUNTRYDLE_PROMPT_REVISION = "compact-v12-groups-english-output-t1024"
+COUNTRYDLE_PROMPT_REVISION = "compact-v13-groups-fixes-english-output-t1024"
 
 
 SUPPORTED_RELATIONS = [
@@ -218,7 +218,8 @@ Semantic mapping:
 - `official_language` is legal official/co-official status, not prevalence. Specific
   named-language checks ("Do they speak French?" or official status) use contains;
   this does not establish how widely it is spoken. Usual/dominant-language prevalence,
-  origins/families, and distinct "own language" identity need general knowledge (fallback),
+  other language origins/families (outside Romance, Germanic, and Slavic official languages),
+  and distinct "own language" identity need general knowledge (fallback),
   not exists(official_language) or a legal-status substitute. Preserve origin predicates.
   `dominant_religion` is grouped. Ordinary Christian/Christianity predicates ALWAYS
   mean Catholic OR Orthodox OR Protestant OR Christianity; a standalone equals
@@ -231,7 +232,9 @@ Semantic mapping:
   junta, Transitional government, Other. Democracy is not Republic; do not infer
   democracy from category. Constitutional vs absolute monarchy and finer classifications
   require fallback.
-- `continent` exact values distinguish North America from South America. Eurasia =
+- `continent` exact values distinguish North America from South America. Never use
+  exists(continent) — every country has a continent; mainland-vs-island or
+  geological/tectonic continent questions use is_island or fallback. Eurasia =
   Europe OR Asia; unqualified America/Americas = North America OR South America, never
   silently USA. `geographic_area` is a list for user-facing broad and subregions
   (Africa, Americas, Asia, Europe, Oceania; e.g. Caribbean, Central Europe, Balkans,
@@ -392,6 +395,8 @@ def _validate_country_plan(plan: dict, question: str) -> None:
             if entity == "item" and not country_item:
                 raise ValueError("Item country facts require country-valued items")
         operator = node["operator"]
+        if operator == "exists" and node.get("left", {}).get("relation") == "continent":
+            raise ValueError("exists(continent) is always true and cannot represent geological-continent or mainland predicates")
         if operator in _DIRECTION_AXES:
             axis = _DIRECTION_AXES[operator]
             for field in ("left", "right"):

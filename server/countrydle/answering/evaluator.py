@@ -10,6 +10,7 @@ from countrydle.answering.aliases import (
     FLAG_COLOR_ALIASES,
     FLAG_SYMBOL_ALIASES,
     GEOGRAPHIC_AREA_ALIASES,
+    ORG_ALIASES,
     RELIGION_ALIASES,
     _hyphenated_country_alias,
     canonical_country_name,
@@ -198,6 +199,9 @@ def evaluate_plan_node(
                     return False
                 r_canon = canonical_country_name(resolved["app_country_name"])
                 return any(canonical_country_name(value) == r_canon for value in left)
+            if relation == "membership":
+                m_canon = normalize_value(ORG_ALIASES.get(right_norm, right))
+                return any(normalize_value(ORG_ALIASES.get(normalize_value(value), value)) == m_canon for value in left)
             if relation == "currency":
                 c_canon = CURRENCY_ALIASES.get(right_norm, right_norm)
                 return any(CURRENCY_ALIASES.get(normalize_value(value), normalize_value(value)) == c_canon for value in left)

@@ -95,7 +95,7 @@ AREAS = {
 }
 MEMBERSHIPS = {
     "EU": ("EU", "UE", "European Union"), "NATO": ("NATO",), "UN": ("UN", "ONZ", "United Nations"),
-    "Schengen": ("Schengen",), "Benelux": ("Benelux",), "African Union": ("African Union",),
+    "Schengen": ("Schengen",), "Benelux": ("Benelux",), "AU": ("AU", "African Union"),
     "ASEAN": ("ASEAN",), "Commonwealth": ("Commonwealth",), "G7": ("G7",), "G20": ("G20",), "OECD": ("OECD",),
 }
 HISTORICAL = {
@@ -604,6 +604,26 @@ _ENGLISH_CULTURAL_GROUP_ADJECTIVES: dict[str, str] = {
     "turkic": "Turkic",
 }
 
+_ENGLISH_MEMBERSHIP_ADJECTIVES: dict[str, str] = {
+    "commonwealth": "Commonwealth",
+    "commonwealth of nations": "Commonwealth",
+    "nato": "NATO",
+    "eu": "EU",
+    "european union": "EU",
+    "un": "UN",
+    "united nations": "UN",
+    "schengen": "Schengen",
+    "schengen area": "Schengen",
+    "schengen zone": "Schengen",
+    "asean": "ASEAN",
+    "african union": "AU",
+    "g7": "G7",
+    "g20": "G20",
+    "oecd": "OECD",
+    "opec": "OPEC",
+    "brics": "BRICS",
+}
+
 _COMPOUND_OR_NEGATED_EN = re.compile(
     r"\b(?:and|or|not|never|neither|nor|but|except|without)\b"
 )
@@ -631,11 +651,12 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
         return [_node("contains", "historical_union", "USSR")], "Was the country part of the USSR?"
 
     # 2. Language-family questions (checked BEFORE cultural groups so "Slavic speaking" -> official_language)
+    lang_word = r"l[ae]ng(?:ua|au)ge"
     lang_fam_patterns = (
-        r"(?:does (?:it|the country|this country)|do they) speak (?:a |an )?(?P<fam>romance|germanic|slavic) language",
-        r"is (?:the |an )?official language (?:of (?:it|the country|this country) )?(?:a |an )?(?P<fam>romance|germanic|slavic)(?: language)?",
-        r"is (?:it|the country|this country) (?:a |an )?(?P<fam>romance|germanic|slavic)[- ]?speaking(?: country| nation| state)?",
-        r"does (?:it|the country|this country) have (?:a |an )?(?P<fam>romance|germanic|slavic)(?: official)? language",
+        rf"(?:do (?:they|tehy)|does (?:it|this|the country|this country)) speak (?:a |an )?(?:official )?(?P<fam>romance|germanic|slavic) {lang_word}",
+        rf"is (?:the |an )?official {lang_word} (?:of (?:it|this|the country|this country) )?(?:a |an )?(?P<fam>romance|germanic|slavic)(?: {lang_word})?",
+        r"is (?:it|this|the country|this country) (?:a |an )?(?P<fam>romance|germanic|slavic)[- ]?speaking(?: country| nation| state)?",
+        rf"does (?:it|this|the country|this country) have (?:a |an )?(?P<fam>romance|germanic|slavic)(?: official)? {lang_word}",
     )
     for pat in lang_fam_patterns:
         m_fam = re.fullmatch(pat, normalized_q)
@@ -645,10 +666,10 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
 
     # 3. Cultural groups (explicitly only Slavic, Arab, Turkic; Germanic stays fallback)
     m_cg = re.fullmatch(
-        r"(?:(?:is (?:it|the country|this country) )?"
+        r"(?:(?:is (?:it|this|the country|this country) )?"
         r"(?:(?:a |an )?(?P<cg>slavic|arab|arabic|turkic)(?: country| nation| state)?|"
         r"(?:in |part of |(?:a )?member of )?(?:the )?(?P<cg2>arab world|arab league|slavic world|turkic world))|"
-        r"does (?:it|the country|this country) belong to (?:the )?(?P<cg3>arab world|arab league|slavic world|turkic world))",
+        r"does (?:it|this|the country|this country) belong to (?:the )?(?P<cg3>arab world|arab league|slavic world|turkic world))",
         normalized_q,
     )
     if m_cg is not None:
@@ -663,7 +684,7 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
 
     # 4. Geographic-area adjective forms ("Is it a Nordic/Balkan/Latin American country?")
     m_adj = re.fullmatch(
-        r"(?:is (?:it|the country|this country) )?(?:a |an )?"
+        r"(?:is (?:it|this|the country|this country) )?(?:a |an )?"
         r"(?P<adj>[a-z-]+(?: [a-z-]+){0,2}?)(?: country| nation| state| republic)?",
         normalized_q,
     )
@@ -674,8 +695,8 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
 
     # 5. Membership / location in geographic_area ("Is it part of the Visegrad Group / GCC / DACH / Latin America?")
     m_in_area = re.fullmatch(
-        r"(?:is (?:it|the country|this country) (?:located )?"
-        r"(?:in|part of|a member of|a country in|one of)|does (?:it|the country|this country) belong to) "
+        r"(?:is (?:it|this|the country|this country) (?:located )?"
+        r"(?:in|part of|a member of|a country in|one of)|does (?:it|this|the country|this country) belong to) "
         r"(?:the )?(?P<area>[a-z0-9 -]+)",
         normalized_q,
     )
@@ -684,6 +705,20 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
         area = _ENTITY_AREAS.get(area_key)
         if area is not None:
             return [_node("contains", "geographic_area", area)], f"Is the country in {area}?"
+
+    # 6. Organization membership forms ("Is this a Commonwealth country?", "Is it a NATO member?", "Does it belong to OPEC?")
+    mem_keys = "|".join(re.escape(k) for k in sorted(_ENGLISH_MEMBERSHIP_ADJECTIVES, key=len, reverse=True))
+    m_mem = re.fullmatch(
+        rf"(?:is (?:it|this|the country|this country) (?:a |an )?(?:member of (?:the )?)?(?:the )?(?P<mem>{mem_keys})(?: country| nation| state| member(?: country| state)?)?"
+        rf"|is (?:it|this|the country|this country) (?:in|part of) (?:the )?(?P<mem2>{mem_keys})"
+        rf"|does (?:it|this|the country|this country) belong to (?:the )?(?P<mem3>{mem_keys}))",
+        normalized_q,
+    )
+    if m_mem is not None:
+        raw_mem = m_mem.group("mem") or m_mem.group("mem2") or m_mem.group("mem3")
+        org = _ENGLISH_MEMBERSHIP_ADJECTIVES.get(raw_mem)
+        if org is not None:
+            return [_node("contains", "membership", org)], f"Is the country a member of {org}?"
 
     return None
 
@@ -1001,7 +1036,7 @@ _POLISH_BASE_MEMBERSHIPS = {
     "Schengen": "Schengen",
     "Beneluks": "Benelux",
     "Benelux": "Benelux",
-    "Unia Afrykańska": "African Union",
+    "Unia Afrykańska": "AU",
     "ASEAN": "ASEAN",
     "Commonwealth": "Commonwealth",
     "G7": "G7",

@@ -181,7 +181,7 @@ export default function Header() {
                     `block rounded px-3 py-2 text-sm ${isActive ? 'bg-app-accent/10 text-app-accent' : 'text-app-text hover:bg-app-surface-muted'}`
                   }>{game.name}</NavLink>
                 ))}
-                <NavLink to="/friends" className="block rounded px-3 py-2 text-sm font-medium text-app-accent transition-colors hover:bg-app-surface-muted hover:text-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus">Play with friend</NavLink>
+                <NavLink to="/friends" className="block rounded px-3 py-2 text-sm font-medium text-app-accent transition-colors hover:bg-app-surface-muted hover:text-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus">Play with a friend</NavLink>
                 <Link to="/explore" className="mt-1 block border-t border-app-border/10 px-3 py-2.5 text-sm font-medium text-app-accent hover:text-app-accent-hover">Explore more…</Link>
               </div>
             </details>
@@ -385,7 +385,7 @@ export default function Header() {
                 </summary>
                 <div className="absolute right-0 top-full z-10 max-h-[calc(100dvh-12rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-app-border/15 bg-app-surface-raised p-2 text-app-text shadow-md">
                   {primaryGames.map((game) => <NavLink key={game.path} to={game.path} className={mobileLinkClass}>{game.name}</NavLink>)}
-                  <NavLink to="/friends" className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-sm font-medium text-app-accent transition-colors hover:bg-app-surface-muted hover:text-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus">Play with friend</NavLink>
+                  <NavLink to="/friends" className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-sm font-medium text-app-accent transition-colors hover:bg-app-surface-muted hover:text-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus">Play with a friend</NavLink>
                   <Link to="/explore" onClick={() => {
                     skipMenuFocusRef.current = true;
                     dialogRef.current?.close();
