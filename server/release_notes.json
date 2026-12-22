@@ -1,5 +1,5 @@
 {
-  "version": "2.6.1",
-  "title": "Question Accuracy Fixes & Navigation Polish",
-  "body": "- Fixed typos and phrasing variations on official language-family questions (such as Germanic, Romance, and Slavic languages) so they resolve deterministically without contradicting individual language answers.\n- Added instant local knowledge-base support for organization membership questions such as Commonwealth, NATO, EU, OPEC, BRICS, and African Union countries.\n- Prevented meaningless continent-existence plans on geological-continent questions and fixed the navigation label to \"Play with a friend\"."
+  "version": "2.6.2",
+  "title": "Refreshed Cartographic Logo & Social Preview Cards",
+  "body": "- Updated the Countrydle logo, browser favicons, and app icons to a refined vintage-cartography globe with continent silhouettes and an antique-brass waypoint.\n- Added dark-mode-aware logo and SVG favicon styling to match both light parchment and dark themes.\n- Upgraded Open Graph and link preview cards to a full-bleed vintage atlas banner."
 }

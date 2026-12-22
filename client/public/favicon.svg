@@ -1,14 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- Outer Full Globe Ring (Edge-to-Edge: r=28, center=32, stroke=5) -->
-  <circle cx="32" cy="32" r="28" fill="none" stroke="#34d399" stroke-width="5" />
+  <style>
+    .land { fill: #2a5942; fill-opacity: 0.26; }
+    .grid { stroke: #4c8a69; }
+    .ring { stroke: #2a5942; }
+    .beacon-outer { fill: #c8963e; }
+    .beacon-inner { fill: #f4f1e7; }
+    @media (prefers-color-scheme: dark) {
+      .land { fill: #70b88e; fill-opacity: 0.26; }
+      .grid { stroke: #4f8f6d; }
+      .ring { stroke: #70b88e; }
+      .beacon-outer { fill: #e0b04f; }
+      .beacon-inner { fill: #0f1419; }
+    }
+  </style>
+  <defs>
+    <clipPath id="e4Clip">
+      <circle cx="32" cy="32" r="27.2" />
+    </clipPath>
+  </defs>
 
-  <!-- Equator Line -->
-  <line x1="4" y1="32" x2="60" y2="32" stroke="#34d399" stroke-width="4.5" stroke-linecap="round" />
+  <!-- Stylized Vintage-Atlas Continents clipped cleanly inside the globe -->
+  <g clip-path="url(#e4Clip)" class="land">
+    <path d="M 8 18 C 11 14 17 13 21 16 C 24 18 23 23 20 26 C 18 28 19 30 22 33 C 26 37 25 45 20 51 C 17 54 14 51 14 45 C 14 40 12 37 9 34 C 6 30 5 22 8 18 Z" />
+    <path d="M 33 13 C 39 10 49 12 55 18 C 59 22 57 27 52 29 C 47 31 44 28 40 31 C 37 33 41 37 40 43 C 39 48 34 52 31 48 C 29 45 31 39 29 34 C 27 30 30 24 33 21 C 35 19 31 15 33 13 Z" />
+    <path d="M 48 42 C 51 40 55 42 55 45 C 55 48 51 49 48 47 C 46 46 46 43 48 42 Z" />
+  </g>
 
-  <!-- Prime Meridian (Ellipse) -->
-  <ellipse cx="32" cy="32" rx="12.5" ry="28" fill="none" stroke="#10b981" stroke-width="4.5" />
+  <!-- Equator & Meridian -->
+  <g clip-path="url(#e4Clip)" class="grid" stroke-width="2.8" fill="none" stroke-linecap="round">
+    <line x1="4" y1="32" x2="60" y2="32" />
+    <ellipse cx="32" cy="32" rx="12.5" ry="27.5" />
+  </g>
 
-  <!-- Target Point / Bright White Core with Emerald Beacon -->
-  <circle cx="42" cy="21" r="7.5" fill="#10b981" />
-  <circle cx="42" cy="21" r="3.5" fill="#f8fafc" />
+  <!-- Outer Globe Ring -->
+  <circle cx="32" cy="32" r="27.5" fill="none" class="ring" stroke-width="4.2" />
+
+  <!-- Antique Brass Waypoint Beacon -->
+  <circle cx="42" cy="21" r="7.0" class="beacon-outer" />
+  <circle cx="42" cy="21" r="3.0" class="beacon-inner" />
 </svg>

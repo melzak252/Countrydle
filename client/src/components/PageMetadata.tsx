@@ -8,7 +8,7 @@ import { getEditorialGuide } from '../data/editorialGuides';
 import { usePageMetadataOverride, type PageMetadataInput } from '../lib/pageMetadata';
 
 const ORIGIN = 'https://countrydle.online';
-const IMAGE = `${ORIGIN}/android-chrome-512x512.png?v=2.0.13`;
+const IMAGE = `${ORIGIN}/og-image.png?v=2.6.2`;
 
 
 type RouteMetadata = PageMetadataInput & { pageType?: string };
@@ -336,7 +336,7 @@ export default function PageMetadata() {
     setMeta('property', 'og:image', IMAGE);
     setMeta('property', 'article:published_time', publishedTime);
     setMeta('property', 'article:modified_time', modifiedTime);
-    setMeta('name', 'twitter:card', 'summary');
+    setMeta('name', 'twitter:card', 'summary_large_image');
     setMeta('name', 'twitter:title', metadata.title);
     setMeta('name', 'twitter:description', metadata.description);
     setMeta('name', 'twitter:image', IMAGE);
