@@ -29,9 +29,19 @@ from urllib.parse import urlparse
 from urllib.request import urlopen
 
 try:
-    from country_additions import add_kosovo_facts, provision_country_groups, provision_country_sources
+    from country_additions import (
+        add_kosovo_facts,
+        fix_curated_official_languages,
+        provision_country_groups,
+        provision_country_sources,
+    )
 except ImportError:
-    from scripts.country_additions import add_kosovo_facts, provision_country_groups, provision_country_sources
+    from scripts.country_additions import (
+        add_kosovo_facts,
+        fix_curated_official_languages,
+        provision_country_groups,
+        provision_country_sources,
+    )
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -712,6 +722,7 @@ def main() -> int:
             inserted += 1
         if "Kosovo" in app_countries:
             inserted += int(add_kosovo_facts(connection))
+        fix_curated_official_languages(connection)
         provision_country_groups(connection)
         from country_fact_provenance import ensure_schema, import_source
         ensure_schema(connection)

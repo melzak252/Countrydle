@@ -87,31 +87,81 @@ describe('mapQuizTyping', () => {
       entity: { id: 9 },
     });
 
-    // Prefix guard: typing "1" live waits because "11" starts with "1", but Enter submits "1"
-    expect(matchTypingInput('1', index, solved, { allowPrefixMatch: false })).toEqual({
-      status: 'ambiguous_prefix',
-    });
-    expect(matchTypingInput('1', index, solved, { allowPrefixMatch: true })).toMatchObject({
+    // Shorter exact match wins immediately (e.g. "1" before "11", "Baja California" before "Baja California Sur");
+    // once the shorter entity is solved, typing the longer name sails past it cleanly.
+    expect(matchTypingInput('1', index, solved, { allowPrefixMatch: false })).toMatchObject({
       status: 'matched',
       entity: { id: 10 },
     });
-
-    // Prefix guard: "baja california" waits live because "baja california sur" is unsolved; once Sur is solved, it matches immediately
-    expect(matchTypingInput('baja california', index, solved, { allowPrefixMatch: false })).toEqual({
-      status: 'ambiguous_prefix',
+    solved.add(10);
+    expect(matchTypingInput('11', index, solved, { allowPrefixMatch: false })).toMatchObject({
+      status: 'matched',
+      entity: { id: 11 },
     });
-    solved.add(13);
+
     expect(matchTypingInput('baja california', index, solved, { allowPrefixMatch: false })).toMatchObject({
       status: 'matched',
       entity: { id: 12 },
     });
-
-    // Already solved check on Enter submit
     solved.add(12);
+    expect(matchTypingInput('baja california', index, solved, { allowPrefixMatch: false })).toMatchObject({
+      status: 'already_solved',
+      entity: { id: 12 },
+    });
+    expect(matchTypingInput('baja california sur', index, solved, { allowPrefixMatch: false })).toMatchObject({
+      status: 'matched',
+      entity: { id: 13 },
+    });
     expect(matchTypingInput('baja california', index, solved, { allowPrefixMatch: true })).toMatchObject({
       status: 'already_solved',
       entity: { id: 12 },
     });
+  });
+
+  test('shorter-first prefix matching works across Germany and other colliding region quizzes', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const dataRoot = path.resolve(import.meta.dir, '../../server/map_quiz/data');
+
+    const cases: Array<{ scope: string; shortQuery: string; shortName: string; longQuery: string; longName: string }> = [
+      { scope: 'germany_states', shortQuery: 'Sachsen', shortName: 'Sachsen', longQuery: 'Sachsen-Anhalt', longName: 'Sachsen-Anhalt' },
+      { scope: 'germany_states', shortQuery: 'Saxony', shortName: 'Sachsen', longQuery: 'Saxony-Anhalt', longName: 'Sachsen-Anhalt' },
+      { scope: 'germany_states', shortQuery: 'Saksonia', shortName: 'Sachsen', longQuery: 'Saksonia-Anhalt', longName: 'Sachsen-Anhalt' },
+      { scope: 'brazil_states', shortQuery: 'Mato Grosso', shortName: 'Mato Grosso', longQuery: 'Mato Grosso do Sul', longName: 'Mato Grosso do Sul' },
+      { scope: 'brazil_states', shortQuery: 'Para', shortName: 'Pará', longQuery: 'Parana', longName: 'Paraná' },
+      { scope: 'mexico_states', shortQuery: 'Baja California', shortName: 'Baja California', longQuery: 'Baja California Sur', longName: 'Baja California Sur' },
+      { scope: 'krakow_districts', shortQuery: 'Podgorze', shortName: 'Podgórze', longQuery: 'Podgorze Duchackie', longName: 'Podgórze Duchackie' },
+      { scope: 'lublin_districts', shortQuery: 'Slawin', shortName: 'Sławin', longQuery: 'Slawinek', longName: 'Sławinek' },
+      { scope: 'poznan_districts', shortQuery: 'Piatkowo', shortName: 'Piątkowo', longQuery: 'Piatkowo Polnoc', longName: 'Piątkowo Północ' },
+      { scope: 'gdansk_districts', shortQuery: 'Orunia', shortName: 'Orunia–Św. Wojciech–Lipce', longQuery: 'Orunia Gorna', longName: 'Orunia Górna–Gdańsk Południe' },
+      { scope: 'seoul_districts', shortQuery: 'Jung', shortName: 'Jung', longQuery: 'Jungnang', longName: 'Jungnang' },
+      { scope: 'sf_neighborhoods', shortQuery: 'Presidio', shortName: 'Presidio', longQuery: 'Presidio Heights', longName: 'Presidio Heights' },
+      { scope: 'budapest_districts', shortQuery: 'XVII', shortName: 'XVII. Rákosmente', longQuery: 'XVIII', longName: 'XVIII. Pestszentlőrinc' },
+    ];
+
+    for (const c of cases) {
+      const payload = JSON.parse(fs.readFileSync(path.join(dataRoot, `${c.scope}.json`), 'utf8'));
+      const index = buildTypingIndex(payload.entities as MapQuizEntity[]);
+      const solved = new Set<number>();
+
+      // Shorter name matches immediately on live typing
+      const shortMatch = matchTypingInput(c.shortQuery, index, solved, { allowPrefixMatch: false });
+      expect(shortMatch).toMatchObject({ status: 'matched', entity: { name: c.shortName } });
+      if (shortMatch.status !== 'matched') continue;
+      solved.add(shortMatch.entity.id);
+
+      // While typing the prefix of the longer name, the already-solved shorter entity does not block progress
+      expect(matchTypingInput(c.shortQuery, index, solved, { allowPrefixMatch: false })).toMatchObject({
+        status: 'already_solved',
+        entity: { name: c.shortName },
+      });
+
+      // Completing the longer name matches the longer entity immediately
+      expect(matchTypingInput(c.longQuery, index, solved, { allowPrefixMatch: false })).toMatchObject({
+        status: 'matched',
+        entity: { name: c.longName },
+      });
+    }
   });
 
   test('formatQuizDuration formats mm:ss', () => {

@@ -138,13 +138,13 @@ export function matchTypingInput(
   rawInput: string,
   index: MapQuizTypingIndex,
   solvedIds: ReadonlySet<number>,
-  options: { allowPrefixMatch: boolean },
+  options?: { allowPrefixMatch?: boolean },
 ): MapQuizTypingMatch {
+  void options;
   const queries = expandLatinVariants(rawInput);
   if (queries.length === 0) return { status: 'no_match' };
 
   let matchedSolvedEntity: MapQuizEntity | null = null;
-  let sawPrefixConflict = false;
 
   for (const query of queries) {
     const candidateIds = index.keyToEntityIds.get(query);
@@ -158,27 +158,12 @@ export function matchTypingInput(
       continue;
     }
 
-    const targetId = unsolvedIds[0];
-    if (!options.allowPrefixMatch) {
-      // Wait for user to finish typing or press Enter if another unsolved entity starts with this exact prefix
-      const otherEntityHasLongerKey = index.allKeys.some(
-        ({ key, entityId }) =>
-          entityId !== targetId &&
-          !solvedIds.has(entityId) &&
-          key.length > query.length &&
-          key.startsWith(query),
-      );
-      if (otherEntityHasLongerKey) {
-        sawPrefixConflict = true;
-        continue;
-      }
-    }
-
-    const entity = index.entitiesById.get(targetId);
+    // Prefer the shorter exact match immediately (e.g. "Sachsen" before "Sachsen-Anhalt");
+    // once the shorter entity is solved, typing the longer name matches cleanly.
+    const entity = index.entitiesById.get(unsolvedIds[0]);
     if (entity) return { status: 'matched', entity };
   }
 
-  if (sawPrefixConflict) return { status: 'ambiguous_prefix' };
   if (matchedSolvedEntity) return { status: 'already_solved', entity: matchedSolvedEntity };
   return { status: 'no_match' };
 }

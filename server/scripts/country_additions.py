@@ -329,6 +329,33 @@ def add_turkey_sea_of_marmara(connection: sqlite3.Connection) -> bool:
     return True
 
 
+CURATED_OFFICIAL_LANGUAGE_REMOVALS: dict[str, tuple[str, ...]] = {
+    # Constitution of Belize / Ministry of Foreign Affairs of Belize:
+    # English is the sole official language; Spanish and Belizean Creole are
+    # widely spoken/vernacular languages, not legally official.
+    "BLZ": ("Spanish", "Belizean Creole"),
+}
+
+
+def fix_curated_official_languages(connection: sqlite3.Connection) -> int:
+    """Idempotently remove non-official languages imported into country_languages."""
+    before = connection.total_changes
+    for cca3, languages in CURATED_OFFICIAL_LANGUAGE_REMOVALS.items():
+        row = connection.execute(
+            "SELECT id FROM countries WHERE cca3 = ?",
+            (cca3,),
+        ).fetchone()
+        if not row:
+            continue
+        country_id = row[0]
+        for language_name in languages:
+            connection.execute(
+                "DELETE FROM country_languages WHERE country_id = ? AND language_name = ?",
+                (country_id, language_name),
+            )
+    return connection.total_changes - before
+
+
 def provision_country_groups(connection: sqlite3.Connection) -> int:
     """Idempotently ensure cultural_group and additional subregion group memberships exist."""
     before = connection.total_changes
@@ -381,6 +408,7 @@ def provision_country_additions(data_dir: Path) -> None:
         add_kosovo_facts(connection)
         add_taiwan_facts(connection)
         add_turkey_sea_of_marmara(connection)
+        fix_curated_official_languages(connection)
         provision_country_groups(connection)
 
 
