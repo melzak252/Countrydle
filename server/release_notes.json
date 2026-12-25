@@ -1,5 +1,5 @@
 {
-  "version": "2.6.3",
-  "title": "Belize Official Language Fix & Shorter-First Map Quiz Typing",
-  "body": "- Corrected Belize's official language data so only English is listed as official (Spanish and Belizean Creole are no longer marked as official languages).\n- Updated typing mode in map quizzes to match shorter exact names immediately (for example, Sachsen before Sachsen-Anhalt and similar prefix-colliding regions), while still matching the longer name cleanly afterward."
+  "version": "2.6.4",
+  "title": "Fix South & North America Continent Matching",
+  "body": "- Fixed a bug where questions such as \"does it belong to South America?\", \"is it located in South America?\", and \"is it part of North America?\" were broadened to \"Americas\" instead of checking the specific continent.\n- Removed conflicting North/South America overrides from region aliases and prioritized continent matching before geographic areas for membership phrasings (including Eurasia and the Americas)."
 }
