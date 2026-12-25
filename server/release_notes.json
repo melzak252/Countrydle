@@ -1,5 +1,5 @@
 {
-  "version": "2.7.0",
-  "title": "Mobile Redesign, Navigation Polish & Friend Duels Fixes",
-  "body": "- Redesigned the home page for mobile with centered hero layout, four streamlined featured puzzles (Countrydle, Flagdle, Flag Shades, Powiat Map Quiz), hidden secondary links, and a compact 2-column map quiz grid.\n- Fixed map quiz shake, sticky hover highlights, bottom empty space, and auto-scroll issues on mobile devices.\n- Redesigned the navigation menu with streamlined Play/Guides/Help dropdowns on desktop and a new mobile drawer featuring countdown, quick-play tiles, and collapsible daily modes.\n- Overhauled Friend Duels across desktop and mobile: added diacritic-insensitive secret search, bottom-docked mobile lobby secret card (no zoom-control overlap), map-first mobile start, improved mobile bottom action bar, fixed desktop HUD wrapping, clearer AI/database source badges, eliminated pre-join 403 errors and redundant WebSocket frames, improved US States mobile framing, and deduplicated regional label explanations."
+  "version": "2.7.1",
+  "title": "Historical State Fallback & Powiat Region Fixes",
+  "body": "- Fixed Wojewodztwodle and Powiatdle so questions about historical states, monastic orders, empires, or duchies not stored locally (such as Zakon Krzyżacki / Teutonic Order or Księstwo Warszawskie / Duchy of Warsaw) fall back to AI/RAG instead of returning a false No.\n- Added idempotent startup repairs for 8 Polish county/city historical region and partition bugs caused by Polish stem-matching mismatches (including Powiat olsztyński -> Warmia, Powiat kartuski -> Kaszuby, Powiat cieszyński -> Śląsk Cieszyński / Austrian partition / Galicia, Powiat wąbrzeski, Zielona Góra, Suwałki, Nowy Sącz, and Krosno)."
 }
