@@ -42,8 +42,6 @@ REGION_ALIASES = {
     "ameryk": "Americas",
     "ameryce": "Americas",
     "ameryka": "Americas",
-    "north america": "Americas",
-    "south america": "Americas",
     "oceania": "Oceania",
 }
 
@@ -382,6 +380,6 @@ def expand_geographic_areas(areas: Iterable[str]) -> set[str]:
 
 
 GEOGRAPHIC_AREA_ALIASES = {
-    **SUBREGION_ALIASES,
     **REGION_ALIASES,
+    **SUBREGION_ALIASES,
 }

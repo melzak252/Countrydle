@@ -147,7 +147,7 @@ _COUNTRY_PATTERN = re.compile(
 
 _ENTITY_CONTINENTS = {_norm(value): value for value in CONTINENT_ALIASES.values()}
 _ENTITY_AREAS = {
-    _norm(alias): value for alias, value in (SUBREGION_ALIASES | REGION_ALIASES).items()
+    _norm(alias): value for alias, value in (REGION_ALIASES | SUBREGION_ALIASES).items()
 }
 _ENTITY_AREAS.update({
     _norm(alias): canonical for canonical, aliases in AREAS.items() for alias in aliases
@@ -702,6 +702,18 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
     )
     if m_in_area is not None:
         area_key = _norm(m_in_area.group("area"))
+        union = _ENTITY_UNIONS.get(area_key)
+        if union is not None:
+            ast = [
+                _node("contains", "continent", union[0]),
+                _node("contains", "continent", union[1]),
+                {"operator": "or", "args": [0, 1]},
+            ]
+            wording = f"Is the country in {'Eurasia' if union == ('Europe', 'Asia') else 'the Americas'}?"
+            return ast, wording
+        continent = _ENTITY_CONTINENTS.get(area_key)
+        if continent is not None:
+            return [_node("contains", "continent", continent)], f"Is the country in {continent}?"
         area = _ENTITY_AREAS.get(area_key)
         if area is not None:
             return [_node("contains", "geographic_area", area)], f"Is the country in {area}?"
