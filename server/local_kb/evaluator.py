@@ -35,6 +35,27 @@ from .db import (
 from .models import LocalAnswer, LocalModeConfig, QuestionPlan, _safe_identifier
 
 
+def _known_list_values(conn: sqlite3.Connection, config: LocalModeConfig, rel_name: str) -> set[str]:
+    spec = config.list_relations.get(rel_name)
+    if not spec:
+        return set()
+    raw_table, raw_column = spec
+    table = _safe_identifier(raw_table)
+    column = _safe_identifier(raw_column)
+    return {
+        fold_polish(row[0])
+        for row in conn.execute(f"SELECT DISTINCT {column} FROM {table}")
+        if row[0] is not None
+    }
+
+
+def _resolve_region_value(right: Any) -> tuple[str | None, str]:
+    r_norm = norm(right)
+    folded_r = fold_polish(right)
+    target = POLISH_REGION_ALIASES.get(r_norm) or POLISH_REGION_ALIASES.get(folded_r)
+    return target, folded_r
+
+
 def evaluate(
     conn: sqlite3.Connection,
     config: LocalModeConfig,
@@ -299,12 +320,16 @@ def evaluate(
             if rel_name == "major_rivers" and r_norm in POLISH_RIVER_ALIASES:
                 target_river = POLISH_RIVER_ALIASES[r_norm]
                 return any(norm(v) == norm(target_river) for v in left)
-            if rel_name == "historical_partitions" and r_norm in POLISH_HISTORICAL_PARTITION_ALIASES:
-                target_partition = POLISH_HISTORICAL_PARTITION_ALIASES[r_norm]
-                return any(norm(v) == norm(target_partition) for v in left)
-            if rel_name in {"historical_regions", "landform_regions", "regional_labels"}:
-                folded_r = fold_polish(right)
-                target_region = POLISH_REGION_ALIASES.get(r_norm) or POLISH_REGION_ALIASES.get(folded_r)
+            if rel_name == "historical_partitions":
+                if r_norm in POLISH_HISTORICAL_PARTITION_ALIASES:
+                    target_partition = POLISH_HISTORICAL_PARTITION_ALIASES[r_norm]
+                    return any(norm(v) == norm(target_partition) for v in left)
+                known_partitions = _known_list_values(conn, config, rel_name)
+                if known_partitions and fold_polish(right) not in known_partitions:
+                    return None
+                return any(fold_polish(v) == fold_polish(right) for v in left)
+            if rel_name in {"historical_region", "historical_regions", "landform_regions", "regional_labels"}:
+                target_region, folded_r = _resolve_region_value(right)
                 if target_region:
                     return any(fold_polish(v) == fold_polish(target_region) for v in left)
                 if config.mode_name == "Powiatdle" and rel_name == "historical_regions" and r_norm in POLISH_HISTORICAL_PARTITION_ALIASES:
@@ -313,6 +338,13 @@ def evaluate(
                         partitions = get_relation_value(conn, config, left_row, "historical_partitions") or []
                         if any(norm(v) == norm(target_partition) for v in partitions):
                             return True
+                        return False
+                if rel_name in {"historical_region", "historical_regions"}:
+                    # Unknown terms (e.g. historical states/orders like Teutonic Order or partitions
+                    # not recorded in the table) must fall back to RAG instead of returning a false NO.
+                    known_regions = _known_list_values(conn, config, rel_name)
+                    if known_regions and folded_r not in known_regions:
+                        return None
                 return any(fold_polish(v) == folded_r for v in left)
             if rel_name in {"national_parks", "major_lakes", "lakes", "health_resorts"} and config.mode_name in {"Powiatdle", "Wojewodztwodle"}:
                 folded_r = fold_polish(right)
@@ -355,8 +387,14 @@ def evaluate(
     if op == "contains_partial":
         rel_name = left_node.get("relation") if isinstance(left_node, dict) else ""
         r_val = POLISH_RIVER_ALIASES.get(norm(right), right) if rel_name == "major_rivers" else right
-        if rel_name in {"historical_regions", "landform_regions", "regional_labels"}:
-            r_val = POLISH_REGION_ALIASES.get(norm(right)) or POLISH_REGION_ALIASES.get(fold_polish(right)) or r_val
+        if rel_name in {"historical_region", "historical_regions", "landform_regions", "regional_labels"}:
+            target_region, folded_r = _resolve_region_value(right)
+            if target_region:
+                r_val = target_region
+            elif rel_name in {"historical_region", "historical_regions"}:
+                known_regions = _known_list_values(conn, config, rel_name)
+                if known_regions and not any(folded_r in known for known in known_regions):
+                    return None
         if isinstance(left, list):
             return any(fold_polish(v) == fold_polish(r_val) or fold_polish(r_val) in fold_polish(v) for v in left)
         return fold_polish(r_val) in fold_polish(left)

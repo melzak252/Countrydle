@@ -58,7 +58,14 @@ LOCAL_CONFIG = LocalModeConfig(
         "- For informal location labels such as 'zachodnia Polska' / 'western Poland', 'wschodnia Polska' / 'eastern Poland', "
         "'północna Polska' / 'northern Poland', 'południowa Polska' / 'southern Poland', 'centralna Polska' / 'central Poland' / 'middle part of Poland', "
         "'north-western Poland', 'nadmorska Polska', or historical/common areas such as Śląsk, Małopolska, Pomorze, Mazury, Podlasie, "
-        "prefer relation regional_labels. Use macroregion only for exact broad macroregion wording."
+        "prefer relation regional_labels. Use macroregion only for exact broad macroregion wording.\n"
+        "- Relation historical_region ONLY covers traditional Polish geographic/ethnographic regions stored locally "
+        "(e.g. Śląsk, Dolny Śląsk, Górny Śląsk, Małopolska, Wielkopolska, Mazowsze, Mazury, Warmia, Powiśle, Pomorze, Kaszuby, "
+        "Kociewie, Żuławy, Kujawy, Pałuki, Podlasie, Suwalszczyzna, Lubelszczyzna, Polesie, Podkarpacie, Ruś Czerwona, "
+        "Podhale, Orawa, Spisz, Łużyce, Ziemia lubuska, Ziemia chełmińska, Ziemia łęczycka, Ziemia sieradzka, Ziemia sandomierska, "
+        "Zagłębie Dąbrowskie). Questions about historical states, monastic orders, empires, kingdoms, duchies, or partitions "
+        "(e.g. Zakon Krzyżacki / Teutonic Order, Prussia / Prusy, Austria, Russia, zabory / partitions, Congress Poland / Kongresówka, "
+        "Duchy of Warsaw / Księstwo Warszawskie, II RP, PRL) are NOT covered locally and MUST return supported=false so they fall back to AI/RAG."
     ),
 )
 

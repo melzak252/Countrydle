@@ -15,6 +15,7 @@ from friend_matches import start_workers, stop_workers
 from countrydle.local_answering import DEFAULT_DB_PATH
 from scripts.build_english_county_facts_sqlite import build as build_english_county_facts
 from scripts.country_additions import provision_country_additions
+from scripts.powiat_repairs import repair_powiat_historical_facts
 from utils.ai_clients import close_ai_clients
 
 
@@ -45,6 +46,7 @@ async def lifespan(app: FastAPI):
     try:
         await init_models(engine)
         await asyncio.to_thread(provision_country_additions, DEFAULT_DB_PATH.parent)
+        await asyncio.to_thread(repair_powiat_historical_facts, DEFAULT_DB_PATH.parent)
         if not (DEFAULT_DB_PATH.parent / "english_county_facts.sqlite").is_file():
             await asyncio.to_thread(build_english_county_facts)
 

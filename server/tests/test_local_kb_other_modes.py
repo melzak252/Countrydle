@@ -959,6 +959,100 @@ def test_powiat_historical_regions_english_and_unaccented_aliases():
     assert res_ascii is not None and res_ascii.answer is True
 
 
+@pytest.mark.parametrize("operator", ["contains", "contains_exact", "contains_partial"])
+@pytest.mark.parametrize("value", ["Zakon Krzyżacki", "Teutonic Order", "Prusy Wschodnie", "Zabór pruski"])
+def test_wojewodztwo_unknown_historical_state_falls_back_instead_of_false_no(operator, value):
+    result = answer(VOIVODESHIP_RUNTIME_CONFIG, "Warmińsko-Mazurskie", {
+        "operator": operator,
+        "left": {"entity": "target_voivodeship", "relation": "historical_region"},
+        "right": {"value": value},
+    })
+    assert result is None
+
+
+def test_wojewodztwo_known_historical_region_still_answers_deterministically():
+    yes_res = answer(VOIVODESHIP_RUNTIME_CONFIG, "Warmińsko-Mazurskie", {
+        "operator": "contains_exact",
+        "left": {"entity": "target_voivodeship", "relation": "historical_region"},
+        "right": {"value": "Warmia"},
+    })
+    no_res = answer(VOIVODESHIP_RUNTIME_CONFIG, "Małopolskie", {
+        "operator": "contains_exact",
+        "left": {"entity": "target_voivodeship", "relation": "historical_region"},
+        "right": {"value": "Warmia"},
+    })
+    assert yes_res is not None and yes_res.answer is True
+    assert no_res is not None and no_res.answer is False
+
+
+@pytest.mark.parametrize("relation, value", [
+    ("historical_regions", "Zakon Krzyżacki"),
+    ("historical_regions", "Księstwo Warszawskie"),
+    ("historical_partitions", "Księstwo Warszawskie"),
+    ("historical_partitions", "Zakon Krzyżacki"),
+    ("historical_partitions", "Duchy of Warsaw"),
+])
+def test_powiat_unknown_historical_state_falls_back_instead_of_false_no(relation, value):
+    result = answer(POWIAT_CONFIG, "Powiat olsztyński", {
+        "operator": "contains_exact",
+        "left": {"entity": "target_powiat", "relation": relation},
+        "right": {"value": value},
+    })
+    assert result is None
+
+
+def test_powiat_known_historical_partition_still_answers_deterministically():
+    res = answer(POWIAT_CONFIG, "Powiat olsztyński", {
+        "operator": "contains_exact",
+        "left": {"entity": "target_powiat", "relation": "historical_partitions"},
+        "right": {"value": "Zabór pruski"},
+    })
+    assert res is not None and res.answer is True
+
+
+def test_repair_powiat_historical_facts_fixes_stem_bugs_idempotently(tmp_path):
+    import shutil
+    import sqlite3
+    from dataclasses import replace
+    from scripts.powiat_repairs import repair_powiat_historical_facts
+
+    copy_db = tmp_path / "powiat_facts.sqlite"
+    shutil.copy2(POWIAT_CONFIG.db_path, copy_db)
+    repaired_cfg = replace(POWIAT_CONFIG, db_path=copy_db)
+
+    # First run applies fixes (may be >0 on un-repaired DB, 0 if already repaired); second run MUST be 0.
+    repair_powiat_historical_facts(tmp_path)
+    assert repair_powiat_historical_facts(tmp_path) == 0
+
+    checks = [
+        ("Powiat olsztyński", "historical_regions", "Warmia", True),
+        ("Powiat olsztyński", "historical_regions", "Mazury", False),
+        ("Powiat kartuski", "historical_regions", "Kaszuby", True),
+        ("Powiat cieszyński", "historical_regions", "Śląsk Cieszyński", True),
+        ("Powiat cieszyński", "historical_partitions", "Zabór austriacki", True),
+        ("Powiat cieszyński", "historical_partitions", "Zabór pruski", False),
+        ("Powiat cieszyński", "historical_partitions", "Ziemie Odzyskane", False),
+        ("Powiat wąbrzeski", "historical_regions", "Ziemia chełmińska", True),
+        ("Zielona Góra", "historical_regions", "Dolny Śląsk", True),
+        ("Suwałki", "historical_regions", "Suwalszczyzna", True),
+        ("Nowy Sącz", "historical_regions", "Beskidy", True),
+        ("Krosno", "historical_regions", "Beskidy", True),
+    ]
+    for powiat_name, relation, value, expected in checks:
+        res = answer(repaired_cfg, powiat_name, {
+            "operator": "contains_exact",
+            "left": {"entity": "target_powiat", "relation": relation},
+            "right": {"value": value},
+        })
+        assert res is not None and res.answer is expected, f"{powiat_name} {relation} {value}: got {res}"
+
+    with sqlite3.connect(copy_db) as conn:
+        row = conn.execute(
+            "SELECT region_name FROM powiat_landform_regions r JOIN powiats p ON p.id=r.powiat_id WHERE p.name='Powiat olsztyński'"
+        ).fetchall()
+        assert {r[0] for r in row} == {"Warmia", "Pojezierze Mazurskie"}
+
+
 def test_powiat_seat_english_and_unaccented_aliases():
     res = answer(POWIAT_CONFIG, "Powiat wrocławski", {
         "operator": "equals",

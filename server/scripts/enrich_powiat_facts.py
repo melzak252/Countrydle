@@ -664,7 +664,7 @@ def enrich_database(db_path: Path):
             elif woj in {"małopolskie", "podkarpackie"}:
                 partitions.update(["Zabór austriacki", "Galicja"])
             elif woj == "śląskie":
-                if any(x in pname.lower() for x in ["cieszyn", "bielsk", "żywiec"]):
+                if any(x in pname.lower() for x in ["cieszyn", "cieszyń", "bielsk", "żywiec"]):
                     partitions.update(["Zabór austriacki", "Galicja"])
                 elif any(x in pname.lower() for x in ["częstochow", "kłobuck", "myszkow", "zawierc", "będziń", "bedzin", "sosnowiec", "dąbrowa", "dabrowa", "jaworzno"]):
                     partitions.add("Zabór rosyjski")
@@ -677,7 +677,7 @@ def enrich_database(db_path: Path):
             elif woj == "opolskie":
                 regions.update(["Górny Śląsk", "Śląsk"])
             elif woj == "śląskie":
-                if any(x in pname.lower() for x in ["cieszyn", "bielsk", "żywiec"]):
+                if any(x in pname.lower() for x in ["cieszyn", "cieszyń", "bielsk", "żywiec"]):
                     regions.update(["Górny Śląsk", "Śląsk", "Śląsk Cieszyński", "Małopolska", "Galicja", "Beskidy"])
                 elif any(x in pname.lower() for x in ["częstochow", "kłobuck", "myszkow", "zawierc", "będziń", "bedzin", "sosnowiec", "dąbrowa", "dabrowa", "jaworzno"]):
                     regions.update(["Małopolska", "Zagłębie Dąbrowskie"])
@@ -685,11 +685,11 @@ def enrich_database(db_path: Path):
                     regions.update(["Górny Śląsk", "Śląsk"])
             elif woj == "małopolskie":
                 regions.update(["Małopolska", "Galicja"])
-                if any(x in pname.lower() for x in ["tatrzań", "nowotar", "nowosąd", "gorlic", "suski"]):
+                if any(x in pname.lower() for x in ["tatrzań", "nowotar", "nowosąd", "nowy sącz", "gorlic", "suski"]):
                     regions.update(["Karpaty", "Podhale", "Beskidy"])
             elif woj == "podkarpackie":
                 regions.update(["Małopolska", "Galicja", "Podkarpacie"])
-                if any(x in pname.lower() for x in ["bieszczad", "leski", "sanoc", "krośnień", "jasiel"]):
+                if any(x in pname.lower() for x in ["bieszczad", "leski", "sanoc", "krośnień", "krosno", "jasiel"]):
                     regions.update(["Bieszczady", "Karpaty", "Beskidy"])
             elif woj == "świętokrzyskie":
                 regions.update(["Małopolska", "Ziemia sandomierska", "Góry Świętokrzyskie"])
@@ -705,7 +705,7 @@ def enrich_database(db_path: Path):
                 regions.add("Podlasie")
                 if any(x in pname.lower() for x in ["łomż", "kolneń", "grajew", "zambrow"]):
                     regions.update(["Mazowsze", "Ziemia łomżyńska"])
-                if any(x in pname.lower() for x in ["suwal", "sejneń", "augustow"]):
+                if any(x in pname.lower() for x in ["suwal", "suwał", "sejneń", "augustow"]):
                     regions.add("Suwalszczyzna")
             elif woj == "łódzkie":
                 regions.update(["Ziemia łódzka", "Ziemia sieradzka", "Ziemia łęczycka", "Wielkopolska"])
@@ -713,20 +713,20 @@ def enrich_database(db_path: Path):
                 regions.add("Wielkopolska")
             elif woj == "lubuskie":
                 regions.update(["Ziemia lubuska", "Wielkopolska"])
-                if any(x in pname.lower() for x in ["zielonogór", "nowosol", "żar", "żagań"]):
+                if any(x in pname.lower() for x in ["zielonogór", "zielona góra", "nowosol", "żar", "żagań"]):
                     regions.update(["Dolny Śląsk", "Śląsk"])
             elif woj == "zachodniopomorskie":
                 regions.update(["Pomorze Zachodnie", "Pomorze"])
             elif woj == "pomorskie":
                 regions.update(["Pomorze Gdańskie", "Pomorze"])
-                if any(x in pname.lower() for x in ["kartuz", "kościers", "wejherow", "puc", "bytow", "chojnic", "lębor", "gdyn", "gdań", "sopot"]):
+                if any(x in pname.lower() for x in ["kartuz", "kartus", "kościers", "wejherow", "puc", "bytow", "chojnic", "lębor", "gdyn", "gdań", "sopot"]):
                     regions.add("Kaszuby")
                 if any(x in pname.lower() for x in ["starogard", "tczew"]):
                     regions.add("Kociewie")
             elif woj == "kujawsko-pomorskie":
                 if any(x in pname.lower() for x in ["włocław", "inowrocław", "aleksandr", "radziej"]):
                     regions.add("Kujawy")
-                if any(x in pname.lower() for x in ["toruń", "chełmiń", "grudziądz", "wąbrzeź"]):
+                if any(x in pname.lower() for x in ["toruń", "chełmiń", "grudziądz", "wąbrzeź", "wąbrzes"]):
                     regions.add("Ziemia chełmińska")
                 if any(x in pname.lower() for x in ["rypiń", "lipnow", "golub"]):
                     regions.add("Ziemia dobrzyńska")
@@ -736,7 +736,7 @@ def enrich_database(db_path: Path):
                     regions.add("Wielkopolska")
                 regions.add("Kujawy")
             elif woj == "warmińsko-mazurskie":
-                if any(x in pname.lower() for x in ["olsztyn", "lidzbar", "braniew"]):
+                if any(x in pname.lower() for x in ["olsztyn", "olsztyń", "lidzbar", "braniew"]):
                     regions.add("Warmia")
                 else:
                     regions.add("Mazury")
