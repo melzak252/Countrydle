@@ -199,7 +199,7 @@ function MapControls({
         onClear={clearMapMarkings}
         className={isGameOver && correctCountryName ? 'max-md:!top-[13.5rem]' : 'max-md:!top-[11rem]'}
       />
-      <div className="absolute top-[5.75rem] left-[12px] md:top-[5.25rem] md:left-[12px] z-[1050] flex flex-col gap-1 md:gap-2">
+      <div className="absolute top-[5.75rem] left-[12px] md:top-[5.25rem] md:left-[12px] z-[1050] flex flex-col gap-1 md:flex-row md:gap-1.5">
         {defaultCenter && (
           <button
             onClick={(e) => {
@@ -524,6 +524,7 @@ export function ControlledMapBox({
 
         current.current.interaction.handleEntityMapClick(countryName.toUpperCase(), false);
         current.current.onCountryClick?.(countryName);
+        (layer as FeatureLayer).closeTooltip?.();
       },
       contextmenu: (e: L.LeafletMouseEvent) => {
         e.originalEvent?.preventDefault?.();
@@ -534,6 +535,7 @@ export function ControlledMapBox({
         current.current.interaction.handleEntityMapClick(countryName.toUpperCase(), true);
       },
       mouseover: () => {
+        if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         if (!current.current.eligibleNames.has(countryNameKey(countryName))) return;
         const l = layer as FeatureLayer;
         if (activeHoverLayerRef.current && activeHoverLayerRef.current !== l) {

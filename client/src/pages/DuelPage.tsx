@@ -14,6 +14,8 @@ import {
   X,
   MessageSquare,
   Trophy,
+  Lock,
+  Search,
 } from 'lucide-react';
 import { useFriendMatch } from '../hooks/useFriendMatch';
 import { useAuthStore } from '../stores/authStore';
@@ -71,10 +73,10 @@ function InviteLink({ code, copy }: { code: string; copy: DuelCopy }) {
         <span>{copy.invite}</span>
       </h2>
       <label className="sr-only" htmlFor="duel-invite-link">{copy.invite}</label>
-      <textarea
+      <input
         id="duel-invite-link"
-        className="my-2.5 min-h-11 w-full resize-none break-all rounded-sm border border-app-border/30 bg-app-surface px-3 py-2 font-mono text-xs text-app-text select-all focus:border-app-focus focus:outline-none focus:ring-1 focus:ring-app-focus/30"
-        rows={2}
+        type="text"
+        className="my-2.5 min-h-10 w-full rounded-sm border border-app-border/30 bg-app-surface px-3 py-2 font-mono text-xs text-app-text select-all focus:border-app-focus focus:outline-none focus:ring-1 focus:ring-app-focus/30"
         value={link}
         readOnly
         onFocus={event => event.target.select()}
@@ -136,6 +138,15 @@ function ResultsModal({
     : copy.cancelled;
 
   const isWinner = snapshot.winner_id === snapshot.you;
+  const resultReason = snapshot.result === 'draw'
+    ? snapshot.history.some(h => h.type === 'guess' && h.correct)
+      ? 'Equalizing guess'
+      : 'Draw agreed'
+    : snapshot.result === 'forfeit'
+    ? copy.forfeit
+    : snapshot.result === 'solved'
+    ? copy.solved
+    : null;
 
   return (
     <div
@@ -158,7 +169,9 @@ function ResultsModal({
           <X size={15} />
         </button>
 
-        <p className="font-mono text-xs text-app-text-secondary">{copy.results}</p>
+        <p className="font-mono text-xs text-app-text-secondary">
+          {copy.results}{resultReason ? ` · ${resultReason}` : ''}
+        </p>
         <h2 className={`mt-1.5 text-2xl font-bold sm:text-3xl ${isWinner ? 'text-app-accent' : 'text-app-text'}`}>
           {outcome}
         </h2>
@@ -166,12 +179,14 @@ function ResultsModal({
         <h3 className="mb-2 mt-5 font-mono text-xs text-app-text-secondary">{copy.reveals}</h3>
         <ul className="space-y-2 rounded-sm border border-app-border/20 bg-app-surface-muted p-3">
           {snapshot.reveals?.map(reveal => {
-            const playerName = snapshot.players.find(p => p.id === reveal.player_id)?.name || 'Player';
+            const player = snapshot.players.find(p => p.id === reveal.player_id);
+            const playerName = player?.name || 'Player';
             const isYou = reveal.player_id === snapshot.you;
             return (
               <li key={reveal.player_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className={`text-xs font-medium ${isYou ? 'text-app-accent font-mono' : 'text-blue-700 font-mono'}`}>
                   {playerName} {isYou ? `(${copy.you})` : ''}
+                  {player ? ` · Q:${player.question_count ?? 0} G:${player.guess_count ?? 0}` : ''}
                 </span>
                 <strong className="text-app-text">{reveal.entity.name}</strong>
               </li>
@@ -189,31 +204,32 @@ function ResultsModal({
           </p>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {snapshot.rematch_code ? (
-            <Link className="max-md:min-h-11 inline-flex items-center rounded-sm bg-app-accent hover:bg-app-accent-hover px-4 py-2 font-mono text-xs font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus" to={`/duel/${encodeURIComponent(snapshot.rematch_code)}`}>
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-sm bg-app-accent hover:bg-app-accent-hover px-4 py-2 font-mono text-xs font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus sm:flex-1" to={`/duel/${encodeURIComponent(snapshot.rematch_code)}`}>
               {copy.rematchOpen}
             </Link>
           ) : snapshot.players.length < 2 ? null : self?.rematch_ready ? (
-            <p role="status" className="text-sm font-medium text-app-accent font-mono">{copy.rematchWaiting}</p>
+            <p role="status" className="text-xs font-medium text-app-accent font-mono sm:w-full">{copy.rematchWaiting}</p>
           ) : (
             <>
-              {opponent?.rematch_ready && <p className="w-full text-sm font-medium text-app-accent font-mono">{copy.rematchReceived}</p>}
-              <button type="button" className="max-md:min-h-11 rounded-sm bg-app-accent hover:bg-app-accent-hover px-4 py-2 font-mono text-xs font-semibold text-white transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus" disabled={busy} onClick={rematch}>
+              {opponent?.rematch_ready && <p className="w-full text-xs font-medium text-app-accent font-mono">{copy.rematchReceived}</p>}
+              <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-sm bg-app-accent hover:bg-app-accent-hover px-4 py-2 font-mono text-xs font-semibold text-white transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus sm:flex-1" disabled={busy} onClick={rematch}>
                 {copy.rematch}
               </button>
             </>
           )}
-          <Link className="max-md:min-h-11 inline-flex items-center rounded-sm border border-app-border/30 bg-app-surface-muted hover:bg-app-border/20 px-4 py-2 font-mono text-xs text-app-text-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus" to="/friends">{copy.newDuel}</Link>
-
-          <button
-            type="button"
-            className="ml-auto flex max-md:min-h-11 items-center gap-1.5 px-4 py-2 font-mono text-xs text-app-text-secondary hover:text-app-text rounded-sm border border-app-border/30 hover:bg-app-surface-muted transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
-            onClick={onClose}
-          >
-            <Eye size={13} />
-            <span>Explore Map</span>
-          </button>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-sm border border-app-border/30 bg-app-surface-muted hover:bg-app-border/20 px-3.5 py-2 font-mono text-xs text-app-text-secondary transition-colors whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus" to="/friends">{copy.newDuel}</Link>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 px-3.5 py-2 font-mono text-xs text-app-text-secondary hover:text-app-text rounded-sm border border-app-border/30 hover:bg-app-surface-muted transition-colors whitespace-nowrap cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
+              onClick={onClose}
+            >
+              <Eye size={13} />
+              <span>Explore Map</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -252,9 +268,11 @@ function DuelRoom({ code }: { code?: string }) {
 
   // Desktop & Mobile HUD & Chat state
   const isMobile = useIsMobile();
-  const [isHistoryOpen, setIsHistoryOpen] = useState(true);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
   const [isResultDismissed, setIsResultDismissed] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [secretQuery, setSecretQuery] = useState('');
+  const [secretMenuOpen, setSecretMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!isMobile) {
@@ -265,6 +283,19 @@ function DuelRoom({ code }: { code?: string }) {
   const activeMode = snapshot?.mode;
   const viewMode = activeMode || room.invite?.mode || mode;
   const entities = entityPool?.mode === viewMode ? entityPool.entities : [];
+  const normalizedSecretQuery = normalizeEntityName(secretQuery);
+  const matchingSecrets = normalizedSecretQuery
+    ? entities
+        .filter(item => normalizeEntityName(item.name).includes(normalizedSecretQuery))
+        .sort((a, b) => {
+          const na = normalizeEntityName(a.name);
+          const nb = normalizeEntityName(b.name);
+          const sa = na === normalizedSecretQuery ? 0 : na.startsWith(normalizedSecretQuery) ? 1 : na.includes(` ${normalizedSecretQuery}`) ? 2 : 3;
+          const sb = nb === normalizedSecretQuery ? 0 : nb.startsWith(normalizedSecretQuery) ? 1 : nb.includes(` ${normalizedSecretQuery}`) ? 2 : 3;
+          return sa - sb || na.length - nb.length || na.localeCompare(nb);
+        })
+        .slice(0, 6)
+    : [];
 
   useEffect(() => {
     let alive = true;
@@ -571,23 +602,22 @@ function DuelRoom({ code }: { code?: string }) {
         <div className={`pointer-events-none absolute inset-0 z-[500] border-2 ${turnBorderColor}`} />
       )}
       {/* 2. Top Unified Status HUD Strip */}
-      <div className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1200] w-full md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:w-auto md:-translate-x-1/2 md:px-2 md:max-w-full">
-        <div className={`pointer-events-auto grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch border-b border-app-border/15 bg-app-surface/95 text-xs font-mono text-app-text md:flex md:h-8 md:divide-x md:divide-app-border/15 md:rounded-sm md:border md:border-app-border/20 md:bg-app-surface/95 md:shadow-sm ${snapshot.status === 'active' ? 'max-md:h-[5.5rem]' : 'max-md:h-11'} ${finished ? 'max-md:grid-cols-[auto_minmax(0,1fr)_auto_auto]' : ''}`}>
+      <div className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1200] w-full md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:w-auto md:-translate-x-1/2 md:px-2 md:max-w-[calc(100vw-1rem)]">
+        <div className={`pointer-events-auto grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch border-b border-app-border/15 bg-app-surface/95 text-xs font-mono text-app-text md:flex md:min-h-9 md:divide-x md:divide-app-border/15 md:rounded-sm md:border md:border-app-border/20 md:bg-app-surface/95 md:shadow-sm ${snapshot.status === 'active' ? 'max-md:min-h-[5.5rem]' : 'max-md:min-h-11'} ${finished ? 'max-md:grid-cols-[auto_minmax(0,1fr)_auto_auto]' : ''}`}>
           {/* Brand & Mode */}
-          <div className="hidden md:flex items-center gap-2 px-3 text-[10px] uppercase tracking-[0.16em] text-app-text-secondary">
+          <div className="hidden md:flex items-center gap-2 whitespace-nowrap px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] text-app-text-secondary">
             <span className="h-1.5 w-1.5 rounded-full bg-app-accent shrink-0" />
-            <span className="font-semibold text-app-text hidden sm:inline">{copy[`play_${viewMode}`]}</span>
-            <span className="font-semibold text-app-text sm:hidden">Duel</span>
+            <span className="font-semibold text-app-text">{copy[`play_${viewMode}`]}</span>
             {snapshot.status === 'active' && (
-              <span className="text-app-accent font-bold ml-1">T{snapshot.turn}</span>
+              <span className="text-app-accent font-bold ml-0.5">T{snapshot.turn}</span>
             )}
           </div>
 
           {/* Self status (compact on mobile) */}
-          <div className="flex min-h-11 items-center gap-1 px-2 md:min-h-0 md:gap-1.5 md:px-3">
-            <span className="text-[10px] uppercase tracking-[0.16em] text-app-text-secondary hidden md:inline">{self?.name || copy.you}:</span>
-            {!finished && <span className="text-[10px] uppercase tracking-[0.16em] text-app-text-secondary md:hidden">{copy.you}:</span>}
-            <span className={`font-semibold ${myTurn && !finished ? 'text-app-accent' : 'text-app-text'}`}>
+          <div className="flex min-h-11 items-center gap-1 whitespace-nowrap px-2 md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5">
+            <span className="text-[10px] uppercase tracking-[0.14em] text-app-text-secondary hidden md:inline">{self?.name || copy.you}:</span>
+            <span className="text-[10px] uppercase tracking-[0.12em] text-app-text-secondary md:hidden">{copy.you}:</span>
+            <span className={`whitespace-nowrap font-semibold ${myTurn && !finished && snapshot.phase !== 'answering' ? 'text-app-accent' : 'text-app-text'}`}>
               {snapshot.status === 'lobby'
                 ? self?.ready ? copy.ready : copy.notReady
                 : <span className="whitespace-nowrap" aria-label={`${copy.questions}: ${self?.question_count ?? 0}. ${copy.guesses}: ${self?.guess_count ?? 0}. ${copy.unlimited}`}>Q:{self?.question_count ?? 0} G:{self?.guess_count ?? 0}</span>}
@@ -595,9 +625,9 @@ function DuelRoom({ code }: { code?: string }) {
           </div>
 
           {/* Opponent status */}
-          <div className="flex min-w-0 flex-col justify-center gap-0.5 px-2 py-1 md:shrink-0 md:flex-row md:items-center md:gap-1.5 md:px-3 md:py-0">
-            <span className="min-w-0 text-[10px] uppercase tracking-normal text-app-text-secondary md:tracking-[0.16em]" title={opponent?.name}>
-              {opponent?.name ? <span className="block truncate">{opponent.name}:</span> : <>
+          <div className="flex min-w-0 flex-col justify-center gap-0.5 px-2 py-1 md:shrink-0 md:flex-row md:items-center md:gap-1.5 md:whitespace-nowrap md:px-3 md:py-1.5">
+            <span className="min-w-0 text-[10px] uppercase tracking-normal text-app-text-secondary md:tracking-[0.14em]" title={opponent?.name}>
+              {opponent?.name ? <span className="block truncate md:max-w-[9rem]">{opponent.name}:</span> : <>
                 <span className="md:hidden">{copy.waitingForFriend}</span>
                 <span className="hidden md:inline">{copy.waitingFriend}</span>
               </>}
@@ -611,24 +641,24 @@ function DuelRoom({ code }: { code?: string }) {
             )}
           </div>
 
-          {/* Countdown timer */}
-          {snapshot.deadline && !finished && (
+          {/* Countdown timer (hidden on mobile while chat strip shows its own single clock) */}
+          {snapshot.deadline && !finished && !(isMobile && isHistoryOpen && snapshot.status === 'active') && (
             <Countdown deadline={snapshot.deadline} copy={copy} />
           )}
 
           {/* Mobile Secret Pill inside HUD */}
           {snapshot.status === 'active' && snapshot.own_secret && (
             <div className="col-span-2 flex min-h-11 min-w-0 items-center gap-1 px-2 text-[10px] md:hidden">
-              <span className="font-semibold text-app-accent truncate max-w-[65px]">
+              <span className="font-semibold text-app-accent truncate max-w-[140px]">
                 {showSecret ? snapshot.own_secret.name : '••••'}
               </span>
               <button
                 type="button"
-                className="flex min-h-11 min-w-11 items-center justify-center text-app-text-secondary hover:text-app-text p-0.5"
+                className="flex min-h-10 min-w-10 shrink-0 items-center justify-center text-app-text-secondary hover:text-app-text p-0.5"
                 aria-label={showSecret ? copy.hideSecret : copy.showSecret}
                 onClick={() => setShowSecret(!showSecret)}
               >
-                {showSecret ? <EyeOff size={11} /> : <Eye size={11} />}
+                {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
               {isHistoryOpen && (
                 <BackToMapButton
@@ -693,20 +723,63 @@ function DuelRoom({ code }: { code?: string }) {
           {!isHistoryOpen ? (
             <>
             <div className="pointer-events-auto flex items-center gap-2 border-t border-app-border/20 bg-app-surface-raised px-2 pt-2 pb-[max(calc(env(safe-area-inset-bottom)+0.25rem),0.75rem)] md:hidden">
-              <button
-                type="button"
-                onClick={() => { setActiveActionTab('question'); setIsHistoryOpen(true); }}
-                className="min-h-11 flex-1 rounded-sm bg-app-accent/10 px-2 font-mono text-[10px] uppercase tracking-wider text-app-accent"
-              >
-                {copy.question}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveActionTab('guess'); setIsHistoryOpen(true); }}
-                className="min-h-11 flex-1 rounded-sm bg-app-accent px-2 font-mono text-[10px] uppercase tracking-wider text-white"
-              >
-                {copy.guess}
-              </button>
+              {finished ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsHistoryOpen(true)}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-sm border border-app-border/30 bg-app-surface-muted px-2 font-mono text-[10px] uppercase tracking-wider text-app-text"
+                  >
+                    <MessageSquare size={13} className="text-app-accent" aria-hidden="true" />
+                    <span>Chat ({snapshot.history.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsResultDismissed(false)}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-sm bg-app-accent px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-white"
+                  >
+                    <Trophy size={13} aria-hidden="true" />
+                    <span>View Result</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsHistoryOpen(true)}
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-sm border border-app-border/30 bg-app-surface-muted px-3 font-mono text-[10px] uppercase tracking-wider text-app-text"
+                    aria-label="Open duel chat and history"
+                  >
+                    <MessageSquare size={13} className="text-app-accent" aria-hidden="true" />
+                    <span>Chat</span>
+                    {myTurn && snapshot.phase !== 'answering' && (
+                      <span className="h-2 w-2 rounded-full bg-app-accent" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setActiveActionTab('question'); setIsHistoryOpen(true); }}
+                    className={`min-h-11 flex-1 rounded-sm px-2 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                      myTurn && snapshot.phase === 'thinking'
+                        ? 'bg-app-accent text-white'
+                        : 'bg-app-accent/10 text-app-accent'
+                    }`}
+                  >
+                    {copy.question}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setActiveActionTab('guess'); setIsHistoryOpen(true); }}
+                    className={`min-h-11 flex-1 rounded-sm px-2 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                      myTurn && snapshot.phase === 'reply'
+                        ? 'bg-app-accent text-white'
+                        : 'border border-app-accent/35 bg-app-surface text-app-accent'
+                    }`}
+                  >
+                    {copy.guess}
+                  </button>
+                </>
+              )}
             </div>
             <button
               type="button"
@@ -741,7 +814,13 @@ function DuelRoom({ code }: { code?: string }) {
               {snapshot.status === 'active' && (
                 <div className="flex items-center justify-between gap-2 border-b border-app-border/20 bg-app-surface-muted px-3 py-1.5 font-mono text-[10px] text-app-text-secondary md:hidden">
                   <span className="truncate">
-                    T{snapshot.turn} · {mustAnswer ? copy.answering : myTurn ? copy.yourTurn : copy.waitingForFriend}
+                    T{snapshot.turn} · {mustAnswer
+                      ? copy.answering
+                      : snapshot.phase === 'answering'
+                      ? copy.waitingForAnswer
+                      : myTurn
+                      ? copy.yourTurn
+                      : copy.waitingForFriend}
                   </span>
                   {snapshot.deadline && <Countdown deadline={snapshot.deadline} copy={copy} />}
                 </div>
@@ -769,10 +848,10 @@ function DuelRoom({ code }: { code?: string }) {
                   <div ref={answerPanel} className="shrink-0 border-t border-app-border/20 bg-app-surface-raised px-4 py-3">
                     <div className="flex items-center gap-2 font-mono text-[11px] text-amber-900">
                       <Zap size={14} className="text-amber-800 animate-pulse" />
-                      <span>Question received: choose answer in modal</span>
+                      <span>Waiting for your answer above</span>
                     </div>
                   </div>
-                ) : myTurn ? (
+                ) : myTurn && snapshot.phase !== 'answering' ? (
                   <GameActionComposer
                     activeAction={activeActionTab}
                     onActionChange={action => setActiveActionTab(action)}
@@ -780,14 +859,14 @@ function DuelRoom({ code }: { code?: string }) {
                     trailingActions={canGuess && (
                       <button
                         type="button"
-                        className="ml-1 cursor-pointer font-mono text-[10px] uppercase tracking-wider text-app-text-secondary hover:text-amber-800 disabled:text-app-text-muted disabled:opacity-100"
+                        className="ml-1 inline-flex min-h-9 cursor-pointer items-center rounded-sm border border-app-border/30 bg-app-surface-muted px-2.5 font-mono text-[10px] uppercase tracking-wider text-app-text-secondary hover:border-amber-600/40 hover:text-amber-800 disabled:text-app-text-muted disabled:opacity-100"
                         disabled={busy}
                         onClick={() => { void room.act('pass', {}); }}
                       >
                         {copy.pass}
                       </button>
                     )}
-                    helperText={snapshot.phase === 'thinking' ? copy.unlimited : undefined}
+                    helperText={snapshot.phase === 'reply' ? copy.reply : copy.unlimited}
                   >
                     {activeActionTab === 'question' ? (
                       <QuestionInput
@@ -819,7 +898,9 @@ function DuelRoom({ code }: { code?: string }) {
                       <div className="flex items-center gap-2 text-app-text-secondary">
                         <Clock size={14} className="text-app-text-muted animate-spin-slow" />
                         <span>
-                          {copy.waiting}: {opponent?.name || copy.waitingFriend} {snapshot.phase === 'answering' ? copy.awaitingAnswer : copy.theirTurn}
+                          {snapshot.phase === 'reply'
+                            ? `Correct! Waiting for ${opponent?.name || copy.waitingFriend}'s final turn to tie.`
+                            : `${copy.waiting}: ${opponent?.name || copy.waitingFriend} — ${snapshot.phase === 'answering' ? copy.awaitingAnswer : copy.theirTurn}`}
                         </span>
                       </div>
                       {snapshot.draw_offer_by === snapshot.you ? (
@@ -884,18 +965,63 @@ function DuelRoom({ code }: { code?: string }) {
 
       {/* 3b. Lobby Secret Selector & Invite Overlay */}
       {snapshot.status === 'lobby' && (
-        <div className="pointer-events-none absolute inset-x-2 top-14 z-[1000] flex flex-col items-center gap-3 sm:inset-x-auto sm:right-4 sm:top-14 sm:w-full sm:max-w-sm sm:items-stretch">
+        <div className="pointer-events-none absolute inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[1000] flex flex-col-reverse items-stretch gap-2.5 sm:inset-x-auto sm:bottom-auto sm:right-4 sm:top-14 sm:w-full sm:max-w-sm sm:flex-col sm:gap-3">
           {/* Secret country selector floating bar */}
-          <div className="pointer-events-auto flex flex-col items-stretch justify-between gap-2 rounded-sm border border-app-border/30 bg-app-surface-raised px-3 py-2.5 shadow-md backdrop-blur-md sm:flex-row sm:items-center sm:gap-3">
+          <div className="pointer-events-auto flex flex-col items-stretch justify-between gap-2 rounded-sm border border-app-border/30 bg-app-surface-raised px-3 py-2.5 shadow-md backdrop-blur-md">
             <div className="flex items-center gap-2 min-w-0">
-              <EyeOff size={14} className="text-app-accent shrink-0" />
-              <div className="min-w-0">
+              <Lock size={14} className="text-app-accent shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-text-secondary block">{copy.secret}:</span>
                 <span className="break-words font-semibold text-app-text text-xs">
                   {snapshot.own_secret ? snapshot.own_secret.name : copy.chooseSecretOnMap}
                 </span>
               </div>
             </div>
+
+            {!self?.ready && entities.length > 0 && (
+              <div className="relative">
+                <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-app-text-muted" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={secretQuery}
+                  onFocus={() => setSecretMenuOpen(true)}
+                  onBlur={() => window.setTimeout(() => setSecretMenuOpen(false), 150)}
+                  onChange={event => {
+                    setSecretQuery(event.target.value);
+                    setSecretMenuOpen(true);
+                  }}
+                  placeholder={`Search ${copy[viewMode].toLowerCase()}…`}
+                  aria-label="Search secret location"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="min-h-10 w-full rounded-sm border border-app-border/30 bg-app-surface pl-8 pr-3 py-1.5 text-base sm:text-xs text-app-text placeholder:text-app-text-muted focus:border-app-focus focus:outline-none focus:ring-1 focus:ring-app-focus/30"
+                />
+                {secretMenuOpen && matchingSecrets.length > 0 && (
+                  <ul
+                    role="listbox"
+                    aria-label="Matching secret locations"
+                    className="absolute bottom-full left-0 right-0 z-[1200] mb-1 max-h-52 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface-raised shadow-xl divide-y divide-app-border/15 sm:bottom-auto sm:top-full sm:mb-0 sm:mt-1"
+                  >
+                    {matchingSecrets.map(item => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onMouseDown={event => {
+                            event.preventDefault();
+                            void room.act('select_secret', { entity_id: item.id });
+                            setSecretQuery('');
+                            setSecretMenuOpen(false);
+                          }}
+                          className="flex min-h-10 w-full items-center justify-between px-3 py-1.5 text-left text-xs font-medium text-app-text hover:bg-app-surface-muted cursor-pointer"
+                        >
+                          <span className="truncate">{item.name}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             <div className="flex items-stretch justify-end gap-2 shrink-0">
               {!self?.ready && (
@@ -963,7 +1089,10 @@ function DuelRoom({ code }: { code?: string }) {
           copy={copy}
           busy={busy}
           rematch={() => { void room.act('rematch', {}); }}
-          onClose={() => setIsResultDismissed(true)}
+          onClose={() => {
+            setIsResultDismissed(true);
+            if (isMobile) setIsHistoryOpen(false);
+          }}
         />
       )}
 

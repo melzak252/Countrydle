@@ -274,10 +274,10 @@ function mapArtworkVariantForGame(game: ExploreGame): MapArtworkVariant {
   return 'map';
 }
 
-function MapArtwork({ url, frame, variant }: { url: MapUrl; frame: MapFrame; variant: MapArtworkVariant }) {
+function MapArtwork({ url, frame, variant, eager = false }: { url: MapUrl; frame: MapFrame; variant: MapArtworkVariant; eager?: boolean }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [isVisible, setIsVisible] = useState<boolean>(
-    () => typeof IntersectionObserver === 'undefined' || isPrerenderCapture(),
+    () => eager || typeof IntersectionObserver === 'undefined' || isPrerenderCapture(),
   );
 
   useEffect(() => {
@@ -349,16 +349,17 @@ function MapArtwork({ url, frame, variant }: { url: MapUrl; frame: MapFrame; var
   );
 }
 
-export default function ExploreGameArtwork({ game, featured = false }: { game: ExploreGame; featured?: boolean }) {
-  const dimensions = featured ? 'h-32 w-32' : 'h-24 w-24';
+export default function ExploreGameArtwork({ game, featured = false, eager = false, className }: { game: ExploreGame; featured?: boolean; eager?: boolean; className?: string }) {
+  const dimensions = className ?? (featured ? 'h-32 w-32' : 'h-24 w-24');
   const imgSize = featured ? 104 : 72;
   const flagTileW = featured ? 48 : 34;
   const flagTileH = featured ? 32 : 22;
   const frameClass = `grid aspect-square shrink-0 place-items-center overflow-hidden border border-app-border bg-[#e9dfca] ${dimensions}`;
+  const loadMode = featured || eager ? 'eager' : 'lazy';
   if (isCoatArtwork(game)) {
     return (
       <span data-game-artwork-frame className={`${frameClass} p-3`}>
-        <img data-game-artwork="coat" src={game.artworkUrl || '/coats/1.png'} alt="" width={imgSize} height={imgSize} loading="lazy" decoding="async" className="block max-h-full max-w-full min-h-0 object-contain object-center" />
+        <img data-game-artwork="coat" src={game.artworkUrl || '/coats/1.png'} alt="" width={imgSize} height={imgSize} loading={loadMode} decoding="async" className="block max-h-full max-w-full min-h-0 object-contain object-center" />
       </span>
     );
   }
@@ -366,10 +367,10 @@ export default function ExploreGameArtwork({ game, featured = false }: { game: E
     if (game.artworkUrls?.length) {
       const isFlagShadesArtwork = game.path.split('?')[0].toLowerCase() === '/flag-shades';
       return (
-        <span data-game-artwork-frame data-game-artwork={isFlagShadesArtwork ? 'flag-shades' : 'flag-montage'} aria-hidden="true" className={`${frameClass} p-3`}>
+        <span data-game-artwork-frame data-game-artwork={isFlagShadesArtwork ? 'flag-shades' : 'flag-montage'} aria-hidden="true" className={`${frameClass} p-2.5 sm:p-3`}>
           <span className="grid h-full w-full grid-cols-2 gap-1">
             {game.artworkUrls.map((artworkUrl) => (
-              <img key={artworkUrl} src={artworkUrl} alt="" width={flagTileW} height={flagTileH} loading={featured ? 'eager' : 'lazy'} decoding="async" className={`block h-full w-full object-contain object-center${isFlagShadesArtwork ? ' grayscale' : ''}`} />
+              <img key={artworkUrl} src={artworkUrl} alt="" width={flagTileW} height={flagTileH} loading={loadMode} decoding="async" className={`block h-full w-full object-contain object-center${isFlagShadesArtwork ? ' grayscale' : ''}`} />
             ))}
           </span>
         </span>
@@ -382,7 +383,7 @@ export default function ExploreGameArtwork({ game, featured = false }: { game: E
           data-game-artwork="flag"
           src={game.artworkUrl}
           alt=""
-          loading={featured ? 'eager' : 'lazy'}
+          loading={loadMode}
           decoding="async"
           className="block max-h-full max-w-full min-h-0 object-contain object-center"
           onError={fallbackImageUrl ? (event) => {
@@ -397,7 +398,7 @@ export default function ExploreGameArtwork({ game, featured = false }: { game: E
 
   return (
     <span data-game-artwork-frame className={`${frameClass} relative`}>
-      <MapArtwork url={mapUrlForGame(game)} frame={mapFrameForGame(game)} variant={mapArtworkVariantForGame(game)} />
+      <MapArtwork url={mapUrlForGame(game)} frame={mapFrameForGame(game)} variant={mapArtworkVariantForGame(game)} eager={eager || featured} />
       {isPlatesArtwork && (
         <span
           aria-hidden="true"

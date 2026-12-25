@@ -60,8 +60,25 @@ export default function Layout() {
     '/friends',
     '/duel',
   ].some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
+
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!isGameFullscreen) return;
+    const root = document.documentElement;
+    root.dataset.fullscreenGame = 'true';
+    window.scrollTo(0, 0);
+    return () => {
+      delete root.dataset.fullscreenGame;
+    };
+  }, [isGameFullscreen]);
+
   return (
-    <div className={`flex min-h-screen flex-col bg-app-canvas font-sans text-app-text ${isGameFullscreen ? 'max-md:min-h-0 max-md:h-[100dvh] max-md:max-h-[var(--app-height,100dvh)] md:h-screen overflow-hidden' : ''}`}>
+    <div className={`flex min-h-screen flex-col bg-app-canvas font-sans text-app-text ${isGameFullscreen ? 'max-md:min-h-0 max-md:h-[var(--app-height,100dvh)] md:h-screen overflow-hidden overscroll-none' : ''}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:bg-app-accent focus:px-4 focus:py-3 focus:text-white">Skip to content</a>
       <Header />
       <main id="main-content" className={isGameFullscreen ? "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden p-0" : location.pathname === '/admin' ? "mx-auto min-w-0 w-full max-w-[1600px] flex-1 px-4 py-4 lg:px-6" : "mx-auto min-w-0 w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-10"}>

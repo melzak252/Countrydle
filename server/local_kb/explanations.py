@@ -300,8 +300,16 @@ def generate_mode_explanation(
                     return _REGIONAL_DISPLAY.get(str(value).casefold(), str(value))
                 return str(value)
 
-            recorded = ", ".join(display(value) for value in values) if values else "none"
-            fact = f"{context}{subject}'s {label} ({len(values)}): {recorded}"
+            displayed_values: list[str] = []
+            seen_display: set[str] = set()
+            for value in values:
+                label_text = display(value)
+                key = label_text.casefold()
+                if key not in seen_display:
+                    seen_display.add(key)
+                    displayed_values.append(label_text)
+            recorded = ", ".join(displayed_values) if displayed_values else "none"
+            fact = f"{context}{subject}'s {label} ({len(displayed_values)}): {recorded}"
             if val is not None and not numeric_value and op != "exists":
                 fact += f"; the condition involving {display(val)} is {'true' if answer else 'false'}"
             return f"{verdict} - {fact}."

@@ -361,6 +361,7 @@ export function ControlledUSStatesMap({
         if (typeof name === 'string') current.current.interaction.handleEntityMapClick(name.toUpperCase(), true);
       },
       mouseover: () => {
+        if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         const activeLayer = layer as FeatureLayer;
         if (activeHoverLayerRef.current && activeHoverLayerRef.current !== activeLayer) {
           const previous = activeHoverLayerRef.current;
@@ -435,6 +436,10 @@ export function ControlledUSStatesMap({
     }
   };
 
+  const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+  const defaultCenter: [number, number] = isMobileViewport ? [38.5, -96.5] : [46, -124];
+  const defaultZoom = isMobileViewport ? 2.4 : 3.4;
+
   if (!geoJsonData) {
     return <MapLoading className={className ?? 'border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[400px] md:h-[600px]'} error={mapError} onRetry={onRetryMap ?? retryMap} />;
   }
@@ -461,7 +466,7 @@ export function ControlledUSStatesMap({
           activeColor={activeMarkerColor}
           onColorChange={setActiveMarkerColor}
           onClear={clearMapMarkings}
-          onReset={() => { if (map) resetMapView(map, [46, -124], 3.4); }}
+          onReset={() => { if (map) resetMapView(map, defaultCenter, defaultZoom); }}
           showAutoMarkings={showAutoMarkings}
           onToggleAutoMarkings={onToggleAutoMarkings}
           className={revealedName ? 'max-md:!top-[8.25rem]' : 'max-md:!top-[5.75rem]'}
@@ -482,10 +487,10 @@ export function ControlledUSStatesMap({
 
       <MapContainer 
         className="antique-map-surface"
-        center={[46, -124]} 
-        zoom={3.4} 
+        center={defaultCenter} 
+        zoom={defaultZoom} 
         style={{ height: '100%', width: '100%', background: MAP_THEME.map.backgroundColor }}
-        minZoom={3}
+        minZoom={isMobileViewport ? 2 : 3}
         maxZoom={11}
         maxBounds={US_STATES_PAN_BOUNDS}
         maxBoundsViscosity={0}

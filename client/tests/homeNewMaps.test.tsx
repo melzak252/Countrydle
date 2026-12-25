@@ -67,6 +67,19 @@ test('HomePage showcases 35 new city & region maps with category tabs and Click/
     expect(badgeLink?.textContent).toContain('35 city & region maps');
     expect(container.querySelectorAll('a[href="/explore"]')).toHaveLength(1);
 
+    // Featured puzzles trimmed to 4 exact games; "Also popular:" hidden on mobile
+    const featuredSection = container.querySelector('#maps')!;
+    expect(featuredSection).not.toBeNull();
+    const featuredLinks = Array.from(
+      featuredSection.querySelectorAll('h3'),
+    ).map((h) => h.textContent?.trim());
+    expect(featuredLinks).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Powiat Map Quiz']);
+    const alsoPopular = Array.from(featuredSection.querySelectorAll('span')).find((el) =>
+      el.textContent?.includes('Also popular:'),
+    )?.parentElement;
+    expect(alsoPopular?.className).toContain('hidden');
+    expect(alsoPopular?.className).toContain('md:flex');
+
     const section = container.querySelector('#new-maps')!;
     expect(section).not.toBeNull();
     expect(section.textContent).toContain('World Cities (20)');

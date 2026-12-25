@@ -22,22 +22,18 @@ const FEATURED_GAMES = [
   featuredGame('/flagdle', 'Flagdle', 'worldwide'),
   featuredGame('/flag-shades', 'Flag Shades', 'worldwide'),
   featuredGame(MAP_QUIZ_PATHS.powiaty, 'Powiat Map Quiz', 'poland'),
-  featuredGame(MAP_QUIZ_PATHS.us_states, 'US State Map Quiz', 'united-states'),
-  featuredGame('/herby-powiatow', 'County Coats of Arms', 'poland'),
-  featuredGame('/us-states', 'US Statedle', 'united-states'),
-  featuredGame('/quiz-herbow', 'Coats of Arms Quiz', 'poland'),
 ];
 
 const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string }> = {
-  '/game': { tag: '10 questions · 3 guesses', summary: 'Ask yes-or-no questions to uncover today’s secret country.', stripe: 'border-t-[#2a5942]' },
-  '/world-challenge': { tag: 'Random & daily rules', summary: 'Deduce a secret country with rotating bans like No Continents or No Neighbors.', stripe: 'border-t-[#a84436]' },
-  '/flagdle': { tag: '12 tile guesses', summary: 'Identify the country as its national flag is uncovered.', stripe: 'border-t-[#a84436]' },
-  '/flag-shades': { tag: 'Grayscale challenge', summary: 'Recognize the flag from proportions and luminance alone.', stripe: 'border-t-[#355c7d]' },
-  '/us-states': { tag: '8 questions · 3 guesses', summary: 'Deduce today’s hidden US state on the map.', stripe: 'border-t-[#9a6b2f]' },
-  [MAP_QUIZ_PATHS.powiaty]: { tag: 'Daily · 10 powiats', summary: 'Click each named Polish county directly on the interactive map.', stripe: 'border-t-[#2a5942]' },
-  [MAP_QUIZ_PATHS.us_states]: { tag: 'Daily · 10 states', summary: 'Click each named US state directly on the interactive map.', stripe: 'border-t-[#355c7d]' },
-  '/herby-powiatow': { tag: 'Daily heraldry', summary: 'Deduce today’s Polish county from its verified coat of arms.', stripe: 'border-t-[#9a6b2f]' },
-  '/quiz-herbow': { tag: 'All 380 counties', summary: 'Identify every Polish county coat of arms in a full visual grid quiz.', stripe: 'border-t-[#a84436]' },
+  '/game': { tag: '10 Q · 3 guesses', summary: 'Ask yes-or-no questions to uncover today’s secret country.', stripe: 'border-l-[#2a5942] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#2a5942]' },
+  '/world-challenge': { tag: 'Random & daily rules', summary: 'Deduce a secret country with rotating bans like No Continents or No Neighbors.', stripe: 'border-l-[#a84436] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#a84436]' },
+  '/flagdle': { tag: '12 tile guesses', summary: 'Identify the country as its national flag is uncovered.', stripe: 'border-l-[#a84436] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#a84436]' },
+  '/flag-shades': { tag: 'Grayscale', summary: 'Recognize the flag from proportions and luminance alone.', stripe: 'border-l-[#355c7d] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#355c7d]' },
+  '/us-states': { tag: '8 questions · 3 guesses', summary: 'Deduce today’s hidden US state on the map.', stripe: 'border-l-[#9a6b2f] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#9a6b2f]' },
+  [MAP_QUIZ_PATHS.powiaty]: { tag: 'Daily · 10 powiats', summary: 'Click each named Polish county directly on the map.', stripe: 'border-l-[#2a5942] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#2a5942]' },
+  [MAP_QUIZ_PATHS.us_states]: { tag: 'Daily · 10 states', summary: 'Click each named US state directly on the interactive map.', stripe: 'border-l-[#355c7d] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#355c7d]' },
+  '/herby-powiatow': { tag: 'Daily heraldry', summary: 'Deduce today’s Polish county from its verified coat of arms.', stripe: 'border-l-[#9a6b2f] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#9a6b2f]' },
+  '/quiz-herbow': { tag: 'All 380 counties', summary: 'Identify every Polish county coat of arms in a full visual grid quiz.', stripe: 'border-l-[#a84436] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#a84436]' },
 };
 
 const QUICK_OTHER_MODES: { path: string; name: string; tag: string; geography: CatalogGeography }[] = [
@@ -107,18 +103,18 @@ export default function HomePage() {
           : null;
 
   return (
-    <div className="mx-auto min-w-0 max-w-6xl space-y-10 pb-8 text-app-text md:space-y-12 md:pb-12">
+    <div className="mx-auto min-w-0 max-w-6xl space-y-8 pb-8 text-app-text md:space-y-12 md:pb-12">
       {/* Hero */}
-      <section aria-labelledby="home-heading" className="grid min-w-0 items-center gap-6 border-b border-app-border pb-8 md:grid-cols-[1.15fr_1fr] md:gap-12 md:pb-10">
+      <section aria-labelledby="home-heading" className="grid min-w-0 items-center gap-5 border-b border-app-border pb-7 text-center md:grid-cols-[1.15fr_1fr] md:gap-12 md:pb-10 md:text-left">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-2 rounded-sm border border-app-border/70 bg-app-surface-muted/70 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-app-accent">
+          <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+            <div className="inline-flex items-center gap-1.5 rounded-sm border border-app-border/70 bg-app-surface-muted/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-app-accent sm:text-[11px] sm:tracking-[0.16em]">
               <Compass size={13} aria-hidden="true" />
-              <span>Daily geography puzzle · 00:00 UTC</span>
+              <span>Daily puzzle · 00:00 UTC</span>
             </div>
             <a
               href="#new-maps"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-app-accent/40 bg-app-accent/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-app-accent transition-colors hover:bg-app-accent/15"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-app-accent/40 bg-app-accent/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-app-accent transition-colors hover:bg-app-accent/15 sm:text-[11px]"
             >
               <Sparkles size={12} aria-hidden="true" />
               <span>New · {NEW_MAPS_TOTAL} city &amp; region maps</span>
@@ -126,16 +122,16 @@ export default function HomePage() {
             </a>
           </div>
 
-          <h1 id="home-heading" className="mt-4 font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-app-text sm:text-5xl lg:text-[3.25rem]">
+          <h1 id="home-heading" className="mt-4 font-serif text-[2.35rem] font-semibold leading-[1.06] tracking-tight text-app-text sm:text-5xl lg:text-[3.25rem]">
             Countrydle.
             <span className="mt-1 block text-app-accent">One hidden country.</span>
           </h1>
 
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-app-text-secondary sm:text-lg">
+          <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-app-text-secondary sm:mt-4 sm:max-w-lg sm:text-lg md:mx-0">
             Deduce today’s secret country using yes-or-no questions and an interactive map. 10 questions, 3 guesses, no account needed.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center md:justify-start">
             <Link
               to="/game"
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-app-accent px-6 py-3 text-sm font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:w-auto"
@@ -143,30 +139,32 @@ export default function HomePage() {
               <span>{playLabel}</span>
               <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
             </Link>
-            <Link
-              to="/friends"
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-5 py-3 text-sm font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:w-auto"
-            >
-              <Users size={16} className="text-app-accent" aria-hidden="true" />
-              <span>Duel a friend</span>
-            </Link>
-            <Link
-              to="/contact"
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-5 py-3 text-sm font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:w-auto"
-            >
-              <MessageSquare size={16} className="text-app-accent" aria-hidden="true" />
-              <span>Suggestions</span>
-            </Link>
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
+              <Link
+                to="/friends"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-4 py-2.5 text-sm font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-12 sm:px-5 sm:py-3"
+              >
+                <Users size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
+                <span>Duel a friend</span>
+              </Link>
+              <Link
+                to="/contact"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-4 py-2.5 text-sm font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-12 sm:px-5 sm:py-3"
+              >
+                <MessageSquare size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
+                <span>Suggestions</span>
+              </Link>
+            </div>
           </div>
 
           {progressNote && (
-            <p role="status" className="mt-3 max-w-lg font-mono text-xs leading-relaxed text-app-text-muted">
+            <p role="status" className="mx-auto mt-3 max-w-lg font-mono text-xs leading-relaxed text-app-text-muted md:mx-0">
               {progressNote}
             </p>
           )}
         </div>
 
-        <div className="relative mx-auto flex w-full max-w-[230px] items-center justify-center sm:max-w-[290px] md:max-w-[380px]">
+        <div className="relative mx-auto flex w-full max-w-[196px] items-center justify-center sm:max-w-[260px] md:max-w-[380px]">
           <div className="relative z-10 w-full">
             {!capture && (
               <Suspense fallback={<div className="aspect-[10/9] w-full" aria-hidden="true" />}>
@@ -178,8 +176,8 @@ export default function HomePage() {
       </section>
 
       {/* Featured Daily Modes */}
-      <section id="maps" aria-labelledby="maps-heading" className="scroll-mt-24 space-y-5 border-b border-app-border pb-10">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <section id="maps" aria-labelledby="maps-heading" className="scroll-mt-24 space-y-4 border-b border-app-border pb-8 md:space-y-5 md:pb-10">
+        <div className="flex flex-col gap-1 text-center md:flex-row md:items-end md:justify-between md:text-left">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">Daily challenges</p>
             <h2 id="maps-heading" tabIndex={-1} className="mt-1 font-serif text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
@@ -188,35 +186,43 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 lg:gap-4">
           {FEATURED_GAMES.map((game) => {
-            const meta = MODE_SUMMARIES[game.path] ?? { tag: 'Daily puzzle', summary: 'Test your geography knowledge.', stripe: 'border-t-app-accent' };
+            const meta = MODE_SUMMARIES[game.path] ?? { tag: 'Daily puzzle', summary: 'Test your geography knowledge.', stripe: 'border-l-app-accent md:border-l md:border-t-[3px] md:border-t-app-accent' };
             return (
-              <div key={game.path} className="h-full">
-                <Link
-                  to={game.path}
-                  className={`group relative flex h-full flex-col rounded-sm border border-app-border border-t-[3px] ${meta.stripe} bg-app-surface p-4 text-app-text shadow-[1px_3px_10px_rgba(85,75,57,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-app-accent hover:bg-app-surface-raised hover:shadow-[2px_8px_20px_rgba(85,75,57,0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus`}
-                >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <ExploreGameArtwork game={game} />
-                    <span className="rounded-sm bg-app-surface-muted px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-app-accent">
+              <Link
+                key={game.path}
+                to={game.path}
+                className={`group relative flex h-full flex-row items-center gap-3.5 overflow-hidden rounded-sm border border-app-border border-l-[3px] ${meta.stripe} bg-app-surface p-3 text-app-text shadow-[1px_3px_10px_rgba(85,75,57,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-app-accent hover:bg-app-surface-raised hover:shadow-[2px_8px_20px_rgba(85,75,57,0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus md:flex-col md:items-stretch md:gap-0 md:p-0`}
+              >
+                <div className="flex shrink-0 items-center justify-center md:w-full md:border-b md:border-app-border/50 md:bg-app-surface-muted/55 md:py-5">
+                  <ExploreGameArtwork
+                    game={game}
+                    eager
+                    className="h-[76px] w-[76px] rounded-[2px] md:h-28 md:w-28 md:shadow-[0_2px_8px_rgba(85,75,57,0.12)]"
+                  />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col md:p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex w-fit rounded-sm border border-app-border/40 bg-app-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.08em] text-app-accent sm:px-2 sm:text-[10px]">
                       {meta.tag}
                     </span>
+                    <Play size={13} className="shrink-0 text-app-accent transition-transform group-hover:translate-x-0.5 md:hidden" aria-hidden="true" />
                   </div>
-                  <h3 className="font-serif text-lg font-semibold leading-snug text-app-text">{game.name}</h3>
-                  <p className="mt-1.5 flex-1 text-xs leading-5 text-app-text-secondary">{meta.summary}</p>
-                  <span className="mt-3 inline-flex items-center justify-between border-t border-app-border/60 pt-2.5 text-xs font-semibold text-app-accent">
+                  <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-app-text md:mt-2.5">{game.name}</h3>
+                  <p className="mt-0.5 line-clamp-2 flex-1 text-xs leading-5 text-app-text-secondary md:mt-1.5 md:line-clamp-none">{meta.summary}</p>
+                  <span className="mt-3 hidden items-center justify-between border-t border-app-border/60 pt-2.5 text-xs font-semibold text-app-accent md:inline-flex">
                     <span>Play</span>
                     <Play size={12} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
                   </span>
-                </Link>
-              </div>
+                </div>
+              </Link>
             );
           })}
         </div>
 
-        {/* Compact secondary quick-links */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        {/* Compact secondary quick-links (hidden on mobile per user preference) */}
+        <div className="hidden flex-wrap items-center gap-2 pt-1 md:flex">
           <span className="mr-1 font-mono text-[11px] uppercase tracking-wider text-app-text-muted">Also popular:</span>
           {QUICK_OTHER_MODES.map((item) => (
             <Link
@@ -232,7 +238,7 @@ export default function HomePage() {
         <div className="flex justify-center pt-1">
           <Link
             to="/explore"
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-app-accent px-6 py-3 text-sm font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-sm bg-app-accent px-6 py-2.5 text-sm font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-12 sm:w-auto sm:py-3"
           >
             <span>Explore more modes</span>
             <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
@@ -241,17 +247,17 @@ export default function HomePage() {
       </section>
 
       {/* New City & Country Region Map Quizzes Showcase */}
-      <section id="new-maps" aria-labelledby="new-maps-heading" className="scroll-mt-24 space-y-5 border-b border-app-border pb-10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <section id="new-maps" aria-labelledby="new-maps-heading" className="scroll-mt-24 space-y-4 border-b border-app-border pb-8 md:space-y-5 md:pb-10">
+        <div className="flex flex-col gap-3 text-center md:flex-row md:items-end md:justify-between md:text-left">
           <div>
-            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">
+            <p className="inline-flex items-center justify-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent md:justify-start">
               <Sparkles size={12} aria-hidden="true" />
               <span>New maps</span>
             </p>
             <h2 id="new-maps-heading" tabIndex={-1} className="mt-1 font-serif text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
               {NEW_MAPS_TOTAL} new city &amp; region map quizzes
             </h2>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-app-text-secondary sm:text-sm">
+            <p className="mx-auto mt-1 max-w-2xl text-xs leading-5 text-app-text-secondary sm:text-sm md:mx-0">
               Locate districts, boroughs, states, and prefectures on label-free street or satellite maps — click directly or switch to Type mode in English or local names.
             </p>
           </div>
@@ -259,14 +265,14 @@ export default function HomePage() {
           <div
             role="tablist"
             aria-label="New map quiz categories"
-            className="inline-flex shrink-0 items-center self-start rounded-sm border border-app-border bg-app-surface-muted p-0.5 sm:self-auto"
+            className="inline-flex shrink-0 items-center self-center rounded-sm border border-app-border bg-app-surface-muted p-0.5 md:self-auto"
           >
             <button
               type="button"
               role="tab"
               aria-selected={newMapCategory === 'city'}
               onClick={() => setNewMapCategory('city')}
-              className={`rounded-sm px-3 py-1.5 font-mono text-xs font-semibold transition-colors cursor-pointer ${
+              className={`rounded-sm px-3 py-1.5 font-mono text-[11px] font-semibold transition-colors cursor-pointer sm:text-xs ${
                 newMapCategory === 'city'
                   ? 'bg-app-surface text-app-accent shadow-sm'
                   : 'text-app-text-secondary hover:text-app-text'
@@ -279,7 +285,7 @@ export default function HomePage() {
               role="tab"
               aria-selected={newMapCategory === 'region'}
               onClick={() => setNewMapCategory('region')}
-              className={`rounded-sm px-3 py-1.5 font-mono text-xs font-semibold transition-colors cursor-pointer ${
+              className={`rounded-sm px-3 py-1.5 font-mono text-[11px] font-semibold transition-colors cursor-pointer sm:text-xs ${
                 newMapCategory === 'region'
                   ? 'bg-app-surface text-app-accent shadow-sm'
                   : 'text-app-text-secondary hover:text-app-text'
@@ -290,36 +296,36 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
           {(newMapCategory === 'city' ? NEW_CITY_MAPS : NEW_REGION_MAPS).map((entry) => (
             <article
               key={entry.scope}
-              className={`flex flex-col rounded-sm border border-app-border border-t-2 ${entry.shelfAccent} bg-app-surface p-3.5 shadow-[1px_2px_8px_rgba(85,75,57,0.06)]`}
+              className={`flex flex-col rounded-sm border border-app-border border-t-2 ${entry.shelfAccent} bg-app-surface p-2.5 shadow-[1px_2px_8px_rgba(85,75,57,0.06)] sm:p-3.5`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-serif text-base font-semibold leading-snug text-app-text">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+                <h3 className="font-serif text-[14px] font-semibold leading-snug text-app-text sm:text-base">
                   {entry.shortName}
                 </h3>
-                <span className="shrink-0 rounded-sm bg-app-surface-muted px-2 py-0.5 font-mono text-[10px] text-app-accent">
+                <span className="w-fit shrink-0 rounded-sm bg-app-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] text-app-accent sm:px-2 sm:text-[10px]">
                   {entry.entityCount} areas
                 </span>
               </div>
-              <p className="mt-1 flex-1 text-[11px] leading-4 text-app-text-muted">
+              <p className="mt-1 line-clamp-1 flex-1 text-[10.5px] leading-4 text-app-text-muted sm:line-clamp-none sm:text-[11px]">
                 {entry.acceptedLanguages}
               </p>
-              <div className="mt-3 flex items-center gap-2 border-t border-app-border/50 pt-2.5 text-xs font-semibold">
+              <div className="mt-2.5 flex items-center gap-1.5 border-t border-app-border/50 pt-2 text-[11px] font-semibold sm:mt-3 sm:gap-2 sm:pt-2.5 sm:text-xs">
                 <Link
                   to={entry.path}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-app-accent/10 px-2.5 py-1.5 text-app-accent transition-colors hover:bg-app-accent/20"
+                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-sm bg-app-accent/10 px-2 py-1.5 text-app-accent transition-colors hover:bg-app-accent/20 sm:gap-1.5 sm:px-2.5"
                 >
-                  <MapPin size={12} aria-hidden="true" />
-                  <span>Click map</span>
+                  <MapPin size={11} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">Map</span>
                 </Link>
                 <Link
                   to={`${entry.path}/type`}
-                  className="inline-flex items-center justify-center gap-1 rounded-sm border border-app-border px-2.5 py-1.5 text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-text"
+                  className="inline-flex shrink-0 items-center justify-center gap-1 rounded-sm border border-app-border px-2 py-1.5 text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-text sm:px-2.5"
                 >
-                  <Keyboard size={12} aria-hidden="true" />
+                  <Keyboard size={11} className="shrink-0" aria-hidden="true" />
                   <span>Type</span>
                 </Link>
               </div>
@@ -329,8 +335,8 @@ export default function HomePage() {
       </section>
 
       {/* How It Works — Clean 3-step strip */}
-      <section aria-labelledby="how-heading" className="border-b border-app-border pb-10">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+      <section aria-labelledby="how-heading" className="border-b border-app-border pb-8 md:pb-10">
+        <div className="mb-4 flex flex-col items-center justify-between gap-1 text-center md:mb-5 md:flex-row md:items-baseline md:text-left">
           <h2 id="how-heading" className="font-serif text-2xl font-semibold tracking-tight text-app-text">
             How it works
           </h2>

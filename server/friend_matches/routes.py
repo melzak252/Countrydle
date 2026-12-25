@@ -112,9 +112,12 @@ async def create(body: CreateRequest, request: Request, response: Response):
 
 
 @router.get("/friend-matches/invites/{code}")
-async def preview(code: str, response: Response):
+async def preview(code: str, request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return await service.invite(code)
+    data = await service.invite(code)
+    if isinstance(data, dict):
+        data = {**data, "has_seat_cookie": bool(guest_token(request))}
+    return data
 
 
 @router.post("/friend-matches/invites/{code}/join")
@@ -165,12 +168,19 @@ async def socket(websocket: WebSocket, match_id: UUID):
         await websocket.close(code=1008)
         return
     await websocket.accept()
+    last_payload: str | None = None
     try:
+        import json as _json
         while True:
             # Per-viewer reads see commits from any app process, including AI-only updates.
-            await asyncio.wait_for(websocket.send_json(state), timeout=5)
+            # Only push over the socket when the serialized viewer snapshot actually changes.
+            payload = _json.dumps(state, separators=(",", ":"), sort_keys=True, default=str)
+            if payload != last_payload:
+                await asyncio.wait_for(websocket.send_text(payload), timeout=5)
+                last_payload = payload
+            poll_wait = 2.0 if state.get("status") == "finished" else 1.0
             try:
-                event = await asyncio.wait_for(websocket.receive(), timeout=1)
+                event = await asyncio.wait_for(websocket.receive(), timeout=poll_wait)
                 if event["type"] == "websocket.disconnect":
                     return
             except asyncio.TimeoutError:

@@ -91,9 +91,19 @@ export default function GuessInput<Id extends string | number = number>({
     name: normalizeName(displayName(country)),
   })), [availableCountries]);
   const normalizedQuery = normalizeName(query);
-  const filteredCountries = useMemo(() => normalizedQuery
-    ? searchableCountries.filter(item => item.name.includes(normalizedQuery)).slice(0, 6)
-    : [], [searchableCountries, normalizedQuery]);
+  const filteredCountries = useMemo(() => {
+    if (!normalizedQuery) return [];
+    const score = (name: string) => {
+      if (name === normalizedQuery) return 0;
+      if (name.startsWith(normalizedQuery)) return 1;
+      if (name.includes(` ${normalizedQuery}`) || name.includes(`-${normalizedQuery}`)) return 2;
+      return 3;
+    };
+    return searchableCountries
+      .filter(item => item.name.includes(normalizedQuery))
+      .sort((a, b) => score(a.name) - score(b.name) || a.name.length - b.name.length || a.name.localeCompare(b.name))
+      .slice(0, 6);
+  }, [searchableCountries, normalizedQuery]);
   const suggestionsVisible = showSuggestions && !disabled && filteredCountries.length > 0;
 
   const warnDuplicate = (input: string) => {

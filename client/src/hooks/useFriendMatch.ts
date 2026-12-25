@@ -66,11 +66,13 @@ export function useFriendMatch(code: string | undefined, fallbackError: string, 
         const preview = await friendMatchApi.invite(code);
         if (!alive) return;
         setInvite(preview);
-        try {
-          const resumed = await friendMatchApi.snapshot(preview.id);
-          if (alive) accept(resumed);
-        } catch (cause) {
-          if (friendStatus(cause) !== 403) throw cause;
+        if ((preview as FriendInvite & { has_seat_cookie?: boolean }).has_seat_cookie !== false) {
+          try {
+            const resumed = await friendMatchApi.snapshot(preview.id);
+            if (alive) accept(resumed);
+          } catch (cause) {
+            if (friendStatus(cause) !== 403) throw cause;
+          }
         }
       } catch (cause) {
         if (alive) setError(friendError(cause, messages.current.fallbackError));

@@ -498,23 +498,100 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             .join('')}\nhttps://countrydle.online${MAP_QUIZ_PATHS.us_states}`
         : undefined;
 
+  const hasBanner = Boolean(dailyError || answerError || submitting || isCorrectFeedback || isIncorrectFeedback || (mapError && !mapData));
+
+  const feedbackBannerContent = (
+    <>
+      {dailyError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
+          <p className="text-app-text-secondary">{dailyError}</p>
+          <button
+            type="button"
+            onClick={() => reloadCurrentMode(isAuthenticated)}
+            className="shrink-0 border border-app-border/35 bg-app-surface px-3 py-2 text-app-text hover:bg-app-surface-muted"
+          >
+            Retry daily run
+          </button>
+        </div>
+      )}
+      {answerError && (
+        <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">
+          {answerError}
+        </p>
+      )}
+      {submitting && (
+        <p className="text-sm text-app-text-secondary" role="status">
+          Saving your answer...
+        </p>
+      )}
+      {isCorrectFeedback && (
+        <p role="status" className="text-sm font-medium text-app-accent">
+          Correct! +{feedback?.points ?? 100} pts{target ? ` (${target})` : ''}. Advancing to next target...
+        </p>
+      )}
+      {isIncorrectFeedback && (
+        <p
+          role="status"
+          className={`text-sm font-medium ${
+            isCloseFeedback
+              ? 'text-amber-700 dark:text-amber-300'
+              : 'text-rose-700 dark:text-rose-300'
+          }`}
+        >
+          {isCloseFeedback
+            ? `Close! +${feedback?.points ?? 0} pts (${
+                feedback?.distanceKm != null
+                  ? `${Math.round(feedback.distanceKm)} km away; `
+                  : ''
+              }${wrongClickedName ? `you clicked ${wrongClickedName}` : 'near target'}). `
+            : `Not quite. +0 pts (${
+                feedback?.distanceKm != null
+                  ? `${Math.round(feedback.distanceKm)} km away; `
+                  : ''
+              }${wrongClickedName ? `you clicked ${wrongClickedName}` : 'missed target'}). `}
+          {target ? `${target} is highlighted red` : 'The correct region is highlighted red'}. Advancing to next target...
+        </p>
+      )}
+      {mapError && !mapData && (
+        <div className="flex items-center justify-between gap-3 text-sm" role="alert">
+          <p className="text-app-text-secondary">Map data could not be loaded.</p>
+          <button
+            type="button"
+            onClick={handleMapRetry}
+            className="shrink-0 border border-app-border/35 bg-app-surface px-3 py-2 text-app-text hover:bg-app-surface-muted"
+          >
+            Retry map loading
+          </button>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <main className="relative flex h-full min-h-0 flex-1 w-full flex-col overflow-hidden bg-app-canvas text-app-text">
       <section aria-label="Clickable region map" className="absolute inset-0 z-0 w-full max-md:relative max-md:inset-auto max-md:order-2 max-md:flex-1 max-md:min-h-0">
         {mapElement}
+        {hasBanner && (
+          <div className="pointer-events-auto absolute inset-x-2 top-2 z-[620] overflow-hidden border border-app-border/35 bg-app-surface/95 px-3 py-2 shadow-md md:hidden">
+            {feedbackBannerContent}
+            {(isCorrectFeedback || isIncorrectFeedback) && (
+              <motion.div
+                key={`mob-${target ?? 'done'}-${round}-${isCorrectFeedback ? 'ok' : 'err'}`}
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: MAP_CHALLENGE_FEEDBACK_DELAY_MS / 1000, ease: 'linear' }}
+                style={{ transformOrigin: 'left center' }}
+                className={`absolute bottom-0 left-0 right-0 h-0.5 ${isIncorrectFeedback ? 'bg-rose-500' : 'bg-app-accent'}`}
+                aria-hidden="true"
+              />
+            )}
+          </div>
+        )}
       </section>
 
       <div className="pointer-events-none relative z-[500] flex h-full min-h-0 w-full flex-col px-2 py-2 sm:px-3 sm:py-3 max-md:order-1 max-md:h-auto max-md:shrink-0 max-md:p-0">
-        <motion.header
+        <header
           aria-label={`${title} status`}
-          animate={
-            isIncorrectFeedback
-              ? { x: [0, -7, 7, -5, 5, -2, 0] }
-              : isCorrectFeedback
-                ? { scale: [1, 1.012, 1] }
-                : { x: 0, scale: 1 }
-          }
-          transition={{ duration: 0.34, ease: 'easeOut' }}
           className={`pointer-events-auto relative mx-auto mt-0 grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 overflow-hidden border bg-app-surface/95 px-3 py-2 shadow-sm transition-colors sm:px-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-3 ${
             isIncorrectFeedback
               ? 'border-rose-500/70'
@@ -593,66 +670,9 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
             </div>
           </div>
 
-          {dailyError && (
-            <div className="col-span-full flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
-              <p className="text-app-text-secondary">{dailyError}</p>
-              <button
-                type="button"
-                onClick={() => reloadCurrentMode(isAuthenticated)}
-                className="shrink-0 border border-app-border/35 bg-app-surface px-3 py-2 text-app-text hover:bg-app-surface-muted"
-              >
-                Retry daily run
-              </button>
-            </div>
-          )}
-          {answerError && (
-            <p className="col-span-full text-sm text-rose-700 dark:text-rose-300" role="alert">
-              {answerError}
-            </p>
-          )}
-          {submitting && (
-            <p className="col-span-full text-sm text-app-text-secondary" role="status">
-              Saving your answer...
-            </p>
-          )}
-          {isCorrectFeedback && (
-            <p role="status" className="col-span-full text-sm font-medium text-app-accent">
-              Correct! +{feedback?.points ?? 100} pts{target ? ` (${target})` : ''}. Advancing to next target...
-            </p>
-          )}
-          {isIncorrectFeedback && (
-            <p
-              role="status"
-              className={`col-span-full text-sm font-medium ${
-                isCloseFeedback
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              {isCloseFeedback
-                ? `Close! +${feedback?.points ?? 0} pts (${
-                    feedback?.distanceKm != null
-                      ? `${Math.round(feedback.distanceKm)} km away; `
-                      : ''
-                  }${wrongClickedName ? `you clicked ${wrongClickedName}` : 'near target'}). `
-                : `Not quite. +0 pts (${
-                    feedback?.distanceKm != null
-                      ? `${Math.round(feedback.distanceKm)} km away; `
-                      : ''
-                  }${wrongClickedName ? `you clicked ${wrongClickedName}` : 'missed target'}). `}
-              {target ? `${target} is highlighted red` : 'The correct region is highlighted red'}. Advancing to next target...
-            </p>
-          )}
-          {mapError && !mapData && (
-            <div className="col-span-full flex items-center justify-between gap-3 text-sm" role="alert">
-              <p className="text-app-text-secondary">Map data could not be loaded.</p>
-              <button
-                type="button"
-                onClick={handleMapRetry}
-                className="shrink-0 border border-app-border/35 bg-app-surface px-3 py-2 text-app-text hover:bg-app-surface-muted"
-              >
-                Retry map loading
-              </button>
+          {hasBanner && (
+            <div className="hidden md:block col-span-full">
+              {feedbackBannerContent}
             </div>
           )}
           {(isCorrectFeedback || isIncorrectFeedback) && (
@@ -662,11 +682,11 @@ export default function MapChallengePage({ mode }: { mode: MapGameMode }) {
               animate={{ scaleX: 0 }}
               transition={{ duration: MAP_CHALLENGE_FEEDBACK_DELAY_MS / 1000, ease: 'linear' }}
               style={{ transformOrigin: 'left center' }}
-              className={`absolute bottom-0 left-0 right-0 h-0.5 ${isIncorrectFeedback ? 'bg-rose-500' : 'bg-app-accent'}`}
+              className={`hidden md:block absolute bottom-0 left-0 right-0 h-0.5 ${isIncorrectFeedback ? 'bg-rose-500' : 'bg-app-accent'}`}
               aria-hidden="true"
             />
           )}
-        </motion.header>
+        </header>
       </div>
 
       {rulesOpen && (

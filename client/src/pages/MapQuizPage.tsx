@@ -336,16 +336,8 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
       </section>
 
       <div className="relative order-1 z-[500] shrink-0 w-full md:order-none md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:px-3 md:py-3">
-        <motion.header
+        <header
           aria-label={`${scopeTitle} status`}
-          animate={
-            isIncorrectFeedback
-              ? { x: [0, -7, 7, -5, 5, -2, 0] }
-              : isCorrectFeedback
-                ? { scale: [1, 1.012, 1] }
-                : { x: 0, scale: 1 }
-          }
-          transition={{ duration: 0.34, ease: 'easeOut' }}
           className={`pointer-events-auto relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 overflow-hidden border-b bg-app-surface/95 px-2.5 py-1.5 shadow-sm transition-colors md:mx-auto md:max-w-5xl md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-3 md:border md:px-4 md:py-2 ${
             isIncorrectFeedback
               ? 'border-rose-500/70'
@@ -478,7 +470,7 @@ export default function MapQuizPage({ scope }: { scope: MapQuizScope }) {
               aria-hidden="true"
             />
           )}
-        </motion.header>
+        </header>
       </div>
 
       {/* Rules / Info Modal matching MapChallengePage */}

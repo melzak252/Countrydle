@@ -343,6 +343,7 @@ export function ControlledPowiatyMap({
         current.current.interaction.handleEntityMapClick((name || '').toUpperCase(), true);
       },
       mouseover: () => {
+        if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         const activeLayer = layer as FeatureLayer;
         if (activeHoverLayerRef.current && activeHoverLayerRef.current !== activeLayer) {
           const previous = activeHoverLayerRef.current;

@@ -20,6 +20,14 @@ import type {
 import { duelButton, humanAnswers } from './copy';
 import type { DuelCopy } from './copy';
 
+function formatGuidanceSource(source: string): string {
+  const normalized = source.trim().toLowerCase();
+  if (normalized === 'local_kb' || normalized.startsWith('local_kb:')) return 'Verified fact database';
+  if (normalized === 'normal_fallback' || normalized === 'rag' || normalized === 'fallback') return 'AI estimate';
+  if (normalized === 'template') return 'Verified fact database';
+  return source;
+}
+
 export function PrivateAdvice({ guidance, copy }: { guidance?: FriendGuidance; copy: DuelCopy }) {
   return (
     <aside className="rounded-sm border border-app-accent/25 bg-app-accent/10 p-3 sm:p-4" aria-label={copy.ai}>
@@ -47,7 +55,7 @@ export function PrivateAdvice({ guidance, copy }: { guidance?: FriendGuidance; c
             </p>
             {guidance.source && (
               <p className="break-words text-[10px] font-mono text-app-text-muted">
-                {copy.source}: <span className="text-app-text-secondary">{guidance.source}</span>
+                {copy.source}: <span className="text-app-text-secondary">{formatGuidanceSource(guidance.source)}</span>
               </p>
             )}
           </div>
@@ -245,7 +253,7 @@ function ChatHistoryCard({
                 <div className="px-1">
                   <button
                     type="button"
-                    className="font-mono text-[9px] uppercase tracking-wider text-app-accent hover:text-app-accent-hover transition-colors cursor-pointer"
+                    className="inline-flex min-h-10 items-center rounded-sm px-2 font-mono text-[10px] uppercase tracking-wider text-app-accent hover:bg-app-accent/10 hover:text-app-accent-hover transition-colors cursor-pointer"
                     disabled={busy}
                     onClick={() => setEditing(!editing)}
                   >
@@ -300,7 +308,9 @@ function ChatHistoryCard({
         <div className="flex items-center justify-center my-1">
           <span className="inline-flex items-center gap-1.5 rounded-sm border border-app-border/20 bg-app-surface-muted px-2.5 py-0.5 font-mono text-[10px] text-app-text-secondary">
             <FastForward size={11} />
-            <span>{isYou ? copy.you : authorName} passed turn</span>
+            <span>
+              {isYou ? copy.you : authorName} passed turn{item.timed_out ? ' (time expired)' : ''}
+            </span>
           </span>
         </div>
       )}
@@ -402,7 +412,7 @@ export default function DuelHistory({
           role="tab"
           aria-selected={chatTab === 'yours'}
           onClick={() => setChatTab('yours')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-sm font-mono text-xs transition-colors cursor-pointer ${
+          className={`flex-1 flex min-h-10 items-center justify-center gap-1.5 py-1.5 px-2 rounded-sm font-mono text-xs transition-colors cursor-pointer ${
             chatTab === 'yours'
               ? 'bg-app-accent/10 border border-app-accent/30 text-app-accent font-semibold shadow-sm'
               : 'text-app-text-secondary hover:text-app-text hover:bg-app-surface-muted'
@@ -418,7 +428,7 @@ export default function DuelHistory({
           role="tab"
           aria-selected={chatTab === 'opponent'}
           onClick={() => setChatTab('opponent')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-sm font-mono text-xs transition-colors cursor-pointer truncate ${
+          className={`flex-1 flex min-h-10 items-center justify-center gap-1.5 py-1.5 px-2 rounded-sm font-mono text-xs transition-colors cursor-pointer truncate ${
             chatTab === 'opponent'
               ? 'bg-blue-50 border border-blue-200 text-blue-800 font-semibold shadow-sm'
               : 'text-app-text-secondary hover:text-app-text hover:bg-app-surface-muted'

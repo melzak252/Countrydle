@@ -54,6 +54,23 @@ body {
   background-color: rgb(var(--app-canvas));
   color: rgb(var(--app-text));
 }
+
+/* Lock document viewport on fullscreen map games so mobile browsers cannot scroll into empty 100vh space. */
+html[data-fullscreen-game="true"],
+html[data-fullscreen-game="true"] body {
+  overflow: hidden;
+  height: var(--app-height, 100dvh);
+  min-height: 0;
+  overscroll-behavior: none;
+}
+
+.leaflet-container {
+  overscroll-behavior: none;
+}
+
+.leaflet-interactive {
+  touch-action: manipulation;
+}
 /* Static fine grain sits on the page canvas, separate from the map palette. */
 #root > .bg-app-canvas {
   background-image:

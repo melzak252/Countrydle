@@ -58,13 +58,13 @@ export default function FriendQuestionModal({
     >
       <div className="relative w-full max-w-xl max-h-[calc(var(--app-height,100dvh)-1rem)] sm:max-h-[calc(var(--app-height,100dvh)-2rem)] overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface-raised p-3 sm:p-6 shadow-2xl space-y-3 sm:space-y-4 border-t-4 border-t-amber-700 custom-scrollbar">
         {/* Top Header: Badge & Live Countdown Timer */}
-        <div className="flex items-center justify-between gap-3 border-b border-app-border/20 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-sm bg-amber-50 border border-amber-300 px-2 py-1 font-mono text-xs font-semibold text-amber-900">
-              <Zap size={13} className="text-amber-800" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-app-border/20 pb-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm bg-amber-50 border border-amber-300 px-2 py-1 font-mono text-[11px] font-semibold text-amber-900">
+              <Zap size={13} className="text-amber-800 shrink-0" />
               <span>{copy.actionRequired}</span>
             </span>
-            <span className="font-mono text-xs text-app-text-secondary">
+            <span className="font-mono text-[11px] text-app-text-secondary whitespace-nowrap">
               · {copy.answering}
             </span>
           </div>
@@ -175,7 +175,7 @@ export default function FriendQuestionModal({
             type="button"
             disabled={busy}
             onClick={() => onAnswer('unknown')}
-            className="w-full flex items-center justify-center gap-1.5 rounded-sm border border-app-border/30 bg-app-surface-muted py-2 text-xs font-medium text-app-text-secondary transition-colors hover:border-app-border/50 hover:bg-app-border/20 hover:text-app-text disabled:opacity-40 cursor-pointer mt-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
+            className="w-full min-h-11 flex items-center justify-center gap-1.5 rounded-sm border border-app-border/30 bg-app-surface-muted py-2 text-xs font-medium text-app-text-secondary transition-colors hover:border-app-border/50 hover:bg-app-border/20 hover:text-app-text disabled:opacity-40 cursor-pointer mt-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
           >
             <AlertCircle size={13} />
             <span>{copy.unknown}</span>

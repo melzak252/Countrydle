@@ -187,3 +187,32 @@ def test_explanation_preserves_decisive_answer_without_visiting_skipped_predicat
     explanation = generate_mode_explanation(mode, row, plan, expected, conn)
     assert "Amber" in explanation
     assert explanation.startswith("Yes" if expected else "No")
+
+
+def test_regional_labels_explanation_deduplicates_display_aliases(facts):
+    conn, row = facts
+    conn.executescript("""
+        CREATE TABLE regional_labels (entity_id INTEGER, label TEXT);
+        INSERT INTO regional_labels VALUES (1, 'Polska zachodnia');
+        INSERT INTO regional_labels VALUES (1, 'Ziemia lubuska');
+        INSERT INTO regional_labels VALUES (1, 'zachodnia Polska');
+    """)
+    mode = config("Polish")
+    mode = replace(
+        mode,
+        list_relations={**mode.list_relations, "regional_labels": ("regional_labels", "label")},
+        supported_relations=[*mode.supported_relations, "regional_labels"],
+    )
+    node = {
+        "operator": "contains",
+        "left": {"entity": "target", "relation": "regional_labels"},
+        "right": {"value": "western Poland"},
+    }
+    answer = evaluate(conn, mode, row, node)
+    assert answer is True
+    plan = QuestionPlan("Question?", True, True, "Question?", "Planner note", node)
+    explanation = generate_mode_explanation(mode, row, plan, answer, conn)
+    assert explanation.count("western Poland") >= 1
+    labels_part = explanation.split("regional labels ", 1)[1].split(";", 1)[0]
+    assert labels_part == "(2): western Poland, Ziemia lubuska"
+

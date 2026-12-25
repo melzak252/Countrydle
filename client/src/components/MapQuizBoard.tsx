@@ -537,6 +537,7 @@ export default function MapQuizBoard({
           }
         },
         mouseover: () => {
+          if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
           const activeLayer = layer as FeatureLayer;
           if (activeHoverLayerRef.current && activeHoverLayerRef.current !== activeLayer) {
             const previous = activeHoverLayerRef.current;
@@ -709,7 +710,7 @@ export default function MapQuizBoard({
         <MapBoundsController
           geoJsonData={geoJsonData}
           resetSignal={resetSignal}
-          highlightEntityId={typingHighlightId ?? (feedback && !feedback.correct ? feedback.targetId : null)}
+          highlightEntityId={typingHighlightId}
         />
         <ZoomControl position="bottomleft" />
         {basemap === 'atlas' && (
