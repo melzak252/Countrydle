@@ -1,5 +1,5 @@
 {
-  "version": "2.6.4",
-  "title": "Fix South & North America Continent Matching",
-  "body": "- Fixed a bug where questions such as \"does it belong to South America?\", \"is it located in South America?\", and \"is it part of North America?\" were broadened to \"Americas\" instead of checking the specific continent.\n- Removed conflicting North/South America overrides from region aliases and prioritized continent matching before geographic areas for membership phrasings (including Eurasia and the Americas)."
+  "version": "2.7.0",
+  "title": "Mobile Redesign, Navigation Polish & Friend Duels Fixes",
+  "body": "- Redesigned the home page for mobile with centered hero layout, four streamlined featured puzzles (Countrydle, Flagdle, Flag Shades, Powiat Map Quiz), hidden secondary links, and a compact 2-column map quiz grid.\n- Fixed map quiz shake, sticky hover highlights, bottom empty space, and auto-scroll issues on mobile devices.\n- Redesigned the navigation menu with streamlined Play/Guides/Help dropdowns on desktop and a new mobile drawer featuring countdown, quick-play tiles, and collapsible daily modes.\n- Overhauled Friend Duels across desktop and mobile: added diacritic-insensitive secret search, bottom-docked mobile lobby secret card (no zoom-control overlap), map-first mobile start, improved mobile bottom action bar, fixed desktop HUD wrapping, clearer AI/database source badges, eliminated pre-join 403 errors and redundant WebSocket frames, improved US States mobile framing, and deduplicated regional label explanations."
 }
