@@ -1,11 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { 
-  Search, 
-  Globe, 
-  Play, 
+import {
+  Search,
+  Play,
   X,
   Compass,
   BookOpen,
@@ -15,101 +13,28 @@ import {
   ZoomOut,
   Sun,
   Moon,
-  MapPin,
-  Flag,
 } from 'lucide-react';
 import AdSenseUnit from '../components/AdSenseUnit';
-import ExploreGameArtwork from '../components/ExploreGameArtwork';
+import {
+  ExploreThemeHubGrid,
+  ExploreThemeView,
+  type ExploreThemeId,
+} from '../components/ExploreThemeViews';
 import { exploreService } from '../services/api';
 import { setPageEditorialEligibility } from '../advertising';
-import { gameCatalog as baseGameCatalog, useGameCatalog, type CatalogGeography } from '../lib/gameCatalog';
-import { MAP_QUIZ_CATALOG } from '../lib/mapQuizCatalog';
-import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 
 type TabType = 'index' | 'powiats' | 'voivodeships' | 'countries' | 'us_states';
 type FactTabType = Exclude<TabType, 'index'>;
 type CountyTypeFilter = 'all' | 'land' | 'city';
-type GameModeGroupId = (typeof baseGameCatalog)[number]['id'];
-type ExploreGroupId = GameModeGroupId | 'typed-chain';
-type CatalogMode = (typeof baseGameCatalog)[number]['games'][number];
-type ExploreCatalogGroup = { id: ExploreGroupId; title: string; games: CatalogMode[] };
-
 type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
-const geographyLabels: Record<CatalogGeography, string> = {
-  worldwide: 'Worldwide',
-  continents: 'Continents',
-  poland: 'Poland',
-  'united-states': 'United States',
-  uk: 'England and London',
-  europe: 'Europe',
-  asia: 'Asia',
-  americas: 'Americas',
-};
-const gameGroupNotes: Record<ExploreGroupId, string> = {
-  'true-false': 'Ask yes-or-no questions to identify a country or region.',
-  daily: 'Identify a flag or regional symbol from visual clues.',
-  quizzes: 'Answer a quiz about flags, heraldry, and regional symbols.',
-  more: 'Invite a friend to a geography duel.',
-  'map-quizzes': 'Click the current Powiat or State target on its map.',
-  'typed-chain': 'Type neighboring places to continue a border chain.',
-};
-const gameGroupMarkers = {
-  'true-false': { label: 'Countrydle', icon: Search },
-  daily: { label: 'Visual puzzle', icon: Flag },
-  quizzes: { label: 'Visual quiz', icon: BookOpen },
-  more: { label: 'Play with friends', icon: Globe },
-  'map-quizzes': { label: 'Click the map', icon: MapPin },
-  'typed-chain': { label: 'Follow borders', icon: Compass },
-} as const;
-const gameIndexFacts: Record<string, { scope: string; rules?: string }> = {
-  '/game': { scope: 'Worldwide · 195 playable countries', rules: '10 yes/no questions · 3 guesses' },
-  '/europe': { scope: 'Europe · 44 countries', rules: '8 yes/no questions · 3 guesses' },
-  '/asia': { scope: 'Asia · 48 countries', rules: '8 yes/no questions · 3 guesses' },
-  '/africa': { scope: 'Africa · 54 nations', rules: '8 yes/no questions · 3 guesses' },
-  '/americas': { scope: 'The Americas · 35 nations', rules: '8 yes/no questions · 3 guesses' },
-  '/us-states': { scope: 'United States · 50 states', rules: '8 yes/no questions · 3 guesses' },
-  '/wojewodztwa': { scope: 'Poland · 16 voivodeships', rules: '5 questions · 2 guesses' },
-  '/powiaty': { scope: 'Poland · 380 counties', rules: '15 questions · 3 guesses' },
-  '/flagdle': { scope: 'Worldwide · 195 national flags', rules: '12 tile guesses · unlimited helper questions' },
-  '/flag-shades': { scope: 'Worldwide · flag colors' },
-  '/herby-powiatow': { scope: 'Poland · 380 county coats of arms' },
-  '/flagi-powiatow': { scope: 'Poland · county flags' },
-  '/quiz-herbow': { scope: 'Poland · county coats of arms' },
-  '/quiz-flag-powiatow': { scope: 'Poland · county flags' },
-  '/border-hop': { scope: 'Worldwide · country-border routes' },
-  '/border-hop?mode=powiaty': { scope: 'Poland · 380 counties', rules: 'Type a neighboring county to extend the chain' },
-  [MAP_QUIZ_PATHS.powiaty]: { scope: 'Poland · 380 counties', rules: 'Daily · 10 Powiats · click the current target' },
-  [MAP_QUIZ_PATHS.us_states]: { scope: 'United States · 50 states', rules: 'Daily · 10 states · one attempt per UTC day' },
-  '/map-border-hop?mode=powiaty': { scope: 'Poland · 380 counties', rules: 'Type a neighboring county to extend the chain' },
-  '/map-border-hop?mode=us_states': { scope: 'United States · 50 states', rules: 'Type a neighboring state to extend the chain' },
-  ...Object.fromEntries(
-    MAP_QUIZ_CATALOG.map((entry) => [
-      entry.path,
-      {
-        scope: `${entry.shortName} · ${entry.entityCount} ${entry.entityLabel.toLowerCase()}s`,
-        rules: `Daily · 10 ${entry.entityLabel.toLowerCase()}s · click the current target`,
-      },
-    ]),
-  ),
-  '/friends': { scope: 'Worldwide · friend duels' },
-};
-const confirmedMapGameGroups: ExploreCatalogGroup[] = [
-  {
-    id: 'typed-chain',
-    title: 'Follow borders',
-    games: [
-      { path: '/border-hop', name: 'Border Hop · Countries', geography: 'worldwide' },
-      { path: '/border-hop?mode=powiaty', name: 'Border Hop · Powiaty', geography: 'poland' },
-      { path: '/map-border-hop?mode=powiaty', name: 'Map Border Hop · Powiaty', geography: 'poland' },
-      { path: '/map-border-hop?mode=us_states', name: 'Map Border Hop · US States', geography: 'united-states' },
-    ],
-  },
+
+const ATLAS_TABS: ReadonlyArray<{ id: FactTabType; label: string }> = [
+  { id: 'powiats', label: 'Counties of Poland' },
+  { id: 'voivodeships', label: 'Polish regions' },
+  { id: 'countries', label: 'Countries' },
+  { id: 'us_states', label: 'US states' },
 ];
-const relocatedMapRoutes = new Set(confirmedMapGameGroups.flatMap((group) => group.games.map((game) => game.path)));
-function gameRegionLabel(game: CatalogMode): string {
-  const scope = gameIndexFacts[game.path]?.scope;
-  return scope ? scope.split('·')[0].trim() : geographyLabels[game.geography];
-}
+
 const regionalDisplay: Record<string, string> = {
   centrum: 'Central', południe: 'South', 'południowe centrum': 'South central',
   'południowy wschód': 'Southeast', 'południowy zachód': 'Southwest', północ: 'North',
@@ -122,17 +47,10 @@ const regionalDisplay: Record<string, string> = {
 function foldPolish(str: string): string {
   return str
     .toLowerCase()
-    .replace(/ą/g, 'a')
-    .replace(/ć/g, 'c')
-    .replace(/ę/g, 'e')
     .replace(/ł/g, 'l')
-    .replace(/ń/g, 'n')
-    .replace(/ó/g, 'o')
-    .replace(/ś/g, 's')
-    .replace(/ź/g, 'z')
-    .replace(/ż/g, 'z');
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
-
 
 function MiniLicensePlate({ plates }: { plates: string[] }) {
   if (!plates || plates.length === 0) return null;
@@ -155,6 +73,7 @@ function MiniLicensePlate({ plates }: { plates: string[] }) {
     </div>
   );
 }
+
 function initialView() {
   return new URLSearchParams(window.__COUNTRYDLE_PRERENDER__ ? '' : window.location.hash.slice(1));
 }
@@ -168,9 +87,7 @@ function rememberView(key: string, value: string) {
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + (hash ? `#${hash}` : ''));
 }
 
-export default function ExplorePage() {
-  const gameCatalog = useGameCatalog();
-
+export default function ExplorePage({ theme }: { theme?: ExploreThemeId } = {}) {
   const [activeTab, updateActiveTab] = useState<TabType>(() => {
     const tab = initialView().get('tab');
     return tab === 'powiats' || tab === 'countries' || tab === 'us_states' || tab === 'voivodeships' ? tab : 'index';
@@ -496,90 +413,14 @@ export default function ExplorePage() {
         initialView().get('detail')
     );
   const publisherReady = status === 'success' && !detailOpen && (
-    activeTab === 'index' ? gameCatalog.some((group) => group.games.length > 0) : visibleCount > 0
+    activeTab === 'index' ? true : visibleCount > 0
   );
   const publisherError = status === 'error' || Boolean(modalError) || (
     activeTab !== 'index' && status === 'success' && visibleCount === 0
   );
   const resolvePowiatCoatUrl = (powiatId: number) => `/api/explore/powiats/${powiatId}/coat?v=2`;
   const resolvePowiatCoatThumbUrl = (powiatId: number) => `/coats/${powiatId}.png`;
-  const baseGameGroups: ExploreCatalogGroup[] = gameCatalog
-    .map((group) => ({ ...group, games: group.games.filter((game) => !relocatedMapRoutes.has(game.path)) }))
-    .filter((group) => group.games.length > 0);
-  const exploreGameGroups = [
-    ...baseGameGroups.filter((group) => group.id === 'true-false'),
-    ...confirmedMapGameGroups,
-    ...baseGameGroups.filter((group) => group.id === 'daily').map((group) => ({ ...group, title: 'Daily games' })),
-    ...baseGameGroups.filter((group) => group.id === 'quizzes').map((group) => ({ ...group, title: 'Full quizzes' })),
-    ...baseGameGroups.filter((group) => group.id === 'more').map((group) => ({ ...group, title: 'Play with friends' })),
-    ...baseGameGroups.filter((group) => !['true-false', 'daily', 'quizzes', 'more'].includes(group.id)),
-  ];
-const playStyleMeta: Record<ExploreGroupId, { index: string; badge: string; title: string; summary: string; cta: string }> = {
-  'true-false': {
-    index: 'I',
-    badge: 'Yes / No Deduction',
-    title: 'Question & Map Deduction',
-    summary: 'Ask yes-or-no questions to narrow down a secret country, state, or county.',
-    cta: 'Play Countrydle',
-  },
-  'map-quizzes': {
-    index: 'II',
-    badge: 'Map Pinpoint',
-    title: 'Click the Map',
-    summary: 'Locate and click the named county or state directly on the blank cartographic map.',
-    cta: 'Play Map Quiz',
-  },
-  'typed-chain': {
-    index: 'III',
-    badge: 'Border Chain',
-    title: 'Follow Borders',
-    summary: 'Step from neighbor to neighbor across land borders to connect two places.',
-    cta: 'Play Border Hop',
-  },
-  daily: {
-    index: 'IV',
-    badge: 'Visual Clues',
-    title: 'Flags & Regional Symbols',
-    summary: 'Uncover a daily flag or coat of arms tile by tile with optional clues.',
-    cta: 'Play Flagdle',
-  },
-  quizzes: {
-    index: 'V',
-    badge: 'Heraldry & Flag Quiz',
-    title: 'Symbol Recognition',
-    summary: 'Test your knowledge of Polish county coats of arms and regional flags.',
-    cta: 'Play Quiz',
-  },
-  more: {
-    index: 'VI',
-    badge: '1v1 Multiplayer',
-    title: 'Friend Duels',
-    summary: 'Create an invite link, each choose a secret place, and race to deduce your opponent’s choice.',
-    cta: 'Start a Duel',
-  },
-};
 
-  const mechanicCards: { group: ExploreCatalogGroup; game: CatalogMode; meta: (typeof playStyleMeta)[ExploreGroupId] }[] = [];
-  const seenStylePaths = new Set<string>();
-  for (const group of exploreGameGroups) {
-    const featuredGame = group.id === 'true-false'
-      ? group.games.find((game) => game.primary === 1) ?? group.games[0]
-      : group.games[0];
-    if (featuredGame && !seenStylePaths.has(featuredGame.path)) {
-      seenStylePaths.add(featuredGame.path);
-      mechanicCards.push({
-        group,
-        game: featuredGame,
-        meta: playStyleMeta[group.id],
-      });
-    }
-  }
-  const totalGameModeCount = exploreGameGroups.reduce((count, group) => count + group.games.length, 0);
-  const gameRegionLabels = new Set<string>();
-  for (const group of exploreGameGroups) {
-    for (const game of group.games) gameRegionLabels.add(gameRegionLabel(game));
-  }
-  const gameRegionCount = gameRegionLabels.size;
   useEffect(() => {
     setPageEditorialEligibility(publisherReady);
   }, [publisherReady]);
@@ -587,175 +428,131 @@ const playStyleMeta: Record<ExploreGroupId, { index: string; badge: string; titl
   useEffect(() => () => setPageEditorialEligibility(false), []);
 
   return (
-    <div data-publisher-ready={publisherReady ? 'true' : undefined} data-publisher-error={publisherError ? 'true' : undefined} className="mx-auto max-w-6xl space-y-8 px-4 py-8 text-app-text sm:px-6 md:py-12">
-      <header className="relative border-b border-app-border pb-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-sm border border-app-border/70 bg-app-surface-muted/70 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-app-accent">
-              <Compass size={13} aria-hidden="true" />
-              <span>Atlas · games &amp; maps</span>
-            </div>
-            <h1 className="mt-3 font-serif text-3xl leading-tight tracking-tight text-app-text sm:text-5xl">
-              Explore the atlas
-            </h1>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-app-text-secondary sm:text-base">
-              Pick a unique play style below, browse the full catalog of {totalGameModeCount} modes, or open the geographic reference desk.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2 font-mono text-xs">
-            <span className="rounded-sm border border-app-border bg-app-surface px-3 py-2 text-app-text shadow-[0_1px_0_rgba(85,75,57,0.08)]">
-              <strong className="text-app-accent">{mechanicCards.length}</strong> styles
-            </span>
-            <span className="rounded-sm border border-app-border bg-app-surface px-3 py-2 text-app-text shadow-[0_1px_0_rgba(85,75,57,0.08)]">
-              <strong className="text-app-accent">{totalGameModeCount}</strong> modes
-            </span>
-            <span className="rounded-sm border border-app-border bg-app-surface px-3 py-2 text-app-text-secondary shadow-[0_1px_0_rgba(85,75,57,0.08)]">
-              {gameRegionCount} regions
-            </span>
-          </div>
-        </div>
-      </header>
+    <div data-publisher-ready={publisherReady ? 'true' : undefined} data-publisher-error={publisherError ? 'true' : undefined} className="mx-auto max-w-6xl space-y-8 px-4 py-6 text-app-text sm:px-6 md:py-10">
+      {activeTab === 'index' && theme ? (
+        <ExploreThemeView theme={theme} />
+      ) : (
+        <>
+          <header className="border-b border-app-border pb-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-sm border border-app-border/70 bg-app-surface-muted/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">
+                  <Compass size={13} aria-hidden="true" />
+                  <span>Atlas · Game modes</span>
+                </div>
+                <h1 className="mt-2.5 font-serif text-3xl leading-tight tracking-tight text-app-text sm:text-5xl">
+                  {activeTab === 'index' ? 'All Modes' : 'Reference Atlas'}
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-secondary sm:text-base">
+                  {activeTab === 'index'
+                    ? 'Pick a game theme below to browse its modes and maps, or switch to the geographic reference atlas.'
+                    : 'Browse verified facts, regions, capitals, and coats of arms across Poland, the United States, and the world.'}
+                </p>
+              </div>
 
-      <section aria-labelledby="quick-start-heading" className="space-y-4">
-        <header className="flex flex-col gap-2 border-b border-app-border pb-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-app-accent">Unique mechanics</p>
-            <h2 id="quick-start-heading" className="mt-1 font-serif text-2xl leading-tight text-app-text sm:text-3xl">Choose your style</h2>
-            <p className="mt-1 text-sm leading-5 text-app-text-secondary">Six distinct ways to play, with no duplicates.</p>
-          </div>
-          <span className="font-mono text-xs text-app-text-muted">{mechanicCards.length} unique styles</span>
-        </header>
-        <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {mechanicCards.map(({ game, meta }, idx) => (
-            <motion.div
-              key={game.path}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              whileHover={{ y: -3 }}
-              transition={{ duration: 0.28, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
-              className="h-full"
-            >
-              <Link
-                to={game.path}
-                aria-label={`${meta.title}: ${meta.cta}`}
-                className="group relative flex h-full min-h-[216px] min-w-0 flex-col rounded-sm border border-app-border border-t-[3px] border-t-app-accent bg-app-surface p-4 text-app-text shadow-[1px_3px_12px_rgba(85,75,57,0.08)] transition-all duration-200 hover:border-app-accent hover:bg-app-surface-raised hover:shadow-[2px_8px_22px_rgba(85,75,57,0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus"
+              <div
+                role="tablist"
+                aria-label="Explorer view"
+                className="inline-flex shrink-0 self-start rounded-sm border border-app-border bg-app-surface-muted p-0.5 sm:self-auto"
               >
-                {/* Subtle cartographic corner ticks */}
-                <span aria-hidden="true" className="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-app-border/70 transition-colors group-hover:border-app-accent/70" />
-                <span aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-app-border/70 transition-colors group-hover:border-app-accent/70" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-app-border/70 transition-colors group-hover:border-app-accent/70" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b border-r border-app-border/70 transition-colors group-hover:border-app-accent/70" />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'index'}
+                  onClick={() => setActiveTab('index')}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
+                    activeTab === 'index'
+                      ? 'bg-app-surface text-app-accent shadow-xs'
+                      : 'text-app-text-secondary hover:text-app-text'
+                  }`}
+                >
+                  <Compass size={14} aria-hidden="true" />
+                  <span>Game Modes</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab !== 'index'}
+                  onClick={() => {
+                    if (activeTab === 'index') setActiveTab('powiats');
+                  }}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
+                    activeTab !== 'index'
+                      ? 'bg-app-surface text-app-accent shadow-xs'
+                      : 'text-app-text-secondary hover:text-app-text'
+                  }`}
+                >
+                  <BookOpen size={14} aria-hidden="true" />
+                  <span>Reference Atlas</span>
+                </button>
+              </div>
+            </div>
+          </header>
 
-                <div className="mb-3 flex items-center justify-between gap-2 border-b border-app-border/50 pb-2">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-app-accent">{meta.badge}</span>
-                  <span className="font-serif text-xs italic text-app-text-muted">Plate {meta.index}</span>
-                </div>
-
-                <span className="flex min-w-0 flex-1 items-start gap-4">
-                  <ExploreGameArtwork game={game} featured />
-                  <span className="min-w-0 flex-1">
-                    <span data-game-title className="block break-words font-serif text-lg font-semibold leading-6 text-app-text">{meta.title}</span>
-                    <span data-game-descriptor className="mt-1.5 block break-words text-xs leading-5 text-app-text-secondary">{meta.summary}</span>
-                  </span>
-                </span>
-                <span className="mt-3 flex shrink-0 items-center justify-between border-t border-app-border/60 pt-2.5 text-xs font-semibold text-app-accent">
-                  <span>{meta.cta}</span>
-                  <Play size={12} className="transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-                </span>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      <nav aria-label="Explore games" className="border-y border-app-border py-2">
-        <a href="#playable-modes" className="inline-flex min-h-9 items-center border border-app-accent bg-app-surface-muted px-3 text-sm font-semibold text-app-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus">
-          Browse all game modes
-        </a>
-      </nav>
-
-      <section id="playable-modes" aria-labelledby="playable-modes-heading" className="scroll-mt-24 space-y-4">
-        <header className="flex flex-col gap-2 border-b border-app-border pb-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">Complete catalog</p>
-            <h2 id="playable-modes-heading" className="mt-1 font-serif text-2xl leading-tight text-app-text sm:text-3xl">Browse every game mode</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-app-text-secondary">
-              Every mode is shown below, grouped by how it plays. Each entry links to its existing game.
-            </p>
-          </div>
-          <span className="shrink-0 font-mono text-xs text-app-text-muted">{totalGameModeCount} modes</span>
-        </header>
-        <div id="game-mode-results" className="space-y-7">
-          {exploreGameGroups.map((group) => {
-            const MarkerIcon = gameGroupMarkers[group.id].icon;
-            return (
-              <section key={group.id} id={`play-modes-${group.id}`} aria-labelledby={`play-modes-heading-${group.id}`} className="scroll-mt-24">
-                <div className="flex items-start justify-between gap-4 border-b border-app-border pb-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center border border-app-border bg-app-surface-muted text-app-accent"><MarkerIcon size={16} /></span>
-                    <div className="min-w-0">
-                      <h3 id={`play-modes-heading-${group.id}`} className="text-lg font-semibold text-app-text">{group.title}</h3>
-                      <p className="mt-1 text-sm leading-5 text-app-text-secondary">{gameGroupNotes[group.id]}</p>
-                    </div>
-                  </div>
-                </div>
-                <ul className="mt-4 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {group.games.map((game) => {
-                    const details = gameIndexFacts[game.path];
-                    const descriptor = details?.rules ?? gameGroupNotes[group.id];
-                    const scope = details?.scope ?? geographyLabels[game.geography];
-                    return (
-                      <li key={game.path} className="explore-card-perf min-w-0">
-                        <Link to={game.path} className="group flex h-full min-h-[128px] min-w-0 flex-row items-center gap-3 rounded-sm border border-app-border bg-app-surface p-3 text-left text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus">
-                          <ExploreGameArtwork game={game} />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex flex-wrap items-center gap-1.5">
-                              <span data-game-title title={game.name} className="line-clamp-2 max-w-full break-words font-serif text-base font-semibold leading-5">{game.name}</span>
-                              {game.path === '/powiaty' && (
-                                <span className="rounded-sm border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                                  Beta · In dev
-                                </span>
-                              )}
-                            </span>
-                            <span data-game-descriptor title={descriptor} className="mt-2 block break-words text-sm leading-5 text-app-text-secondary">{descriptor}</span>
-                            <span data-game-scope title={scope} className="mt-1 block break-words text-xs leading-4 text-app-text-muted">{scope}</span>
-                            {game.path === '/powiaty' && (
-                              <span className="mt-1.5 block text-[11px] font-medium leading-4 text-amber-800 dark:text-amber-300">
-                                In active development. Expect bugs &amp; rough answers.
-                              </span>
-                            )}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+          {activeTab === 'index' ? (
+            <>
+              <section aria-labelledby="theme-hub-heading" className="space-y-5">
+                <h2 id="theme-hub-heading" className="sr-only">Game themes</h2>
+                <ExploreThemeHubGrid />
               </section>
-            );
-          })}
-        </div>
-      </section>
-      <section aria-labelledby="atlas-facts-heading" className="space-y-3 border-t border-app-border pt-5">
-        <header>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">Reference desk</p>
-          <h2 id="atlas-facts-heading" className="mt-1 font-serif text-2xl text-app-text">Atlas facts</h2>
-          <p className="mt-1 text-sm leading-5 text-app-text-secondary">Look up countries and regional divisions separately from the games.</p>
-        </header>
-        <nav aria-label="Atlas fact collections" className="flex flex-wrap gap-2">
-          <button type="button" aria-pressed={activeTab === 'powiats'} onClick={() => { setActiveTab('powiats'); setSearch(''); setSelectedRegion('all'); }} className={`min-h-10 border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${activeTab === 'powiats' ? 'border-app-accent bg-app-accent text-app-on-accent' : 'border-app-border bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text'}`}>
-            Counties of Poland
-          </button>
-          <button type="button" aria-pressed={activeTab === 'voivodeships'} onClick={() => { setActiveTab('voivodeships'); setSearch(''); setSelectedRegion('all'); }} className={`min-h-10 border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${activeTab === 'voivodeships' ? 'border-app-accent bg-app-accent text-app-on-accent' : 'border-app-border bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text'}`}>
-            Polish regions
-          </button>
-          <button type="button" aria-pressed={activeTab === 'countries'} onClick={() => { setActiveTab('countries'); setSearch(''); setSelectedRegion('all'); }} className={`min-h-10 border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${activeTab === 'countries' ? 'border-app-accent bg-app-accent text-app-on-accent' : 'border-app-border bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text'}`}>
-            Countries
-          </button>
-          <button type="button" aria-pressed={activeTab === 'us_states'} onClick={() => { setActiveTab('us_states'); setSearch(''); setSelectedRegion('all'); }} className={`min-h-10 border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${activeTab === 'us_states' ? 'border-app-accent bg-app-accent text-app-on-accent' : 'border-app-border bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text'}`}>
-            US states
-          </button>
-        </nav>
-      </section>
+
+              <section aria-labelledby="atlas-facts-heading" className="space-y-3 border-t border-app-border pt-6">
+                <header>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">Reference desk</p>
+                  <h2 id="atlas-facts-heading" className="mt-1 font-serif text-2xl text-app-text">Atlas facts</h2>
+                  <p className="mt-1 text-sm leading-5 text-app-text-secondary">Look up countries and regional divisions separately from the games.</p>
+                </header>
+                <nav aria-label="Atlas fact collections" className="flex flex-wrap gap-2">
+                  {ATLAS_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={false}
+                      onClick={() => { setActiveTab(tab.id); setSearch(''); setSelectedRegion('all'); }}
+                      className="min-h-10 rounded-sm border border-app-border bg-app-surface px-3 py-2 text-sm text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-text cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus"
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </nav>
+              </section>
+            </>
+          ) : (
+            <section aria-labelledby="atlas-facts-heading" className="space-y-3">
+              <header className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">Reference desk</p>
+                  <h2 id="atlas-facts-heading" className="mt-1 font-serif text-2xl text-app-text">Atlas facts</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('index')}
+                  className="self-start text-xs font-semibold text-app-accent underline underline-offset-4 hover:text-app-accent-hover cursor-pointer sm:self-auto"
+                >
+                  Back to all modes
+                </button>
+              </header>
+              <nav aria-label="Atlas fact collections" className="flex flex-wrap gap-2">
+                {ATLAS_TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={activeTab === tab.id}
+                    onClick={() => { setActiveTab(tab.id); setSearch(''); setSelectedRegion('all'); }}
+                    className={`min-h-10 rounded-sm border px-3 py-2 text-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${
+                      activeTab === tab.id
+                        ? 'border-app-accent bg-app-accent text-app-on-accent'
+                        : 'border-app-border bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </nav>
+            </section>
+          )}
+        </>
+      )}
 
       {loading && <p role="status" className="text-base leading-7 text-app-text-secondary">Loading atlas facts…</p>}
       {status === 'error' && <p role="alert" className="text-base leading-7 text-amber-800">This content could not be loaded. Reload the page to try again; no substitute data is shown.</p>}

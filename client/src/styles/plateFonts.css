@@ -1,0 +1,56 @@
+/* Self-hosted open-licensed license plate fonts (licenses in /public/fonts/plates/). */
+@font-face {
+  font-family: 'PlateFE';
+  src: url('/fonts/plates/GL-Nummernschild-Mtl.ttf') format('truetype');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlateFEEng';
+  src: url('/fonts/plates/GL-Nummernschild-Eng.ttf') format('truetype');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlateDIN';
+  src: url('/fonts/plates/D-DIN.woff2') format('woff2');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlateDIN';
+  src: url('/fonts/plates/D-DIN-Bold.woff2') format('woff2');
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlateDINCondensed';
+  src: url('/fonts/plates/D-DINCondensed.woff2') format('woff2');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlateDINCondensed';
+  src: url('/fonts/plates/D-DINCondensed-Bold.woff2') format('woff2');
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlateDINExp';
+  src: url('/fonts/plates/D-DINExp-Bold.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}

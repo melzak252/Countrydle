@@ -100,6 +100,9 @@ const utilityPages: Record<string, [string, string]> = {
   '/americas': ['Play Today’s Country of the Americas', 'Play today’s country puzzle for the Americas.'],
   '/flagdle': ['Play Today’s Flag', 'Play today’s Flagdle puzzle.'],
   '/flag-shades': ['Flag Shades: Grayscale Flag Challenge', 'Deduce the mystery national flag in shades of grey and unlock a single color hint after 3 guesses.'],
+  '/world-plates': ['World License Plates', 'Guess the country or territory from masked front and rear license plate templates across 76 jurisdictions worldwide.'],
+  '/world-plates/atlas': ['World License Plates Atlas', 'Browse and study all 76 world license plate templates with front and rear designs, fonts, dimensions, and seals.'],
+  '/world-plates/quiz': ['All 76 World License Plates Quiz', 'JetPunk-style grid quiz: identify all 76 world countries and territories from masked front and rear license plates.'],
   '/herby-powiatow': ['County Coats of Arms (Herby Powiatów)', 'Deduce the Polish county by its coat of arms with distance feedback and registration plate hints.'],
   '/quiz-herbow': ['All 380 Polish Coats of Arms Quiz (Quiz Herbów Powiatów)', 'JetPunk-style visual grid quiz: identify all 380 Polish county coats of arms.'],
   '/coats-of-arms-quiz': ['All 380 Polish Coats of Arms Quiz (Quiz Herbów Powiatów)', 'JetPunk-style visual grid quiz: identify all 380 Polish county coats of arms.'],
@@ -109,6 +112,11 @@ const utilityPages: Record<string, [string, string]> = {
   '/license-plates-quiz': ['Polish License Plates Map Quiz (Quiz Tablic Rejestracyjnych)', 'Fill all 380 Polish counties on the map by typing their 2- or 3-letter vehicle registration plate codes.'],
   '/map-quiz/london-boroughs': ['London Boroughs Map Quiz', 'Find 10 daily London boroughs on an interactive label-free map.'],
   '/map-quiz/england-counties': ['English Counties Map Quiz', 'Find 10 daily English ceremonial counties on an interactive label-free map.'],
+  '/explore/questions': ['Question Games', 'Play Countrydle and regional yes-or-no deduction puzzles across the world, continents, US states, Poland, and England.'],
+  '/explore/maps': ['Interactive Map Quizzes', 'Browse all 39 country region and world city map quizzes with Click Map and Type Names modes.'],
+  '/explore/flags': ['Flags & Coats of Arms', 'Play Flagdle, Flag Shades, and daily or full grid quizzes for regional coats of arms and flags.'],
+  '/explore/plates': ['License Plates Games', 'Guess 76 world countries from masked license plates, take the full grid quiz, or play Polish county plates.'],
+  '/explore/borders': ['Border Hop Games', 'Connect countries, US states, and Polish counties across land borders by typing or clicking the map.'],
   '/border-hop': ['Border Hop', 'Play the Countrydle border-route challenge.'],
 };
 const modeGuidePaths: Record<string, string> = {

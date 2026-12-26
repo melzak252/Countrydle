@@ -46,6 +46,9 @@ const CountydleGamePage = lazy(() => import('./pages/CountydleGamePage'));
 const ContinentalGamePage = lazy(() => import('./pages/ContinentalGamePage'));
 const FlagdlePage = lazy(() => import('./pages/FlagdlePage'));
 const FlagShadesPage = lazy(() => import('./pages/FlagShadesPage'));
+const WorldPlatesPage = lazy(() => import('./pages/WorldPlatesPage'));
+const WorldPlatesAtlasPage = lazy(() => import('./pages/WorldPlatesAtlasPage'));
+const WorldPlatesQuizPage = lazy(() => import('./pages/WorldPlatesQuizPage'));
 const PowiatHeraldryPage = lazy(() => import('./pages/PowiatHeraldryPage'));
 const PowiatCoatsQuizPage = lazy(() => import('./pages/PowiatCoatsQuizPage'));
 const PowiatPlatesQuizPage = lazy(() => import('./pages/PowiatPlatesQuizPage'));
@@ -229,6 +232,9 @@ function App() {
           <Route path="americas" element={<ContinentalGamePage continent="americas" />} />
           <Route path="flagdle" element={<FlagdlePage />} />
           <Route path="flag-shades" element={<FlagShadesPage />} />
+          <Route path="world-plates" element={<WorldPlatesPage />} />
+          <Route path="world-plates/atlas" element={<WorldPlatesAtlasPage />} />
+          <Route path="world-plates/quiz" element={<WorldPlatesQuizPage />} />
           <Route path="herby-powiatow" element={<PowiatHeraldryPage />} />
           <Route path="quiz-herbow" element={<PowiatCoatsQuizPage />} />
           <Route path="coats-of-arms-quiz" element={<PowiatCoatsQuizPage />} />
@@ -259,6 +265,11 @@ function App() {
           <Route path="contact" element={<ContactPage />} />
           <Route path="faq" element={<FAQPage />} />
           <Route path="explore" element={<ExplorePage />} />
+          <Route path="explore/questions" element={<ExplorePage theme="questions" />} />
+          <Route path="explore/maps" element={<ExplorePage theme="maps" />} />
+          <Route path="explore/flags" element={<ExplorePage theme="flags" />} />
+          <Route path="explore/plates" element={<ExplorePage theme="plates" />} />
+          <Route path="explore/borders" element={<ExplorePage theme="borders" />} />
           <Route path="explore/modes/:modeId" element={<ModeGuidePage />} />
           <Route path="guides" element={<GuidesListPage />} />
           <Route path="guides/:slug" element={<GuideArticlePage />} />

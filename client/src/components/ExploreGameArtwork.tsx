@@ -349,16 +349,16 @@ function MapArtwork({ url, frame, variant, eager = false }: { url: MapUrl; frame
   );
 }
 
-export default function ExploreGameArtwork({ game, featured = false, eager = false, className }: { game: ExploreGame; featured?: boolean; eager?: boolean; className?: string }) {
-  const dimensions = className ?? (featured ? 'h-32 w-32' : 'h-24 w-24');
-  const imgSize = featured ? 104 : 72;
-  const flagTileW = featured ? 48 : 34;
-  const flagTileH = featured ? 32 : 22;
+export default function ExploreGameArtwork({ game, featured = false, compact = false, eager = false, className }: { game: ExploreGame; featured?: boolean; compact?: boolean; eager?: boolean; className?: string }) {
+  const dimensions = className ?? (compact ? 'h-14 w-14 sm:h-16 sm:w-16' : featured ? 'h-32 w-32' : 'h-24 w-24');
+  const imgSize = compact ? 52 : featured ? 104 : 72;
+  const flagTileW = compact ? 24 : featured ? 48 : 34;
+  const flagTileH = compact ? 16 : featured ? 32 : 22;
   const frameClass = `grid aspect-square shrink-0 place-items-center overflow-hidden border border-app-border bg-[#e9dfca] ${dimensions}`;
   const loadMode = featured || eager ? 'eager' : 'lazy';
   if (isCoatArtwork(game)) {
     return (
-      <span data-game-artwork-frame className={`${frameClass} p-3`}>
+      <span data-game-artwork-frame className={`${frameClass} ${compact ? 'p-1.5' : 'p-3'}`}>
         <img data-game-artwork="coat" src={game.artworkUrl || '/coats/1.png'} alt="" width={imgSize} height={imgSize} loading={loadMode} decoding="async" className="block max-h-full max-w-full min-h-0 object-contain object-center" />
       </span>
     );
@@ -367,8 +367,8 @@ export default function ExploreGameArtwork({ game, featured = false, eager = fal
     if (game.artworkUrls?.length) {
       const isFlagShadesArtwork = game.path.split('?')[0].toLowerCase() === '/flag-shades';
       return (
-        <span data-game-artwork-frame data-game-artwork={isFlagShadesArtwork ? 'flag-shades' : 'flag-montage'} aria-hidden="true" className={`${frameClass} p-2.5 sm:p-3`}>
-          <span className="grid h-full w-full grid-cols-2 gap-1">
+        <span data-game-artwork-frame data-game-artwork={isFlagShadesArtwork ? 'flag-shades' : 'flag-montage'} aria-hidden="true" className={`${frameClass} ${compact ? 'p-1.5' : 'p-2.5 sm:p-3'}`}>
+          <span className={`grid h-full w-full grid-cols-2 ${compact ? 'gap-0.5' : 'gap-1'}`}>
             {game.artworkUrls.map((artworkUrl) => (
               <img key={artworkUrl} src={artworkUrl} alt="" width={flagTileW} height={flagTileH} loading={loadMode} decoding="async" className={`block h-full w-full object-contain object-center${isFlagShadesArtwork ? ' grayscale' : ''}`} />
             ))}
@@ -378,7 +378,7 @@ export default function ExploreGameArtwork({ game, featured = false, eager = fal
     }
     const fallbackImageUrl = game.artworkFallbackUrl;
     return (
-      <span data-game-artwork-frame aria-hidden="true" className={`${frameClass} p-3`}>
+      <span data-game-artwork-frame aria-hidden="true" className={`${frameClass} ${compact ? 'p-1.5' : 'p-3'}`}>
         <img
           data-game-artwork="flag"
           src={game.artworkUrl}
@@ -394,6 +394,46 @@ export default function ExploreGameArtwork({ game, featured = false, eager = fal
     );
   }
   const route = game.path.split('?')[0].toLowerCase();
+  if (route === '/world-plates' || route === '/world-plates/quiz' || route === '/world-plates/atlas') {
+    return (
+      <span data-game-artwork-frame aria-hidden="true" className={frameClass}>
+        <svg
+          data-game-artwork="world-plates"
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 160 160"
+          preserveAspectRatio="xMidYMid meet"
+          className="h-full w-full"
+        >
+          {/* Front white EU-style plate */}
+          <rect x="14" y="40" width="132" height="34" rx="5" fill="#1a1a1a" fillOpacity="0.14" />
+          <rect x="14" y="38" width="132" height="34" rx="5" fill="#f7f7f4" stroke="#18181b" strokeWidth="2.4" />
+          <rect x="15.2" y="39.2" width="18" height="31.6" rx="3.8" fill="#003399" />
+          <rect x="27.2" y="39.2" width="6" height="31.6" fill="#003399" />
+          <circle cx="24.2" cy="50" r="4.8" fill="none" stroke="#f4cf38" strokeWidth="1.5" strokeDasharray="1.3 1.7" />
+          <rect x="19.5" y="60.5" width="9.4" height="4.2" rx="1" fill="#ffffff" fillOpacity="0.7" />
+          <rect x="47" y="47.5" width="8" height="15" rx="1.6" fill="#18181b" />
+          <rect x="58" y="47.5" width="8" height="15" rx="1.6" fill="#18181b" />
+          <circle cx="76" cy="55" r="4.2" fill="#e5e5df" stroke="#18181b" strokeWidth="1.4" />
+          <rect x="87" y="47.5" width="8" height="15" rx="1.6" fill="#18181b" />
+          <rect x="98" y="47.5" width="8" height="15" rx="1.6" fill="#18181b" />
+          <rect x="109" y="47.5" width="8" height="15" rx="1.6" fill="#18181b" />
+          <rect x="120" y="47.5" width="8" height="15" rx="1.6" fill="#18181b" />
+
+          {/* Rear yellow plate */}
+          <rect x="14" y="90" width="132" height="34" rx="5" fill="#1a1a1a" fillOpacity="0.14" />
+          <rect x="14" y="88" width="132" height="34" rx="5" fill="#f3c623" stroke="#8f7208" strokeWidth="2.4" />
+          <rect x="34" y="97.5" width="8.5" height="15" rx="1.6" fill="#18181b" />
+          <rect x="46" y="97.5" width="8.5" height="15" rx="1.6" fill="#18181b" />
+          <rect x="58" y="97.5" width="8.5" height="15" rx="1.6" fill="#18181b" />
+          <rect x="74" y="103.5" width="12" height="3.2" rx="1" fill="#18181b" />
+          <rect x="93.5" y="97.5" width="8.5" height="15" rx="1.6" fill="#18181b" />
+          <rect x="105.5" y="97.5" width="8.5" height="15" rx="1.6" fill="#18181b" />
+          <rect x="117.5" y="97.5" width="8.5" height="15" rx="1.6" fill="#18181b" />
+        </svg>
+      </span>
+    );
+  }
   const isPlatesArtwork = route === '/quiz-tablic' || route === '/license-plates-quiz';
 
   return (
@@ -402,13 +442,23 @@ export default function ExploreGameArtwork({ game, featured = false, eager = fal
       {isPlatesArtwork && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-1.5 inset-x-1.5 flex h-5 items-stretch overflow-hidden rounded-[2px] border border-[#1a1a1a] bg-[#fcfbf7] shadow-[0_2px_5px_rgba(30,25,18,0.35)]"
+          className={`pointer-events-none absolute flex items-stretch overflow-hidden rounded-[2px] border border-[#1a1a1a] bg-[#fcfbf7] shadow-[0_2px_5px_rgba(30,25,18,0.35)] ${
+            compact ? 'bottom-1 inset-x-1 h-3.5' : 'bottom-1.5 inset-x-1.5 h-5'
+          }`}
         >
-          <span className="flex w-3.5 shrink-0 flex-col items-center justify-center bg-[#003399] text-[6px] font-bold leading-none text-white">
-            <span className="mb-[1px] h-1.5 w-1.5 rounded-full border border-dotted border-[#ffcc00]" />
+          <span
+            className={`flex shrink-0 flex-col items-center justify-center bg-[#003399] font-bold leading-none text-white ${
+              compact ? 'w-2.5 text-[5px]' : 'w-3.5 text-[6px]'
+            }`}
+          >
+            {!compact && <span className="mb-[1px] h-1.5 w-1.5 rounded-full border border-dotted border-[#ffcc00]" />}
             <span>PL</span>
           </span>
-          <span className="flex flex-1 items-center justify-center font-mono text-[9px] font-extrabold tracking-[0.12em] text-[#141414]">
+          <span
+            className={`flex flex-1 items-center justify-center whitespace-nowrap font-mono font-extrabold text-[#141414] ${
+              compact ? 'text-[7px] tracking-[0.04em]' : 'text-[9px] tracking-[0.12em]'
+            }`}
+          >
             WA 380
           </span>
         </span>

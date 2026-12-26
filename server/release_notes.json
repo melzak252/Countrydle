@@ -1,5 +1,5 @@
 {
-  "version": "2.7.1",
-  "title": "Historical State Fallback & Powiat Region Fixes",
-  "body": "- Fixed Wojewodztwodle and Powiatdle so questions about historical states, monastic orders, empires, or duchies not stored locally (such as Zakon Krzyżacki / Teutonic Order or Księstwo Warszawskie / Duchy of Warsaw) fall back to AI/RAG instead of returning a false No.\n- Added idempotent startup repairs for 8 Polish county/city historical region and partition bugs caused by Polish stem-matching mismatches (including Powiat olsztyński -> Warmia, Powiat kartuski -> Kaszuby, Powiat cieszyński -> Śląsk Cieszyński / Austrian partition / Galicia, Powiat wąbrzeski, Zielona Góra, Suwałki, Nowy Sącz, and Krosno)."
+  "version": "2.8.0",
+  "title": "World License Plates Suite & Redesigned All Modes Hub",
+  "body": "- Added World License Plates (/world-plates): guess from masked front and rear plate templates across 76 countries and territories in Daily and Endless modes, with authentic proportions, fonts, bands, seals, and coat-of-arms reveals.\n- Added All 76 World License Plates Quiz (/world-plates/quiz): timed JetPunk-style grid quiz with live matching, region sorting, and fullscreen zoom inspection.\n- Added World License Plates Atlas (/world-plates/atlas) under Guides: study all 76 front and rear plate templates with search, region filters, and zoomed inspection.\n- Redesigned the All Modes hub (/explore) into a clean 6-theme grid (Question Games, Map Quizzes, Flags & Coats of Arms, License Plates, Border Games, Friend Duels), each opening a dedicated sub-view tailored to its maps and quizzes."
 }

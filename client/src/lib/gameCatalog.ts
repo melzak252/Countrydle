@@ -83,10 +83,12 @@ export const gameCatalog: CatalogGroup[] = [
   { id: 'daily', title: 'Daily guessing', games: [
     { path: '/flagdle', name: 'Flagdle', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 2 },
     { path: '/flag-shades', name: 'Flag Shades', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 3 },
+    { path: '/world-plates', name: 'World Plates', geography: 'worldwide' },
     { path: '/herby-powiatow', name: 'County Coats of Arms', geography: 'poland' },
     { path: '/flagi-powiatow', name: 'County Flags', geography: 'poland', artworkUrl: countyFlagArtworkUrl, artworkFallbackUrl: countyFlagArtworkFallbackUrl },
   ] },
   { id: 'quizzes', title: 'Quizzes', games: [
+    { path: '/world-plates/quiz', name: 'World Plates Quiz', geography: 'worldwide' },
     { path: '/quiz-herbow', name: 'Coats of Arms Quiz', geography: 'poland' },
     { path: '/quiz-flag-powiatow', name: 'County Flags Quiz', geography: 'poland', artworkUrl: countyFlagArtworkUrl, artworkFallbackUrl: countyFlagArtworkFallbackUrl },
     { path: '/quiz-tablic', name: 'License Plates Quiz', geography: 'poland' },

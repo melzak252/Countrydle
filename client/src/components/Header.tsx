@@ -9,6 +9,7 @@ import {
   Archive,
   Cpu,
   BookOpen,
+  Car,
   Sparkles,
   ShieldCheck,
   Info,
@@ -65,6 +66,7 @@ export default function Header() {
 
   const guideItems = [
     { path: '/guides', name: 'Geography Essays', icon: BookOpen },
+    { path: '/world-plates/atlas', name: 'World Plates Atlas', icon: Car },
     { path: '/how-it-works', name: t('header.howItWorks', 'How Questions Work'), icon: Cpu },
     { path: '/archive', name: t('header.archive', 'Archive'), icon: Archive },
     { path: '/patch-notes', name: t('header.patchNotes', 'Patch notes'), icon: Sparkles },
@@ -73,6 +75,7 @@ export default function Header() {
 
   const mobileInfoItems = [
     { path: '/guides', name: 'Geography Essays', icon: BookOpen },
+    { path: '/world-plates/atlas', name: 'World Plates Atlas', icon: Car },
     { path: '/how-it-works', name: t('header.howItWorks', 'How Questions Work'), icon: Cpu },
     ...(showAccount && user?.is_admin ? [{ path: '/admin', name: 'Admin Dashboard', icon: ShieldCheck }] : []),
   ];
@@ -223,6 +226,16 @@ export default function Header() {
                       {game.name}
                     </NavLink>
                   ))}
+                  <NavLink
+                    to="/world-plates"
+                    className={({ isActive }) =>
+                      `block rounded-sm px-2.5 py-2 text-sm transition-colors ${
+                        isActive ? 'bg-app-accent/12 font-semibold text-app-accent' : 'text-app-text hover:bg-app-surface-muted'
+                      }`
+                    }
+                  >
+                    World Plates
+                  </NavLink>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-app-border/20 pt-2">
                   <NavLink
