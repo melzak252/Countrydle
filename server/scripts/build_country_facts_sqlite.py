@@ -31,6 +31,7 @@ from urllib.request import urlopen
 try:
     from country_additions import (
         add_kosovo_facts,
+        fix_curated_dominant_religions,
         fix_curated_official_languages,
         provision_country_groups,
         provision_country_sources,
@@ -38,6 +39,7 @@ try:
 except ImportError:
     from scripts.country_additions import (
         add_kosovo_facts,
+        fix_curated_dominant_religions,
         fix_curated_official_languages,
         provision_country_groups,
         provision_country_sources,
@@ -135,8 +137,22 @@ COUNTRY_GOVERNMENT_TYPE_OVERRIDES = {
 }
 
 COUNTRY_DOMINANT_RELIGION_OVERRIDES = {
+    "Andorra": "Catholic",
+    "Belize": "Catholic",
+    "Bulgaria": "Orthodox",
+    "Dominica": "Catholic",
+    "Dominican Republic": "Catholic",
+    "El Salvador": "Catholic",
+    "Eritrea": "Mixed",
+    "Italy": "Catholic",
+    "North Korea": "No religion",
+    "Palau": "Catholic",
     "Palestine": "Islam",
+    "Panama": "Catholic",
+    "Russia": "Orthodox",
     "Saint Kitts and Nevis": "Protestant",
+    "Ukraine": "Orthodox",
+    "Venezuela": "Catholic",
 }
 
 COUNTRY_COORDINATE_OVERRIDES = {
@@ -486,8 +502,18 @@ def parse_factbook_dominant_religion(profile: dict | None) -> str | None:
     if not text:
         return None
 
+    unescaped = html.unescape(text)
+    cleaned = unescaped
+    while True:
+        updated = re.sub(r"\([^()]*\d[^()]*\)", " ", cleaned)
+        if updated == cleaned:
+            break
+        cleaned = updated
+    if "%" in cleaned:
+        cleaned = re.sub(r"(?<!\d)(\d+\.\d+)(?=\s*[,;])", r"\1%", cleaned)
+
     scores: dict[str, float] = {}
-    for match in re.finditer(r"([^,;:]+?)\s+(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?%", html.unescape(text)):
+    for match in re.finditer(r"([^,;:]+?)\s+(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?%", cleaned):
         label, percent_text, range_end_text = match.groups()
         group = religion_group(label)
         if not group:
@@ -498,16 +524,25 @@ def parse_factbook_dominant_religion(profile: dict | None) -> str | None:
         scores[group] = scores.get(group, 0.0) + percent
 
     if not scores:
-        lowered = text.casefold()
+        no_parens = re.sub(r"\([^)]*\)", " ", unescaped)
+        first_clause = re.split(r"[,;:]", no_parens, maxsplit=1)[0]
+        leading_group = religion_group(first_clause)
+        if leading_group and leading_group != "Other":
+            return leading_group
+        lowered = unescaped.casefold()
+        matches: list[tuple[int, int, str]] = []
         for alias, group in RELIGION_ALIASES.items():
-            if alias in lowered:
-                return group
+            idx = lowered.find(alias)
+            if idx != -1:
+                matches.append((idx, -len(alias), group))
+        if matches:
+            return min(matches)[2]
         return None
 
     ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
     top_group, top_score = ranked[0]
     if top_group == "Other":
-        leading_context = html.unescape(text).split("%", 1)[0]
+        leading_context = cleaned.split("%", 1)[0]
         contextual_group = religion_group(leading_context)
         if contextual_group and contextual_group != "Other":
             top_group = contextual_group
@@ -723,6 +758,7 @@ def main() -> int:
         if "Kosovo" in app_countries:
             inserted += int(add_kosovo_facts(connection))
         fix_curated_official_languages(connection)
+        fix_curated_dominant_religions(connection)
         provision_country_groups(connection)
         from country_fact_provenance import ensure_schema, import_source
         ensure_schema(connection)

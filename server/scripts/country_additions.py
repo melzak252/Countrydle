@@ -356,6 +356,36 @@ def fix_curated_official_languages(connection: sqlite3.Connection) -> int:
     return connection.total_changes - before
 
 
+CURATED_DOMINANT_RELIGION_CORRECTIONS: dict[str, str] = {
+    "UKR": "Orthodox",       # Ukraine: Factbook lacked %, parser matched trailing "Muslim"
+    "PRK": "No religion",    # North Korea: Factbook lacked %, parser matched "Christian" before "Buddhist"
+    "ERI": "Mixed",          # Eritrea: ~50/50 Christian/Muslim, parser matched trailing "Muslim"
+    "AND": "Catholic",       # Andorra: Factbook omitted % after 89.5 Roman Catholic
+    "DMA": "Catholic",       # Dominica: 52.7% Roman Catholic (Protestant sub-breakdown double-counted)
+    "VEN": "Catholic",       # Venezuela: 48.1% Roman Catholic vs 31.6% Protestant (double-counted)
+    "PLW": "Catholic",       # Palau: 46.9% Roman Catholic vs 30.9% Protestant (double-counted)
+    "BLZ": "Catholic",       # Belize: 40.1% Roman Catholic plurality vs 31.5% Protestant (double-counted)
+    "SLV": "Catholic",       # El Salvador: 43.9% Roman Catholic plurality vs 39.6% Protestant (double-counted)
+    "PAN": "Catholic",       # Panama: upstream Factbook copied Honduras text
+    "DOM": "Catholic",       # Dominican Republic: majority/plurality Roman Catholic
+    "RUS": "Orthodox",       # Russia: Factbook only counted 15-20% practicing worshipers
+    "ITA": "Catholic",       # Italy: 80.8% Christian, overwhelmingly Roman Catholic
+    "BGR": "Orthodox",       # Bulgaria: predominantly Eastern Orthodox
+}
+
+
+def fix_curated_dominant_religions(connection: sqlite3.Connection) -> int:
+    """Idempotently repair dominant_religion values affected by Factbook parser bugs."""
+    before = connection.total_changes
+    for cca3, religion in CURATED_DOMINANT_RELIGION_CORRECTIONS.items():
+        connection.execute(
+            "UPDATE countries SET dominant_religion = ? "
+            "WHERE cca3 = ? AND COALESCE(dominant_religion, '') != ?",
+            (religion, cca3, religion),
+        )
+    return connection.total_changes - before
+
+
 def provision_country_groups(connection: sqlite3.Connection) -> int:
     """Idempotently ensure cultural_group and additional subregion group memberships exist."""
     before = connection.total_changes
@@ -409,6 +439,7 @@ def provision_country_additions(data_dir: Path) -> None:
         add_taiwan_facts(connection)
         add_turkey_sea_of_marmara(connection)
         fix_curated_official_languages(connection)
+        fix_curated_dominant_religions(connection)
         provision_country_groups(connection)
 
 

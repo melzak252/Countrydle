@@ -1,5 +1,5 @@
 {
-  "version": "2.8.0",
-  "title": "World License Plates Suite & Redesigned All Modes Hub",
-  "body": "- Added World License Plates (/world-plates): guess from masked front and rear plate templates across 76 countries and territories in Daily and Endless modes, with authentic proportions, fonts, bands, seals, and coat-of-arms reveals.\n- Added All 76 World License Plates Quiz (/world-plates/quiz): timed JetPunk-style grid quiz with live matching, region sorting, and fullscreen zoom inspection.\n- Added World License Plates Atlas (/world-plates/atlas) under Guides: study all 76 front and rear plate templates with search, region filters, and zoomed inspection.\n- Redesigned the All Modes hub (/explore) into a clean 6-theme grid (Question Games, Map Quizzes, Flags & Coats of Arms, License Plates, Border Games, Friend Duels), each opening a dedicated sub-view tailored to its maps and quizzes."
+  "version": "2.8.1",
+  "title": "Fix Dominant Religion Facts & Factbook Parser",
+  "body": "- Fixed a Factbook religion parser bug where countries without percentage breakdowns (such as Ukraine) could match a trailing minority religion instead of the primary religion.\n- Fixed parenthetical percentage double-counting and missing-percent parsing edge cases in the country facts builder.\n- Repaired dominant religion data for Ukraine (Orthodox), North Korea (No religion), Eritrea (Mixed), Andorra, Dominica, Venezuela, Palau, Belize, El Salvador, Panama, Dominican Republic, Italy (Catholic), Russia, and Bulgaria (Orthodox)."
 }
