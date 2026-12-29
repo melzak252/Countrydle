@@ -39,7 +39,7 @@ export default {
         },
       },
       fontFamily: {
-        serif: ['Newsreader', 'ui-serif', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
+        serif: ['"DM Serif Display"', 'ui-serif', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
