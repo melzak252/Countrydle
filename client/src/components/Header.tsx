@@ -174,7 +174,7 @@ export default function Header() {
         {/* Brand */}
         <Link ref={homeLinkRef} to="/" onClick={() => closeMenu()} className="flex min-h-11 shrink-0 items-center gap-2" aria-label="Countrydle">
           <CountrydleLogo size={28} />
-          <span className="text-lg font-semibold tracking-tight text-app-text md:text-xl">
+          <span className="font-serif text-lg font-semibold tracking-tight text-app-text md:text-xl">
             Countrydle<span className="text-app-accent">.</span>
           </span>
         </Link>
