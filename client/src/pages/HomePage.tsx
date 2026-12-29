@@ -297,11 +297,11 @@ export default function HomePage() {
                 aria-hidden="true"
                 loading="lazy"
                 decoding="async"
-                className="pointer-events-none absolute inset-0 h-full w-full scale-[1.05] object-cover object-center opacity-[0.22] blur-[6px] saturate-110 transition-opacity duration-300 group-hover:opacity-[0.34] dark:opacity-[0.25] dark:group-hover:opacity-[0.36]"
+                className="pointer-events-none absolute inset-0 h-full w-full scale-[1.05] object-cover object-center opacity-[0.24] blur-[7px] transition-opacity duration-300 group-hover:opacity-[0.34] dark:opacity-[0.26] dark:group-hover:opacity-[0.36]"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-app-surface/82 via-app-surface/65 to-app-surface/50"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-app-surface/90 via-app-surface/80 to-app-surface/65"
               />
 
               <div className="relative z-10 flex flex-1 flex-col">
@@ -319,7 +319,7 @@ export default function HomePage() {
                       {tile.name}
                     </h3>
                   </div>
-                  <span className="w-fit shrink-0 rounded-sm border border-app-border/40 bg-app-surface/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-app-text-secondary sm:px-2">
+                  <span className="w-fit shrink-0 rounded-sm border border-app-border/40 bg-app-surface/95 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-app-text-secondary sm:px-2">
                     {tile.countLabel}
                   </span>
                 </div>
@@ -327,7 +327,7 @@ export default function HomePage() {
                 <div className="mt-auto flex items-center gap-1.5 border-t border-app-border/50 pt-2.5 text-xs font-semibold sm:gap-2">
                   <Link
                     to={tile.path}
-                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm border border-app-accent/35 bg-app-surface/85 px-2.5 py-1.5 text-app-accent transition-colors hover:bg-app-accent hover:text-app-canvas"
+                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm border border-app-accent/35 bg-app-surface/95 px-2.5 py-1.5 text-app-accent transition-colors hover:bg-app-accent hover:text-app-canvas"
                   >
                     <MapPin size={12} className="shrink-0" aria-hidden="true" />
                     <span className="truncate">Map</span>
@@ -335,7 +335,7 @@ export default function HomePage() {
                   {tile.hasTypeMode && (
                     <Link
                       to={`${tile.path}/type`}
-                      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-sm border border-app-border/70 bg-app-surface/85 px-2.5 py-1.5 text-app-text transition-colors hover:border-app-accent hover:bg-app-surface"
+                      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-sm border border-app-border/70 bg-app-surface/95 px-2.5 py-1.5 text-app-text transition-colors hover:border-app-accent hover:bg-app-surface"
                     >
                       <Keyboard size={12} className="shrink-0" aria-hidden="true" />
                       <span>Type</span>
