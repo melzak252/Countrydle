@@ -142,6 +142,9 @@ export default function HomePage() {
         <h1 id="home-heading" className="font-serif text-[2.5rem] font-semibold leading-[1.06] tracking-tight text-app-text sm:text-5xl md:text-[3.5rem]">
           Countrydle<span className="text-app-accent">.</span>
         </h1>
+        <p className="mt-2 font-serif text-lg font-medium text-app-accent sm:text-xl">
+          One hidden country. 10 questions, 3 guesses.
+        </p>
 
         <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
           <Link
