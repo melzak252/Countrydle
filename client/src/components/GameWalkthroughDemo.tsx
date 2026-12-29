@@ -601,11 +601,9 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                                 <Compass size={7} className="text-app-accent" aria-hidden="true" />
                                 <span>Countrydle</span>
                               </span>
-                              <div className="w-fit max-w-[96%] rounded-sm border border-app-border/30 bg-app-surface-muted p-1 shadow-sm">
-                                <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-emerald-900 dark:border dark:border-emerald-700/50 dark:bg-emerald-950/60 dark:text-emerald-200">
-                                  <Check size={8} strokeWidth={2.5} aria-hidden="true" />
-                                  <span>Yes, it is located in Europe.</span>
-                                </span>
+                              <div className="inline-flex w-fit max-w-[96%] items-center gap-1 rounded-sm border border-emerald-700/25 bg-emerald-50 px-2 py-1 text-[7.5px] font-semibold leading-tight text-emerald-900 shadow-sm dark:border-emerald-700/50 dark:bg-emerald-950/60 dark:text-emerald-200">
+                                <Check size={8} strokeWidth={2.5} aria-hidden="true" />
+                                <span>Yes, it is located in Europe.</span>
                               </div>
                             </div>
                           )}
@@ -639,11 +637,9 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                                 <Compass size={7} className="text-app-accent" aria-hidden="true" />
                                 <span>Countrydle</span>
                               </span>
-                              <div className="w-fit max-w-[96%] rounded-sm border border-app-border/30 bg-app-surface-muted p-1 shadow-sm">
-                                <span className="inline-flex items-center gap-1 rounded-sm bg-rose-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-rose-900 dark:border dark:border-rose-700/50 dark:bg-rose-950/60 dark:text-rose-200">
-                                  <X size={8} strokeWidth={2.5} aria-hidden="true" />
-                                  <span>No, it does not border Germany.</span>
-                                </span>
+                              <div className="inline-flex w-fit max-w-[96%] items-center gap-1 rounded-sm border border-rose-700/25 bg-rose-50 px-2 py-1 text-[7.5px] font-semibold leading-tight text-rose-900 shadow-sm dark:border-rose-700/50 dark:bg-rose-950/60 dark:text-rose-200">
+                                <X size={8} strokeWidth={2.5} aria-hidden="true" />
+                                <span>No, it does not border Germany.</span>
                               </div>
                             </div>
                           )}
