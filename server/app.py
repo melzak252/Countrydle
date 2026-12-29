@@ -374,7 +374,8 @@ async def google_signin(
         message = MessageSchema(
             subject="New Google sign-in to your Countrydle account",
             recipients=[user.email],  # List of recipients
-            subtype="html",
+            # fastapi-mail attaches message.subtype first and alternative second; RFC 2046 displays the last part.
+            subtype="plain",
             template_body={"username": user.username},
         )
         background_tasks.add_task(

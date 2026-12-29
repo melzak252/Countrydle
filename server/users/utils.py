@@ -170,7 +170,8 @@ async def send_verification_email(
     message = MessageSchema(
         subject="Verify your Countrydle email address",
         recipients=[user.email],  # List of recipients
-        subtype="html",
+        # fastapi-mail attaches message.subtype first and alternative second; RFC 2046 displays the last part.
+        subtype="plain",
         template_body={"username": user.username, "verification_url": verification_url},
     )
 

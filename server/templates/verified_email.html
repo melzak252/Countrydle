@@ -3,57 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Email Verified</title>
+    <meta name="color-scheme" content="light dark">
+    <title>Email Verified - Countrydle</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
-            padding: 20px;
-        }
-        .container {
-            max-width: 600px;
-            background-color: #ffffff;
-            padding: 20px;
-            margin: 0 auto;
-            border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-        }
-        h2 {
-            text-align: center;
-            color: #333333;
-        }
-        p {
-            font-size: 16px;
-            color: #555555;
-            text-align: center;
-        }
-        .button {
-            display: inline-block;
-            padding: 10px 20px;
-            margin-top: 20px;
-            background-color: #4CAF50;
-            color: white;
-            text-align: center;
-            text-decoration: none;
-            border-radius: 5px;
-        }
-        .footer {
-            margin-top: 30px;
-            font-size: 12px;
-            color: #777777;
-            text-align: center;
+        @media (prefers-color-scheme: dark) {
+            body { background-color: #0f1419 !important; color: #ede8dc !important; }
+            .atlas-card { background-color: #1d262f !important; border-color: #4c565e !important; }
+            .atlas-surface { background-color: #161d24 !important; border-color: #3a444d !important; }
+            .atlas-muted { background-color: #232d37 !important; border-color: #4c565e !important; }
+            .atlas-ink { color: #ede8dc !important; }
+            .atlas-ink-secondary { color: #c2bcae !important; }
+            .atlas-ink-muted { color: #928e82 !important; }
+            .atlas-accent { color: #70b88e !important; }
+            .atlas-btn { background-color: #70b88e !important; border-color: #70b88e !important; color: #0f1419 !important; }
         }
     </style>
 </head>
-<body>
-    <div class="container">
-        <h2>Email Verification Successful</h2>
-        <p>Hello {{ username }},</p>
-        <p>Your email address has been successfully verified! You can now enjoy full access to our services.</p>
-        <a class="button" href="https://countrydle.online/login">Go to login page</a>
-        <div class="footer">
-            <p>If you did not verify this email, please contact our support team.</p>
-        </div>
-    </div>
+<body style="margin: 0; padding: 36px 16px; min-height: 100vh; box-sizing: border-box; background-color: #f4f1e7; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, Helvetica, sans-serif; color: #262b24;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        <tr>
+            <td align="center" style="padding-top: 40px;">
+                <table role="presentation" class="atlas-card" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 520px; background-color: #fffdf7; border: 1px solid #cfc7b2; border-top: 2px solid #c8963e; border-radius: 4px; overflow: hidden; box-shadow: 0 2px 10px rgba(85, 75, 57, 0.12);">
+                    <tr>
+                        <td class="atlas-surface" style="background-color: #faf8f0; border-bottom: 1px solid #d8d1be; padding: 18px 28px;">
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                <tr>
+                                    <td valign="middle" align="left">
+                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                            <tr>
+                                                <td valign="middle" style="padding-right: 10px;">
+                                                    <img src="https://countrydle.online/android-chrome-192x192.png" width="34" height="34" alt="Countrydle" style="display: block; width: 34px; height: 34px; border-radius: 3px; border: 1px solid #d8d1be; background-color: #f4f1e7;">
+                                                </td>
+                                                <td valign="middle">
+                                                    <div class="atlas-ink" style="font-family: Georgia, 'Times New Roman', Times, serif; font-size: 20px; font-weight: 700; color: #262b24; letter-spacing: -0.01em; line-height: 1.15;">Countrydle</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td valign="middle" align="right" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #64665c;">
+                                        <span class="atlas-ink-muted">CONFIRMED</span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 36px 28px 32px; text-align: center;">
+                            <h1 class="atlas-ink" style="margin: 0 0 12px; font-family: Georgia, 'Times New Roman', Times, serif; font-size: 28px; font-weight: 600; line-height: 1.15; color: #262b24;">
+                                Email verified.
+                            </h1>
+                            <p class="atlas-ink-secondary" style="margin: 0 0 26px; font-size: 15px; line-height: 1.65; color: #4b4f45;">
+                                Hello {{ username }}, your account is active. You can sign in now.
+                            </p>
+                            <a href="https://countrydle.online/login" class="atlas-btn" style="display: inline-block; background-color: #2a5942; border: 1px solid #224936; border-radius: 3px; color: #f4f1e7; font-size: 14px; font-weight: 600; text-decoration: none; padding: 13px 28px; box-shadow: 0 2px 8px rgba(85, 75, 57, 0.18);">
+                                Go to Login
+                            </a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="atlas-surface" style="background-color: #faf8f0; border-top: 1px solid #d8d1be; padding: 14px 28px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;">
+                            <a href="https://countrydle.online/" style="color: #2a5942; text-decoration: none; font-weight: 600;">Play</a>
+                            <span class="atlas-ink-muted" style="color: #a39b86; padding: 0 6px;">&middot;</span>
+                            <a href="https://countrydle.online/explore" class="atlas-ink-muted" style="color: #64665c; text-decoration: none;">Explore</a>
+                            <span class="atlas-ink-muted" style="color: #a39b86; padding: 0 6px;">&middot;</span>
+                            <a href="https://countrydle.online/privacy" class="atlas-ink-muted" style="color: #64665c; text-decoration: none;">Privacy</a>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>

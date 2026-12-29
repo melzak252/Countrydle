@@ -1,12 +1,10 @@
-New Google sign-in detected
+COUNTRYDLE // GOOGLE SIGN-IN
 
-Hi {{ username }},
-
-Your Countrydle account was just created and signed into using Google. If this was you, no action is needed.
+Hi {{ username }}, your Countrydle account was just signed in to with Google. If this was you, no action is needed.
 
 Open Countrydle: https://countrydle.online/
 
-If this wasn't you, please review your account settings at https://countrydle.online/ and revoke third-party access in your Google Account security settings.
+IF THIS WASN'T YOU:
+Revoke Countrydle's access in your Google Account security settings and contact us at contact@countrydle.online.
 
-Countrydle
-https://countrydle.online
+Play: https://countrydle.online/ | Explore: https://countrydle.online/explore | Privacy: https://countrydle.online/privacy

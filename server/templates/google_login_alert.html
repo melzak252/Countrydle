@@ -3,32 +3,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>New Google sign-in to Countrydle</title>
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>New Google sign-in - Countrydle</title>
+    <style>
+        @media (prefers-color-scheme: dark) {
+            .atlas-canvas { background-color: #0f1419 !important; }
+            .atlas-card { background-color: #1d262f !important; border-color: #4c565e !important; }
+            .atlas-surface { background-color: #161d24 !important; border-color: #3a444d !important; }
+            .atlas-muted { background-color: #232d37 !important; border-color: #4c565e !important; }
+            .atlas-warn { background-color: #232d37 !important; border-color: #4c565e !important; border-left-color: #e0b04f !important; }
+            .atlas-ink { color: #ede8dc !important; }
+            .atlas-ink-secondary { color: #c2bcae !important; }
+            .atlas-ink-muted { color: #928e82 !important; }
+            .atlas-accent { color: #70b88e !important; }
+            .atlas-brass { color: #e0b04f !important; }
+            .atlas-link { color: #70b88e !important; }
+            .atlas-btn { background-color: #70b88e !important; border-color: #70b88e !important; color: #0f1419 !important; }
+        }
+    </style>
 </head>
-<body style="margin: 0; padding: 24px; background-color: #f4f1e7; font-family: Arial, Helvetica, sans-serif; color: #1f2933;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+<body class="atlas-canvas" style="margin: 0; padding: 0; background-color: #f4f1e7; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, Helvetica, sans-serif; color: #262b24;">
+    <div style="display: none; font-size: 1px; color: #f4f1e7; line-height: 1px; max-height: 0; max-width: 0; opacity: 0; overflow: hidden;">
+        Your Countrydle account was just signed in to with Google.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+    </div>
+
+    <table role="presentation" class="atlas-canvas" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f4f1e7; padding: 36px 16px;">
         <tr>
             <td align="center">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #ffffff; border: 1px solid #dfd8c7; border-radius: 12px; overflow: hidden;">
+                <table role="presentation" class="atlas-card" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #fffdf7; border: 1px solid #cfc7b2; border-top: 2px solid #c8963e; border-radius: 4px; overflow: hidden; box-shadow: 0 2px 10px rgba(85, 75, 57, 0.12);">
+                    <!-- Parchment Header -->
                     <tr>
-                        <td style="background-color: #2a5942; padding: 20px 28px; text-align: left;">
-                            <span style="font-size: 20px; font-weight: bold; color: #f4f1e7; letter-spacing: 0.3px;">Countrydle</span>
+                        <td class="atlas-surface" style="background-color: #faf8f0; border-bottom: 1px solid #d8d1be; padding: 18px 28px;">
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                <tr>
+                                    <td valign="middle" align="left">
+                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                            <tr>
+                                                <td valign="middle" style="padding-right: 10px;">
+                                                    <img src="https://countrydle.online/android-chrome-192x192.png" width="34" height="34" alt="Countrydle" style="display: block; width: 34px; height: 34px; border-radius: 3px; border: 1px solid #d8d1be; background-color: #f4f1e7;">
+                                                </td>
+                                                <td valign="middle">
+                                                    <div class="atlas-ink" style="font-family: Georgia, 'Times New Roman', Times, serif; font-size: 20px; font-weight: 700; color: #262b24; letter-spacing: -0.01em; line-height: 1.15;">Countrydle</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td valign="middle" align="right" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #64665c;">
+                                        <span class="atlas-ink-muted">ACCOUNT DISPATCH</span>
+                                    </td>
+                                </tr>
+                            </table>
                         </td>
                     </tr>
+
+                    <!-- Body -->
                     <tr>
-                        <td style="padding: 28px;">
-                            <h1 style="margin: 0 0 16px; font-size: 22px; line-height: 1.3; color: #1f2933;">New Google sign-in detected</h1>
-                            <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #334155;">Hi {{ username }},</p>
-                            <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #334155;">Your Countrydle account was just created and signed into using Google. If this was you, no action is needed.</p>
-                            <p style="margin: 0 0 24px; text-align: center;">
-                                <a href="https://countrydle.online/" style="display: inline-block; background-color: #2a5942; color: #ffffff; font-size: 15px; font-weight: bold; text-decoration: none; padding: 12px 26px; border-radius: 8px;">Open Countrydle</a>
+                        <td style="padding: 32px 28px 28px;">
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 16px;">
+                                <tr>
+                                    <td class="atlas-muted atlas-accent" style="background-color: #edeadf; border: 1px solid #c6beaa; border-radius: 3px; padding: 4px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: #2a5942;">
+                                        Google Sign-In
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <h1 class="atlas-ink" style="margin: 0 0 12px; font-family: Georgia, 'Times New Roman', Times, serif; font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; color: #262b24;">
+                                New Google sign-in.
+                            </h1>
+
+                            <p class="atlas-ink-secondary" style="margin: 0 0 26px; font-size: 15px; line-height: 1.65; color: #4b4f45;">
+                                Hi {{ username }}, your Countrydle account was just signed in to with Google. If this was you, no action is needed.
                             </p>
-                            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #64748b;">If this wasn't you, please review your account settings at <a href="https://countrydle.online/" style="color: #2a5942; text-decoration: underline;">countrydle.online</a> and revoke third-party access in your Google Account security settings.</p>
+
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 26px;">
+                                <tr>
+                                    <td>
+                                        <a href="https://countrydle.online/" class="atlas-btn" style="display: inline-block; background-color: #2a5942; border: 1px solid #224936; border-radius: 3px; color: #f4f1e7; font-size: 14px; font-weight: 600; text-decoration: none; padding: 13px 26px; letter-spacing: 0.01em; box-shadow: 0 2px 8px rgba(85, 75, 57, 0.18);">
+                                            Open Countrydle
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- Prominent Brass Security Notice -->
+                            <table role="presentation" class="atlas-warn" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #edeadf; border: 1px solid #cfc7b2; border-left: 3px solid #c8963e; border-radius: 3px;">
+                                <tr>
+                                    <td style="padding: 13px 16px;">
+                                        <div class="atlas-brass" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: #9c6f22; margin-bottom: 5px;">
+                                            If This Wasn't You
+                                        </div>
+                                        <div class="atlas-ink-secondary" style="font-size: 13px; line-height: 1.55; color: #4b4f45;">
+                                            Revoke Countrydle's access in your Google Account security settings and contact us at <a href="mailto:contact@countrydle.online" class="atlas-link" style="color: #2a5942; text-decoration: underline;">contact@countrydle.online</a>.
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
                         </td>
                     </tr>
+
+                    <!-- Compact Footer -->
                     <tr>
-                        <td style="padding: 16px 28px; background-color: #faf8f2; border-top: 1px solid #ece6d8; font-size: 12px; color: #64748b; text-align: center;">
-                            Sent by <a href="https://countrydle.online" style="color: #2a5942; text-decoration: none; font-weight: bold;">Countrydle</a> &middot; Daily geography guessing games
+                        <td class="atlas-surface" style="background-color: #faf8f0; border-top: 1px solid #d8d1be; padding: 14px 28px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;">
+                            <a href="https://countrydle.online/" class="atlas-link" style="color: #2a5942; text-decoration: none; font-weight: 600;">Play</a>
+                            <span class="atlas-ink-muted" style="color: #a39b86; padding: 0 6px;">&middot;</span>
+                            <a href="https://countrydle.online/explore" class="atlas-ink-muted" style="color: #64665c; text-decoration: none;">Explore</a>
+                            <span class="atlas-ink-muted" style="color: #a39b86; padding: 0 6px;">&middot;</span>
+                            <a href="https://countrydle.online/privacy" class="atlas-ink-muted" style="color: #64665c; text-decoration: none;">Privacy</a>
                         </td>
                     </tr>
                 </table>

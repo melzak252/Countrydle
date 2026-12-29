@@ -1,12 +1,10 @@
-Verify your Countrydle email
+COUNTRYDLE // EMAIL VERIFICATION
 
-Hi {{ username }},
+Hi {{ username }}, confirm your email below to activate your Countrydle account.
 
-Thanks for creating an account on Countrydle. Confirm your email address to activate your account and save your daily streaks:
-
+DIRECT LINK:
 {{ verification_url }}
 
-If you did not create a Countrydle account, you can safely ignore this email.
+Didn't create an account? Ignore this email.
 
-Countrydle
-https://countrydle.online
+Play: https://countrydle.online/ | Explore: https://countrydle.online/explore | Privacy: https://countrydle.online/privacy
