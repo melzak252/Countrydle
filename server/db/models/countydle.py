@@ -70,6 +70,10 @@ class CountydleQuestion(Base):
     answer = Column(Boolean)
     explanation = Column(String, nullable=False)
     clarification = Column(String, nullable=True)
+    response_ms = Column(Integer, nullable=True)
+    route_source = Column(String(32), nullable=True)
+    planner_ms = Column(Integer, nullable=True)
+    fallback_ms = Column(Integer, nullable=True)
     asked_at = Column(DateTime, default=func.now())
 
     user = relationship("User")

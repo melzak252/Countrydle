@@ -4,7 +4,9 @@ from db.repositories.question_accounting import (
     lock_question_state, claim_guest_questions,
 )
 from datetime import date, datetime
+import time
 from typing import List, Union
+from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
@@ -374,6 +376,8 @@ async def _do_ask_question(
     request: Request,
     response: Response,
 ):
+    started_perf = time.perf_counter()
+    evidence: dict = {}
     day_repo = ContinentalDayRepository(session)
     day = await day_repo.get_today_day(continent)
     if not day:
@@ -386,6 +390,7 @@ async def _do_ask_question(
 
     question_create, planned_question = await gutils.analyze_and_answer_locally(
         original_question=question.question, day_country=day, user=user, session=session,
+        evidence=evidence,
     )
     question_vector = None
     if question_create is None:
@@ -399,8 +404,10 @@ async def _do_ask_question(
         else:
             question_create, question_vector = await gutils.ask_question(
                 question=enhanced, day_country=day, user=user, session=session,
+                evidence=evidence,
             )
 
+    attach_question_timing(question_create, evidence, started_perf)
     if not is_answered(question_create):
         if question_create.valid is False:
             return await record_invalid_question(

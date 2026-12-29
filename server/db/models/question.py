@@ -37,6 +37,10 @@ class CountrydleQuestion(Base):
     clarification = Column(String, nullable=True)
     fact_provenance = Column(JSON, nullable=False, default=list, server_default="[]")
     server_version = Column(String, nullable=True)
+    response_ms = Column(Integer, nullable=True)
+    route_source = Column(String(32), nullable=True)
+    planner_ms = Column(Integer, nullable=True)
+    fallback_ms = Column(Integer, nullable=True)
     asked_at = Column(DateTime, default=func.now())
 
     user = relationship("User", back_populates="countrydle_questions")

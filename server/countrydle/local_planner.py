@@ -528,6 +528,8 @@ def analyze_question_for_local_plan(
 
     open_ended = check_open_ended_question(question)
     if open_ended is not None:
+        if evidence is not None:
+            evidence.update(provider="template", deterministic_invalid=True, cache_hit=False)
         return QuestionPlan(
             original_question=question,
             valid=False,
@@ -560,6 +562,8 @@ def analyze_question_for_local_plan(
         return replace(cached, original_question=question)
     from utils.water_hierarchy import is_multi_ocean_question, build_multi_ocean_plan
     if is_multi_ocean_question(question):
+        if evidence is not None:
+            evidence.update(provider="template", cache_hit=False)
         return QuestionPlan(
             original_question=question,
             valid=True,

@@ -72,6 +72,8 @@ def analyze_question(
     from countrydle.template_compiler import check_open_ended_question
     open_ended = check_open_ended_question(question)
     if open_ended is not None:
+        if evidence is not None:
+            evidence.update(provider="template", deterministic_invalid=True, cache_hit=False)
         return QuestionPlan(
             original_question=question,
             valid=False,
@@ -101,6 +103,8 @@ def analyze_question(
     from utils.water_hierarchy import build_multi_ocean_plan, is_multi_ocean_question
 
     if is_multi_ocean_question(question):
+        if evidence is not None:
+            evidence.update(provider="template", cache_hit=False)
         entity = {
             "USStatedle": "state",
             "Powiatdle": "county",
@@ -122,6 +126,8 @@ def analyze_question(
 
         tpl_res = compile_generic_template_plan(question, config.mode_name)
         if tpl_res is not None:
+            if evidence is not None:
+                evidence.update(provider="template", cache_hit=False)
             tpl_ast, tpl_improved = tpl_res
             plan = QuestionPlan(
                 original_question=question,

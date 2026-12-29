@@ -67,6 +67,7 @@ from admin.participation import admin_counts, admin_overview_counts
 from users.utils import get_admin_user
 from admin.question_tests import router as question_tests_router
 from admin.country_costs import router as country_costs_router
+from admin.question_latency import router as question_latency_router
 from admin.user_messages import router as user_messages_router
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])
 router.include_router(question_tests_router)
 router.include_router(country_costs_router)
+router.include_router(question_latency_router)
 router.include_router(user_messages_router)
 
 
