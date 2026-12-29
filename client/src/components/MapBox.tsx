@@ -1,12 +1,13 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from 'react';
+import { Suspense, lazy, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from 'react';
 
-import { MapContainer, GeoJSON, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, GeoJSON, Polyline, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useGameStore } from '../stores/gameStore';
+import { useThemeStore } from '../stores/themeStore';
 import L, { type PathOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
-import MapToolbar from './MapToolbar';
-import { Bot, Check, Compass, RotateCcw } from 'lucide-react';
+import type { MapMarkerColor } from '../stores/gameStore';
+import { Bot, Check, Compass, Eraser, Globe, Home, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import type { MapInteractionState } from '../lib/mapMarkings';
 import { isCountryAvailable } from '../lib/countryEligibility';
 import { useMapData } from '../hooks/useMapData';
@@ -16,9 +17,20 @@ import { focusMapBounds, resetMapView, trackMapZoom } from '../lib/mapView';
 import { createMapRenderer } from '../lib/mapRenderer';
 import { getCountryFeatureStyle, MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
 import { EARTH_PAN_BOUNDS, WORLD_SHEET_BOUNDS } from '../lib/mapBounds';
+import {
+  adaptCountryStyleForBasemap,
+  canUseGlobeMap,
+  getInitialProjectionMode,
+  saveProjectionMode,
+  WORLD_BASEMAP_TILE_URLS,
+  wrapWorldFeatureCollection,
+  type MapProjectionMode,
+} from '../lib/mapProjection';
+import { featureCentroidLng } from '../lib/globeHelpers';
 import MapCartographicTexture from './MapCartographicTexture';
 import MapPaperEdge from './MapPaperEdge';
-import ParchmentWorldBackdrop from './ParchmentWorldBackdrop';
+
+const WorldGlobeMap = lazy(() => import('./WorldGlobeMap'));
 
 type FeatureLayer = L.Path & { feature?: Feature };
 
@@ -37,9 +49,23 @@ const EQUATOR_COORDINATES: [number, number][] = [
   [0, 180],
 ];
 
+const WORLD_EQUATOR_COORDINATES: [number, number][] = [
+  [0, -540],
+  [0, 540],
+];
+
 const MERIDIAN_LATITUDES = [-58, -45, -30, -15, 0, 15, 30, 45, 60, 75, 84.6];
 const PRIME_MERIDIAN_LINES: [number, number][][] = [
   [[-58, 0], [84.6, 0]],
+];
+const WORLD_PRIME_MERIDIAN_LINES: [number, number][][] = [
+  [[-58, -540], [84.6, -540]],
+  [[-58, -360], [84.6, -360]],
+  [[-58, -180], [84.6, -180]],
+  [[-58, 0], [84.6, 0]],
+  [[-58, 180], [84.6, 180]],
+  [[-58, 360], [84.6, 360]],
+  [[-58, 540], [84.6, 540]],
 ];
 const GRATICULE_LINES: [number, number][][] = [
   ...[-150, -120, -90, -60, -30, 30, 60, 90, 120, 150].map(longitude =>
@@ -47,6 +73,16 @@ const GRATICULE_LINES: [number, number][][] = [
   ),
   ...[-30, 30, 60].map(latitude =>
     Array.from({ length: 25 }, (_, index) => [latitude, -180 + index * 15] as [number, number])
+  ),
+];
+const WORLD_GRATICULE_LINES: [number, number][][] = [
+  ...Array.from({ length: 37 }, (_, i) => -540 + i * 30)
+    .filter(longitude => longitude % 180 !== 0)
+    .map(longitude =>
+      MERIDIAN_LATITUDES.map(latitude => [latitude, longitude] as [number, number])
+    ),
+  ...[-30, 30, 60].map(latitude =>
+    Array.from({ length: 73 }, (_, index) => [latitude, -540 + index * 15] as [number, number])
   ),
 ];
 
@@ -149,6 +185,25 @@ interface MapBoxProps {
   countryMode?: string;
 }
 
+const MARKER_COLOR_CONFIGS: { color: MapMarkerColor; label: string }[] = [
+  { color: 'green', label: 'Green marker' },
+  { color: 'red', label: 'Red marker' },
+  { color: 'blue', label: 'Blue marker' },
+  { color: 'orange', label: 'Orange marker' },
+];
+
+const DARK_MAP_CONTROL_CSS_VARS = {
+  '--map-control-bg': 'rgba(20, 29, 39, 0.92)',
+  '--map-control-active': '#2a3b4e',
+  '--map-control-hover': '#223142',
+  '--map-control-ink': '#cbd5e1',
+  '--map-control-strong-ink': '#f8fafc',
+  '--map-control-muted-ink': '#8fa1b5',
+  '--map-control-border': '#38495c',
+  '--map-control-strong-border': '#5a738d',
+  '--map-control-focus': '#6ea8fe',
+} as const;
+
 interface MapControlsProps {
   correctCountryName?: string;
   geoJsonData: FeatureCollection | null;
@@ -158,6 +213,13 @@ interface MapControlsProps {
   defaultZoom?: number;
   showReferenceLines?: boolean;
   onToggleReferenceLines?: () => void;
+  canToggleProjection?: boolean;
+  projectionMode?: MapProjectionMode;
+  onProjectionChange?: (mode: MapProjectionMode) => void;
+  onResetGlobe?: () => void;
+  onFocusCorrectGlobe?: () => void;
+  onZoomInGlobe?: () => void;
+  onZoomOutGlobe?: () => void;
 }
 function MapControls({
   correctCountryName,
@@ -168,11 +230,37 @@ function MapControls({
   defaultZoom,
   showReferenceLines,
   onToggleReferenceLines,
+  canToggleProjection = false,
+  projectionMode = 'flat',
+  onProjectionChange,
+  onResetGlobe,
+  onFocusCorrectGlobe,
+  onZoomInGlobe,
+  onZoomOutGlobe,
 }: MapControlsProps) {
-  
-  
   const { isGameOver, activeMarkerColor, setActiveMarkerColor, clearMapMarkings } = interaction;
+
+  const handleZoomIn = () => {
+    if (projectionMode === 'globe') {
+      onZoomInGlobe?.();
+      return;
+    }
+    map?.zoomIn();
+  };
+
+  const handleZoomOut = () => {
+    if (projectionMode === 'globe') {
+      onZoomOutGlobe?.();
+      return;
+    }
+    map?.zoomOut();
+  };
+
   const handleZoomToCorrect = () => {
+    if (projectionMode === 'globe') {
+      onFocusCorrectGlobe?.();
+      return;
+    }
     if (map && correctCountryName && geoJsonData) {
       const correctFeature = geoJsonData.features.find(feature => isCorrectCountryFeature(feature, correctCountryName));
 
@@ -180,92 +268,243 @@ function MapControls({
         const layer = L.geoJSON(correctFeature);
         const bounds = layer.getBounds();
         if (bounds.isValid()) {
-            focusMapBounds(map, bounds);
+          focusMapBounds(map, bounds);
         }
       }
     }
   };
+
   const handleResetView = () => {
+    if (projectionMode === 'globe') {
+      onResetGlobe?.();
+      return;
+    }
     if (map && defaultCenter) {
       resetMapView(map, defaultCenter, defaultZoom ?? 2);
     }
   };
 
+  const utilBtnBase =
+    'flex h-8 w-8 items-center justify-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)]';
+
   return (
-    <>
-      <MapToolbar
-        activeColor={activeMarkerColor}
-        onColorChange={setActiveMarkerColor}
-        onClear={clearMapMarkings}
-        className={isGameOver && correctCountryName ? 'max-md:!top-[13.5rem]' : 'max-md:!top-[11rem]'}
-      />
-      <div className="absolute top-[5.75rem] left-[12px] md:top-[5.25rem] md:left-[12px] z-[1050] flex flex-col gap-1 md:flex-row md:gap-1.5">
-        {defaultCenter && (
+    <div
+      className="absolute top-2.5 left-2.5 md:top-3 md:left-3 z-[1050] flex flex-col items-start gap-1.5 max-w-[calc(100%-1.25rem)]"
+      aria-label="Map controls"
+    >
+      {/* Row 1: Zoom, 3D/2D swap, and Utility actions */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Zoom controls"
+          className="flex items-center overflow-hidden rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] shadow-sm backdrop-blur-sm"
+        >
           <button
+            type="button"
             onClick={(e) => {
               e.preventDefault();
-              handleResetView();
+              handleZoomIn();
             }}
-            className="bg-[var(--map-control-bg)] text-[var(--map-control-ink)] p-2 rounded shadow-sm hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)] transition-colors border border-[var(--map-control-border)] h-9 w-9 md:w-8 md:h-8 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)]"
-            title={'Reset view'}
-            aria-label={'Reset view'}
+            title="Zoom in"
+            aria-label="Zoom in"
+            className={`${utilBtnBase} text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
           >
-            <RotateCcw size={15} />
+            <Plus size={15} aria-hidden="true" />
           </button>
-        )}
-        {onToggleReferenceLines && (
           <button
+            type="button"
             onClick={(e) => {
               e.preventDefault();
-              onToggleReferenceLines();
+              handleZoomOut();
             }}
-            className={`p-2 rounded shadow-sm transition-colors border h-9 w-9 md:w-8 md:h-8 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
-              showReferenceLines
-                ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)] border-[var(--map-control-strong-border)] hover:bg-[var(--map-control-hover)]'
-                : 'bg-[var(--map-control-bg)] text-[var(--map-control-muted-ink)] border-[var(--map-control-border)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
-            }`}
-            title={showReferenceLines
-              ? ('Hide Equator & Greenwich lines')
-              : ('Show Equator & Greenwich lines')}
-            aria-label={'Toggle Equator and Greenwich reference lines'}
-            aria-pressed={showReferenceLines}
+            title="Zoom out"
+            aria-label="Zoom out"
+            className={`${utilBtnBase} border-l border-[var(--map-control-border)] text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
           >
-            <Compass size={15} />
+            <Minus size={15} aria-hidden="true" />
           </button>
+        </div>
+
+        {canToggleProjection && onProjectionChange && (
+          <div
+            role="group"
+            aria-label="Map projection"
+            className="flex items-center overflow-hidden rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] shadow-sm backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onProjectionChange('globe');
+              }}
+              aria-pressed={projectionMode === 'globe'}
+              title="3D globe (flattens as you zoom in)"
+              aria-label="Switch to 3D globe"
+              className={`flex h-8 items-center justify-center gap-1 px-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
+                projectionMode === 'globe'
+                  ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                  : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+              }`}
+            >
+              <Globe size={13} aria-hidden="true" />
+              <span>3D</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onProjectionChange('flat');
+              }}
+              aria-pressed={projectionMode === 'flat'}
+              title="2D flat map"
+              aria-label="Switch to 2D flat map"
+              className={`flex h-8 items-center justify-center gap-1 border-l border-[var(--map-control-border)] px-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
+                projectionMode === 'flat'
+                  ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                  : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+              }`}
+            >
+              <MapIcon size={13} aria-hidden="true" />
+              <span>2D</span>
+            </button>
+          </div>
         )}
-        {interaction.onToggleAutoMarkings && (
+
+        <div
+          role="group"
+          aria-label="Map tools"
+          className="flex items-center overflow-hidden rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] shadow-sm backdrop-blur-sm"
+        >
+          {defaultCenter && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                handleResetView();
+              }}
+              title="Reset view"
+              aria-label="Reset view"
+              className={`${utilBtnBase} text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
+            >
+              <Home size={14} aria-hidden="true" />
+            </button>
+          )}
+          {onToggleReferenceLines && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onToggleReferenceLines();
+              }}
+              title={showReferenceLines
+                ? 'Hide Equator, 0° & 180° meridian lines'
+                : 'Show Equator, 0° & 180° meridian lines'}
+              aria-label="Toggle Equator, Prime Meridian, and 180° lines"
+              aria-pressed={showReferenceLines}
+              className={`${utilBtnBase} border-l border-[var(--map-control-border)] ${
+                showReferenceLines
+                  ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                  : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+              }`}
+            >
+              <Compass size={14} aria-hidden="true" />
+            </button>
+          )}
+          {interaction.onToggleAutoMarkings && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                interaction.onToggleAutoMarkings?.();
+              }}
+              title={interaction.showAutoMarkings !== false ? 'Hide bot coloring' : 'Show bot coloring'}
+              aria-label={interaction.showAutoMarkings !== false ? 'Hide bot coloring' : 'Show bot coloring'}
+              aria-pressed={interaction.showAutoMarkings !== false}
+              className={`${utilBtnBase} border-l border-[var(--map-control-border)] ${
+                interaction.showAutoMarkings !== false
+                  ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                  : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+              }`}
+            >
+              <Bot size={14} aria-hidden="true" />
+            </button>
+          )}
           <button
+            type="button"
             onClick={(e) => {
               e.preventDefault();
-              interaction.onToggleAutoMarkings?.();
+              clearMapMarkings();
             }}
-            className={`p-2 rounded shadow-sm transition-colors border h-9 w-9 md:w-8 md:h-8 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
-              interaction.showAutoMarkings !== false
-                ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)] border-[var(--map-control-strong-border)] hover:bg-[var(--map-control-hover)]'
-                : 'bg-[var(--map-control-bg)] text-[var(--map-control-muted-ink)] border-[var(--map-control-border)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
-            }`}
-            title={interaction.showAutoMarkings !== false ? 'Hide bot coloring' : 'Show bot coloring'}
-            aria-label={interaction.showAutoMarkings !== false ? 'Hide bot coloring' : 'Show bot coloring'}
-            aria-pressed={interaction.showAutoMarkings !== false}
+            title="Clear all map markings"
+            aria-label="Clear all map markings"
+            className={`${utilBtnBase} md:hidden border-l border-[var(--map-control-border)] text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
           >
-            <Bot size={15} />
+            <Eraser size={14} aria-hidden="true" />
           </button>
-        )}
-        {isGameOver && correctCountryName && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              handleZoomToCorrect();
-            }}
-            className="bg-[var(--map-correct-fill)] text-white p-2 rounded shadow-sm hover:bg-[var(--map-correct-hover)] transition-colors border border-[var(--map-correct-edge)] h-9 w-9 md:w-8 md:h-8 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)]"
-            title={'Zoom to correct country'}
-            aria-label={'Zoom to correct country'}
-          >
-            <Check size={16} />
-          </button>
-        )}
+          {isGameOver && correctCountryName && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                handleZoomToCorrect();
+              }}
+              title="Zoom to correct country"
+              aria-label="Zoom to correct country"
+              className={`${utilBtnBase} border-l border-[var(--map-correct-edge)] bg-[var(--map-correct-fill)] text-white hover:bg-[var(--map-correct-hover)]`}
+            >
+              <Check size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
-    </>
+
+      {/* Row 2 (Desktop): Marker colors & Clear */}
+      <div
+        role="toolbar"
+        aria-label="Map markings"
+        className="hidden md:flex items-center gap-0.5 rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] px-1 py-0.5 shadow-sm backdrop-blur-sm"
+      >
+        {MARKER_COLOR_CONFIGS.map(({ color, label }) => {
+          const isActive = activeMarkerColor === color;
+          return (
+            <button
+              key={color}
+              type="button"
+              onClick={() => setActiveMarkerColor(color)}
+              className={`flex h-7 w-7 items-center justify-center rounded-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
+                isActive ? 'bg-[var(--map-control-active)]' : 'hover:bg-[var(--map-control-hover)]'
+              }`}
+              title={label}
+              aria-label={label}
+              aria-pressed={isActive}
+            >
+              <span
+                className={`h-3 w-3 rounded-full transition-opacity ${
+                  isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+                }`}
+                style={{
+                  backgroundColor: MAP_THEME.countries.markers[color].fillColor,
+                  boxShadow: isActive
+                    ? '0 0 0 2px var(--map-control-bg), 0 0 0 3px var(--map-control-strong-border)'
+                    : undefined,
+                }}
+                aria-hidden="true"
+              />
+            </button>
+          );
+        })}
+        <div className="mx-0.5 h-4 w-px bg-[var(--map-control-border)]" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={clearMapMarkings}
+          className="flex h-7 w-7 items-center justify-center rounded-sm text-[var(--map-control-muted-ink)] transition-colors hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)]"
+          title="Clear all map markings"
+          aria-label="Clear all map markings"
+        >
+          <Eraser size={14} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -368,10 +607,35 @@ export function ControlledMapBox({
   countryMode,
 }: MapBoxProps & { interaction: MapInteractionState }) {
   const targetUrl = geoJsonUrl || '/countries_50m.geojson';
+  const isWorldMap = targetUrl === '/countries_50m.geojson';
+  const canToggleGlobe = useMemo(() => canUseGlobeMap(), []);
+  const isDark = useThemeStore((state) => state.theme === 'dark');
   const { data: geoJsonData, error: mapError, retry: retryMap } = useMapData(targetUrl);
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
   const [showReferenceLines, setShowReferenceLines] = useState<boolean>(true);
+  const [projectionMode, setProjectionMode] = useState<MapProjectionMode>(() =>
+    canToggleGlobe ? getInitialProjectionMode() : 'flat',
+  );
+  const [resetNonce, setResetNonce] = useState(0);
+  const [focusCorrectNonce, setFocusCorrectNonce] = useState(0);
+  const [zoomInNonce, setZoomInNonce] = useState(0);
+  const [zoomOutNonce, setZoomOutNonce] = useState(0);
+  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
+    setProjectionMode(mode);
+    saveProjectionMode(mode);
+  }, []);
+  const handleWebGLError = useCallback(() => {
+    setProjectionMode('flat');
+  }, []);
+  const leafletGeoJsonData = useMemo(
+    () => (geoJsonData && isWorldMap ? wrapWorldFeatureCollection(geoJsonData) : geoJsonData),
+    [geoJsonData, isWorldMap],
+  );
+  const graticuleLines = isWorldMap ? WORLD_GRATICULE_LINES : GRATICULE_LINES;
+  const equatorCoords = isWorldMap ? WORLD_EQUATOR_COORDINATES : EQUATOR_COORDINATES;
+  const primeMeridianLines = isWorldMap ? WORLD_PRIME_MERIDIAN_LINES : PRIME_MERIDIAN_LINES;
   const { entityMarkings, autoEntityMarkings, showAutoMarkings = true, isGameOver } = interaction;
   const eligibleNames = useMemo(() => new Set(eligibleCountries
     .filter(country => isCountryAvailable(country.name, countryMode))
@@ -380,23 +644,52 @@ export function ControlledMapBox({
     ? correctCountryName
     : undefined;
   // Leaflet retains handlers from layer creation; refs keep them on the current props.
-  const current = useRef({ interaction, revealedName, onCountryClick, eligibleNames });
+  const current = useRef({ interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap });
   useLayoutEffect(() => {
-    current.current = { interaction, revealedName, onCountryClick, eligibleNames };
-  }, [interaction, revealedName, onCountryClick, eligibleNames]);
+    current.current = { interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap };
+  }, [interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap]);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
 
+  const computeStyle = useCallback((
+    feature: Feature | undefined,
+    eligible: ReadonlySet<string>,
+    manual: MapInteractionState['entityMarkings'],
+    revealed: string | undefined,
+    auto: MapInteractionState['autoEntityMarkings'],
+    showAuto: boolean,
+    darkMode: boolean,
+    useBasemap: boolean,
+  ): PathOptions => {
+    const base = getCountryFeatureStyle(feature, eligible, manual, revealed, auto, showAuto);
+    if (!useBasemap) return base;
+    const rawName = feature?.properties?.SOVEREIGNT;
+    const isAvailable = typeof rawName === 'string' && eligible.has(countryNameKey(rawName));
+    const isCorrect = isAvailable && isCorrectCountryFeature(feature, revealed);
+    const normKey = typeof rawName === 'string' ? countryNameKey(rawName) : '';
+    const upperKey = typeof rawName === 'string' ? rawName.toUpperCase() : '';
+    const hasManual = isAvailable && Boolean(manual[upperKey]);
+    const hasAuto = isAvailable && showAuto && Boolean(auto?.[normKey] ?? auto?.[upperKey]);
+    return adaptCountryStyleForBasemap(base, {
+      isDark: darkMode,
+      isAvailable,
+      isCorrect,
+      isMarked: hasManual || hasAuto,
+    });
+  }, []);
+
   const getStyle = useCallback((feature: Feature | undefined) => (
-    getCountryFeatureStyle(
+    computeStyle(
       feature,
       current.current.eligibleNames,
       current.current.interaction.entityMarkings,
       current.current.revealedName,
       current.current.interaction.autoEntityMarkings,
       current.current.interaction.showAutoMarkings !== false,
+      current.current.isDark,
+      true,
     )
-  ), []);
+  ), [computeStyle]);
 
   const hoverLayerRef = useRef<L.GeoJSON | null>(null);
 
@@ -404,14 +697,15 @@ export function ControlledMapBox({
   useEffect(() => {
     if (!map) return;
     const hoverRenderer = L.svg({ padding: 0.5 });
+    const dark = current.current.isDark;
     const hoverLayer = L.geoJSON(undefined, {
       renderer: hoverRenderer,
       interactive: false,
       style: {
         weight: 2,
-        color: MAP_THEME.controls.strongInk,
-        fillColor: MAP_THEME.controls.ink,
-        fillOpacity: 0.12,
+        color: dark ? '#f8fafc' : MAP_THEME.controls.strongInk,
+        fillColor: dark ? '#f8fafc' : MAP_THEME.controls.ink,
+        fillOpacity: dark ? 0.14 : 0.12,
       },
     } as L.GeoJSONOptions & { renderer: L.Renderer }).addTo(map);
     hoverLayerRef.current = hoverLayer;
@@ -430,6 +724,17 @@ export function ControlledMapBox({
       hoverLayerRef.current = null;
     };
   }, [map]);
+
+  useEffect(() => {
+    const hoverLayer = hoverLayerRef.current;
+    if (!hoverLayer) return;
+    hoverLayer.setStyle({
+      weight: 2,
+      color: isDark ? '#f8fafc' : MAP_THEME.controls.strongInk,
+      fillColor: isDark ? '#f8fafc' : MAP_THEME.controls.ink,
+      fillOpacity: isDark ? 0.14 : 0.12,
+    });
+  }, [isDark]);
 
   useEffect(() => {
     if (!onCountryCode) return;
@@ -456,19 +761,28 @@ export function ControlledMapBox({
     const prevAuto = prevAutoMarkingsRef.current;
     const prevShow = prevShowAutoRef.current;
     const nextAuto = showAutoMarkings ? (autoEntityMarkings || {}) : {};
-    const animatedLayers: Array<{ layer: FeatureLayer; style: PathOptions; targetOpacity: number }> = [];
+    const animatedLayers: Array<{
+      layer: FeatureLayer;
+      style: PathOptions;
+      targetOpacity: number;
+      lng: number;
+      delayMs: number;
+      done: boolean;
+    }> = [];
 
     geoLayer.eachLayer((item) => {
       const layer = item as FeatureLayer;
       const feature = layer.feature;
       if (!feature) return;
-      const newStyle = getCountryFeatureStyle(
+      const newStyle = computeStyle(
         feature,
         eligibleNames,
         entityMarkings,
         revealedName,
         autoEntityMarkings,
         showAutoMarkings,
+        isDark,
+        true,
       );
       const rawName = feature.properties?.SOVEREIGNT;
       const normKey = typeof rawName === 'string' ? countryNameKey(rawName) : '';
@@ -478,8 +792,14 @@ export function ControlledMapBox({
 
       if (!hasManual && nextColor && nextColor !== prevColor && !isCorrectCountryFeature(feature, revealedName)) {
         const targetOpacity = typeof newStyle.fillOpacity === 'number' ? newStyle.fillOpacity : 0.6;
-        layer.setStyle({ ...newStyle, fillOpacity: 0.08 });
-        animatedLayers.push({ layer, style: newStyle, targetOpacity });
+        animatedLayers.push({
+          layer,
+          style: newStyle,
+          targetOpacity,
+          lng: featureCentroidLng(feature.geometry),
+          delayMs: 0,
+          done: false,
+        });
       } else {
         layer.setStyle(newStyle);
       }
@@ -493,25 +813,47 @@ export function ControlledMapBox({
 
     if (animatedLayers.length === 0) return;
 
-    const durationMs = 420;
+    const isSingle = animatedLayers.length === 1;
+    const durationMs = isSingle ? 420 : 400;
+    if (!isSingle) {
+      animatedLayers.sort((a, b) => a.lng - b.lng);
+      const totalStaggerMs = Math.min(2600, (animatedLayers.length - 1) * 160);
+      for (let idx = 0; idx < animatedLayers.length; idx++) {
+        animatedLayers[idx].delayMs = (idx / (animatedLayers.length - 1)) * totalStaggerMs;
+      }
+    }
+
     const start = performance.now();
     let rafId = 0;
     const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / durationMs);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const elapsed = now - start;
+      let pending = false;
       for (const entry of animatedLayers) {
+        if (entry.done) continue;
+        const localElapsed = elapsed - entry.delayMs;
+        if (localElapsed <= 0) {
+          pending = true;
+          continue;
+        }
+        const progress = Math.min(1, localElapsed / durationMs);
+        const eased = 1 - Math.pow(1 - progress, 2.2);
         entry.layer.setStyle({
           ...entry.style,
-          fillOpacity: 0.08 + (entry.targetOpacity - 0.08) * eased,
+          fillOpacity: progress >= 1 ? entry.targetOpacity : entry.targetOpacity * eased,
         });
+        if (progress >= 1) {
+          entry.done = true;
+        } else {
+          pending = true;
+        }
       }
-      if (progress < 1) {
+      if (pending) {
         rafId = requestAnimationFrame(step);
       }
     };
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, eligibleNames]);
+  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, eligibleNames, isDark, isWorldMap, computeStyle]);
   const onEachFeature = (feature: Feature, layer: L.Layer) => {
     const countryName = feature.properties?.SOVEREIGNT;
     
@@ -534,7 +876,7 @@ export function ControlledMapBox({
 
         current.current.interaction.handleEntityMapClick(countryName.toUpperCase(), true);
       },
-      mouseover: () => {
+      mouseover: (e: L.LeafletMouseEvent) => {
         if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         if (!current.current.eligibleNames.has(countryNameKey(countryName))) return;
         const l = layer as FeatureLayer;
@@ -545,8 +887,9 @@ export function ControlledMapBox({
         if (hoverLayerRef.current) {
           hoverLayerRef.current.clearLayers();
           hoverLayerRef.current.addData(feature);
+          hoverLayerRef.current.bringToFront();
         }
-        l.openTooltip?.();
+        l.openTooltip?.(e.latlng);
       },
       mouseout: () => {
         const l = layer as FeatureLayer;
@@ -564,14 +907,14 @@ export function ControlledMapBox({
         ? ` (${feature.properties.ADMIN})`
         : '';
       layer.bindTooltip(`<b>${name}</b>${sub}`, {
-        sticky: false,
+        sticky: true,
         direction: 'auto',
         opacity: 0.95,
       });
     }
   };
 
-  if (!geoJsonData) {
+  if (!geoJsonData || !leafletGeoJsonData) {
     return <MapLoading
       className={className ?? 'border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[350px] md:h-[500px] mb-4 md:mb-8'}
       error={mapError}
@@ -580,73 +923,124 @@ export function ControlledMapBox({
   }
 
   return (
-    <div className={`country-map-theme w-full overflow-hidden relative ${className ? className : 'bg-[var(--map-ocean)] border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[350px] md:h-[500px] mb-4 md:mb-8'}`} style={MAP_THEME_CSS_VARIABLES as CSSProperties}>
+    <div
+      className={`country-map-theme w-full overflow-hidden relative ${className ? className : 'bg-[var(--map-ocean)] border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[350px] md:h-[500px] mb-4 md:mb-8'}`}
+      style={{
+        ...MAP_THEME_CSS_VARIABLES,
+        ...(isDark ? DARK_MAP_CONTROL_CSS_VARS : {}),
+      } as CSSProperties}
+    >
       <style>{`
         .country-map-theme .leaflet-top,
         .country-map-theme .leaflet-bottom,
         .country-map-theme .leaflet-control {
             z-index: 1050 !important;
         }
+        [data-theme="dark"] .world-flat-dark-tiles .leaflet-tile-pane {
+            filter: brightness(1.26) contrast(1.06);
+        }
       `}</style>
-      <MapContainer 
-        className="antique-map-surface"
-        center={center} 
-        zoom={zoom}
-        style={{ height: '100%', width: '100%', background: MAP_THEME.map.backgroundColor, backgroundColor: MAP_THEME.map.backgroundColor }}
-        minZoom={minZoom}
-        maxZoom={maxZoom}
-        maxBounds={EARTH_PAN_BOUNDS}
-        maxBoundsViscosity={0}
-        worldCopyJump={false}
-        zoomSnap={0}
-        zoomDelta={0.5}
-        doubleClickZoom={!L.Browser.mobile}
-        wheelPxPerZoomLevel={60}
-        wheelDebounceTime={40}
-        attributionControl={false}
-        ref={setMap}
-        renderer={renderer}
-      >
-        <ParchmentWorldBackdrop />
-        
-        <GeoJSON 
-            data={geoJsonData} 
-            style={getStyle} 
-            onEachFeature={onEachFeature}
-            ref={geoJsonLayerRef}
-        />
-        {GRATICULE_LINES.map((coordinates, index) => (
-          <Polyline
-            key={`graticule-${index}`}
-            positions={coordinates}
-            pathOptions={GRATICULE_STYLE}
-          />
-        ))}
-        {showReferenceLines && (
-          <>
-            {/* Equator (0° Latitude) */}
-            <Polyline
-              positions={EQUATOR_COORDINATES}
-              pathOptions={REFERENCE_LINE_STYLE}
+      {activeProjection === 'globe' ? (
+        <Suspense
+          fallback={
+            <MapLoading
+              className="h-full w-full"
+              error={false}
+              onRetry={retryMap}
             />
-
-            {/* Prime Meridian / Greenwich Line (0° Longitude) & duplicates */}
-            {PRIME_MERIDIAN_LINES.map((lineCoords, idx) => (
+          }
+        >
+          <WorldGlobeMap
+            geoJsonData={geoJsonData}
+            eligibleNames={eligibleNames}
+            initialCenter={isWorldMap ? undefined : [center[1], center[0]]}
+            initialLeafletZoom={isWorldMap ? undefined : zoom}
+            minLeafletZoom={isWorldMap ? undefined : minZoom}
+            maxZoom={maxZoom}
+            interaction={interaction}
+            revealedName={revealedName}
+            showReferenceLines={showReferenceLines}
+            onCountryClick={onCountryClick}
+            resetNonce={resetNonce}
+            focusCorrectNonce={focusCorrectNonce}
+            zoomInNonce={zoomInNonce}
+            zoomOutNonce={zoomOutNonce}
+            onWebGLError={handleWebGLError}
+          />
+        </Suspense>
+      ) : (
+        <MapContainer 
+          className={isDark ? 'world-flat-dark-tiles' : 'map-quiz-surface'}
+          center={center} 
+          zoom={zoom}
+          zoomControl={false}
+          style={{
+            height: '100%',
+            width: '100%',
+            background: isDark ? '#1b2633' : '#dce7ef',
+          }}
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          maxBounds={EARTH_PAN_BOUNDS}
+          maxBoundsViscosity={0}
+          worldCopyJump={isWorldMap}
+          zoomSnap={0}
+          zoomDelta={0.5}
+          doubleClickZoom={!L.Browser.mobile}
+          wheelPxPerZoomLevel={60}
+          wheelDebounceTime={40}
+          attributionControl={false}
+          ref={setMap}
+          renderer={renderer}
+        >
+          <TileLayer
+            key={isDark ? 'world-dark' : 'world-light'}
+            url={isDark ? WORLD_BASEMAP_TILE_URLS.dark : WORLD_BASEMAP_TILE_URLS.light}
+            maxNativeZoom={18}
+            maxZoom={18}
+            opacity={0.96}
+          />
+          
+          <GeoJSON 
+              key={isWorldMap ? 'world-wrapped' : targetUrl}
+              data={leafletGeoJsonData} 
+              style={getStyle} 
+              onEachFeature={onEachFeature}
+              ref={geoJsonLayerRef}
+          />
+          {graticuleLines.map((coordinates, index) => (
+            <Polyline
+              key={`graticule-${index}`}
+              positions={coordinates}
+              pathOptions={GRATICULE_STYLE}
+            />
+          ))}
+          {showReferenceLines && (
+            <>
+              {/* Equator (0° Latitude) */}
               <Polyline
-                key={`prime-meridian-${idx}`}
-                positions={lineCoords}
+                positions={equatorCoords}
                 pathOptions={REFERENCE_LINE_STYLE}
               />
-            ))}
 
-            <ReferenceLineLabels />
-          </>
-        )}
-        
-        <MapController correctCountryName={revealedName} geoJsonData={geoJsonData} isGameOver={isGameOver} />
-        <MapCartographicTexture />
-        <MapPaperEdge bounds={WORLD_SHEET_BOUNDS} />
-      </MapContainer>
+              {/* Prime Meridian / Greenwich Line (0° Longitude) & wrapped duplicates */}
+              {primeMeridianLines.map((lineCoords, idx) => (
+                <Polyline
+                  key={`prime-meridian-${idx}`}
+                  positions={lineCoords}
+                  pathOptions={REFERENCE_LINE_STYLE}
+                />
+              ))}
+
+              <ReferenceLineLabels />
+            </>
+          )}
+          
+          <MapController correctCountryName={revealedName} geoJsonData={geoJsonData} isGameOver={isGameOver} />
+          <MapCartographicTexture />
+          <MapPaperEdge bounds={isWorldMap ? [[-58, -540], [84.6, 540]] : WORLD_SHEET_BOUNDS} />
+        </MapContainer>
+      )}
       <MapControls
         correctCountryName={revealedName}
         geoJsonData={geoJsonData}
@@ -656,6 +1050,13 @@ export function ControlledMapBox({
         defaultZoom={zoom}
         showReferenceLines={showReferenceLines}
         onToggleReferenceLines={() => setShowReferenceLines((prev) => !prev)}
+        canToggleProjection={canToggleGlobe}
+        projectionMode={activeProjection}
+        onProjectionChange={handleProjectionChange}
+        onResetGlobe={() => setResetNonce((n) => n + 1)}
+        onFocusCorrectGlobe={() => setFocusCorrectNonce((n) => n + 1)}
+        onZoomInGlobe={() => setZoomInNonce((n) => n + 1)}
+        onZoomOutGlobe={() => setZoomOutNonce((n) => n + 1)}
       />
     </div>
   );

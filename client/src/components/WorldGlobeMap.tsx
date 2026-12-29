@@ -1,0 +1,946 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import maplibregl, {
+  type GeoJSONSource,
+  type MapLayerMouseEvent,
+  type StyleSpecification,
+} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Feature, FeatureCollection } from 'geojson';
+import type { MapInteractionState } from '../lib/mapMarkings';
+import {
+  buildGraticuleGeoJson,
+  buildReferenceLinesGeoJson,
+  DEFAULT_WORLD_CENTER,
+  defaultWorldZoomForSize,
+  featureCentroidLng,
+  featureFocusBounds,
+  getGlobePalette,
+  minWorldZoomForSize,
+  normalizeGlobeName,
+  regionalZoomForSize,
+} from '../lib/globeHelpers';
+import { adaptCountryStyleForBasemap, WORLD_BASEMAP_TILE_URLS } from '../lib/mapProjection';
+import { getCountryFeatureStyle, getRegionFeatureStyle, MAP_THEME } from '../lib/mapTheme';
+import { useThemeStore } from '../stores/themeStore';
+import GlobeBackdropArt from './GlobeBackdropArt';
+
+interface WorldGlobeMapProps {
+  geoJsonData: FeatureCollection;
+  eligibleNames?: ReadonlySet<string>;
+  featureNameProp?: string;
+  useRegionStyle?: boolean;
+  initialCenter?: [number, number];
+  initialLeafletZoom?: number;
+  minLeafletZoom?: number;
+  maxZoom?: number;
+  interaction: MapInteractionState;
+  revealedName?: string;
+  showReferenceLines: boolean;
+  hideUnlistedTooltips?: boolean;
+  visibleRegionNames?: readonly string[];
+  onCountryClick?: (name: string) => void;
+  resetNonce: number;
+  focusCorrectNonce: number;
+  zoomInNonce: number;
+  zoomOutNonce: number;
+  onWebGLError?: () => void;
+}
+
+interface HoverTooltipState {
+  name: string;
+  sub: string;
+  x: number;
+  y: number;
+}
+
+interface FeaturePaintState {
+  fillColor: string;
+  fillOpacity: number;
+  strokeColor: string;
+  strokeWidth: number;
+  strokeOpacity: number;
+  isMarked: boolean;
+}
+
+function paintStatesEqual(a: FeaturePaintState, b: FeaturePaintState): boolean {
+  return (
+    a.fillColor === b.fillColor &&
+    Math.abs(a.fillOpacity - b.fillOpacity) < 0.002 &&
+    a.strokeColor === b.strokeColor &&
+    Math.abs(a.strokeWidth - b.strokeWidth) < 0.01 &&
+    Math.abs(a.strokeOpacity - b.strokeOpacity) < 0.002 &&
+    a.isMarked === b.isMarked
+  );
+}
+
+function getFeatureName(feature: Feature | undefined, propName: string): string | undefined {
+  const val = feature?.properties?.[propName];
+  return typeof val === 'string' && val.trim().length > 0 ? val : undefined;
+}
+
+function isCorrectFeature(
+  feature: Feature | undefined,
+  propName: string,
+  targetName?: string,
+): boolean {
+  const name = getFeatureName(feature, propName);
+  return Boolean(
+    name &&
+      targetName &&
+      name.localeCompare(targetName, undefined, { sensitivity: 'base' }) === 0,
+  );
+}
+
+function computeZoomRange(
+  width: number,
+  height: number,
+  initialLeafletZoom?: number,
+  minLeafletZoom?: number,
+): { zoom: number; minZoom: number } {
+  if (initialLeafletZoom !== undefined && minLeafletZoom !== undefined) {
+    return regionalZoomForSize(width, height, initialLeafletZoom, minLeafletZoom);
+  }
+  return {
+    zoom: defaultWorldZoomForSize(width, height),
+    minZoom: minWorldZoomForSize(width, height),
+  };
+}
+
+function toFeaturePaintState(
+  feature: Feature,
+  options: {
+    eligibleNames?: ReadonlySet<string>;
+    featureNameProp: string;
+    useRegionStyle: boolean;
+    interaction: MapInteractionState;
+    isDark: boolean;
+    revealedName?: string;
+  },
+) {
+  const { eligibleNames, featureNameProp, useRegionStyle, interaction, isDark, revealedName } = options;
+  const rawName = getFeatureName(feature, featureNameProp);
+  const normKey = rawName ? normalizeGlobeName(rawName) : '';
+  const upperKey = rawName ? rawName.toUpperCase() : '';
+  const isAvailable = Boolean(rawName) && (eligibleNames ? eligibleNames.has(normKey) : true);
+  const isCorrect = isAvailable && isCorrectFeature(feature, featureNameProp, revealedName);
+  const hasManual = isAvailable && Boolean(interaction.entityMarkings[upperKey]);
+  const hasAuto =
+    isAvailable &&
+    interaction.showAutoMarkings !== false &&
+    Boolean(interaction.autoEntityMarkings?.[normKey] ?? interaction.autoEntityMarkings?.[upperKey]);
+
+  const base = useRegionStyle
+    ? getRegionFeatureStyle(
+        rawName,
+        interaction.entityMarkings,
+        revealedName,
+        interaction.autoEntityMarkings,
+        interaction.showAutoMarkings !== false,
+      )
+    : getCountryFeatureStyle(
+        feature,
+        eligibleNames ?? new Set<string>(),
+        interaction.entityMarkings,
+        revealedName,
+        interaction.autoEntityMarkings,
+        interaction.showAutoMarkings !== false,
+      );
+
+  const style = adaptCountryStyleForBasemap(base, {
+    isDark,
+    isAvailable,
+    isCorrect,
+    isMarked: hasManual || hasAuto,
+  });
+  return {
+    fillColor: typeof style.fillColor === 'string' ? style.fillColor : MAP_THEME.countries.available.fillColor,
+    fillOpacity: typeof style.fillOpacity === 'number' ? style.fillOpacity : 0.18,
+    strokeColor: typeof style.color === 'string' ? style.color : MAP_THEME.countries.available.color,
+    strokeWidth: typeof style.weight === 'number' ? style.weight : 1.15,
+    strokeOpacity: typeof style.opacity === 'number' ? style.opacity : 0.85,
+    isMarked: hasManual || hasAuto || isCorrect,
+  };
+}
+
+export default function WorldGlobeMap({
+  geoJsonData,
+  eligibleNames,
+  featureNameProp = 'SOVEREIGNT',
+  useRegionStyle = false,
+  initialCenter = DEFAULT_WORLD_CENTER,
+  initialLeafletZoom,
+  minLeafletZoom,
+  maxZoom = 9.5,
+  interaction,
+  revealedName,
+  showReferenceLines,
+  hideUnlistedTooltips = false,
+  visibleRegionNames,
+  onCountryClick,
+  resetNonce,
+  focusCorrectNonce,
+  zoomInNonce,
+  zoomOutNonce,
+  onWebGLError,
+}: WorldGlobeMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const mapReadyRef = useRef(false);
+  const hoveredIdRef = useRef<number | null>(null);
+  const prevPaintRef = useRef<Map<number, FeaturePaintState>>(new Map());
+  const prevAutoRef = useRef<Record<string, string>>({});
+  const prevShowAutoRef = useRef<boolean>(interaction.showAutoMarkings !== false);
+  const animRafRef = useRef<number | null>(null);
+  const lastResetNonceRef = useRef(resetNonce);
+  const lastFocusNonceRef = useRef(focusCorrectNonce);
+  const lastZoomInNonceRef = useRef(zoomInNonce);
+  const lastZoomOutNonceRef = useRef(zoomOutNonce);
+  const [tooltip, setTooltip] = useState<HoverTooltipState | null>(null);
+  const [isGlobeZoomedOut, setIsGlobeZoomedOut] = useState(true);
+  const theme = useThemeStore((state) => state.theme);
+  const isDark = theme === 'dark';
+  const palette = getGlobePalette(isDark);
+
+  const visibleNameSet = useMemo(
+    () => new Set((visibleRegionNames ?? []).map((name) => normalizeGlobeName(name))),
+    [visibleRegionNames],
+  );
+
+  const indexedGeoJson = useMemo<FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: geoJsonData.features.map((feature, idx) => ({
+        ...feature,
+        id: idx + 1,
+      })),
+    }),
+    [geoJsonData],
+  );
+
+  const initialGeoJsonRef = useRef(indexedGeoJson);
+  const initialDarkRef = useRef(isDark);
+  const initialCenterRef = useRef(initialCenter);
+  const initialZoomConfigRef = useRef({ initialLeafletZoom, minLeafletZoom, maxZoom });
+  const graticuleGeoJson = useMemo(() => buildGraticuleGeoJson(), []);
+  const referenceLinesGeoJson = useMemo(() => buildReferenceLinesGeoJson(), []);
+
+  const currentRef = useRef({
+    eligibleNames,
+    featureNameProp,
+    useRegionStyle,
+    initialCenter,
+    initialLeafletZoom,
+    minLeafletZoom,
+    interaction,
+    revealedName,
+    onCountryClick,
+    onWebGLError,
+    showReferenceLines,
+    hideUnlistedTooltips,
+    visibleNameSet,
+    indexedGeoJson,
+    isDark,
+  });
+  useLayoutEffect(() => {
+    currentRef.current = {
+      eligibleNames,
+      featureNameProp,
+      useRegionStyle,
+      initialCenter,
+      initialLeafletZoom,
+      minLeafletZoom,
+      interaction,
+      revealedName,
+      onCountryClick,
+      onWebGLError,
+      showReferenceLines,
+      hideUnlistedTooltips,
+      visibleNameSet,
+      indexedGeoJson,
+      isDark,
+    };
+  }, [
+    eligibleNames,
+    featureNameProp,
+    useRegionStyle,
+    initialCenter,
+    initialLeafletZoom,
+    minLeafletZoom,
+    interaction,
+    revealedName,
+    onCountryClick,
+    onWebGLError,
+    showReferenceLines,
+    hideUnlistedTooltips,
+    visibleNameSet,
+    indexedGeoJson,
+    isDark,
+  ]);
+
+  const applyAllFeatureStates = (map: maplibregl.Map, animate = false) => {
+    const {
+      indexedGeoJson: data,
+      eligibleNames: eligible,
+      featureNameProp: propName,
+      useRegionStyle: regionStyle,
+      interaction: inter,
+      revealedName: revealed,
+      isDark: darkMode,
+    } = currentRef.current;
+
+    if (animRafRef.current !== null) {
+      cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = null;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prevMap = prevPaintRef.current;
+    const nextShowAuto = inter.showAutoMarkings !== false;
+    const nextAuto = nextShowAuto ? (inter.autoEntityMarkings ?? {}) : {};
+    const prevShowAuto = prevShowAutoRef.current;
+    const prevAuto = prevAutoRef.current;
+    const shouldAnimate = animate && !prefersReducedMotion && prevMap.size > 0;
+
+    if (!shouldAnimate) {
+      const nextMap = new Map<number, FeaturePaintState>();
+      for (let i = 0; i < data.features.length; i++) {
+        const feature = data.features[i];
+        const id = feature.id;
+        if (typeof id !== 'number') continue;
+        const nextState = toFeaturePaintState(feature, {
+          eligibleNames: eligible,
+          featureNameProp: propName,
+          useRegionStyle: regionStyle,
+          interaction: inter,
+          isDark: darkMode,
+          revealedName: revealed,
+        });
+        map.setFeatureState({ source: 'countries', id }, { ...nextState });
+        nextMap.set(id, nextState);
+      }
+      prevPaintRef.current = nextMap;
+      prevAutoRef.current = { ...(inter.autoEntityMarkings ?? {}) };
+      prevShowAutoRef.current = nextShowAuto;
+      return;
+    }
+
+    const entries: Array<{
+      id: number;
+      from: FeaturePaintState;
+      to: FeaturePaintState;
+      lng: number;
+      delayMs: number;
+      done: boolean;
+    }> = [];
+    for (let i = 0; i < data.features.length; i++) {
+      const feature = data.features[i];
+      const id = feature.id;
+      if (typeof id !== 'number') continue;
+      const to = toFeaturePaintState(feature, {
+        eligibleNames: eligible,
+        featureNameProp: propName,
+        useRegionStyle: regionStyle,
+        interaction: inter,
+        isDark: darkMode,
+        revealedName: revealed,
+      });
+      const from = prevMap.get(id);
+      const rawName = getFeatureName(feature, propName);
+      const normKey = rawName ? normalizeGlobeName(rawName) : '';
+      const upperKey = rawName ? rawName.toUpperCase() : '';
+      const hasManual = Boolean(rawName && inter.entityMarkings[upperKey]);
+      const isCorrect = isCorrectFeature(feature, propName, revealed);
+      const nextAutoColor = normKey ? (nextAuto[normKey] ?? nextAuto[upperKey]) : undefined;
+      const prevAutoColor = prevShowAuto && normKey ? (prevAuto[normKey] ?? prevAuto[upperKey]) : undefined;
+      const isNewAutoMark = !hasManual && !isCorrect && Boolean(nextAutoColor) && nextAutoColor !== prevAutoColor;
+
+      if (!from || !isNewAutoMark || paintStatesEqual(from, to)) {
+        map.setFeatureState({ source: 'countries', id }, { ...to });
+        prevMap.set(id, to);
+        continue;
+      }
+      entries.push({
+        id,
+        from,
+        to,
+        lng: featureCentroidLng(feature.geometry),
+        delayMs: 0,
+        done: false,
+      });
+    }
+
+    prevAutoRef.current = { ...(inter.autoEntityMarkings ?? {}) };
+    prevShowAutoRef.current = nextShowAuto;
+
+    if (entries.length === 0) return;
+
+    const isSingle = entries.length === 1;
+    const durationMs = isSingle ? 420 : 400;
+    if (!isSingle) {
+      entries.sort((a, b) => a.lng - b.lng);
+      const totalStaggerMs = Math.min(2600, (entries.length - 1) * 160);
+      for (let idx = 0; idx < entries.length; idx++) {
+        entries[idx].delayMs = (idx / (entries.length - 1)) * totalStaggerMs;
+      }
+    }
+
+    const startTime = performance.now();
+    const step = (now: number) => {
+      if (!mapReadyRef.current) {
+        animRafRef.current = null;
+        return;
+      }
+      const elapsed = now - startTime;
+      let pending = false;
+
+      for (const entry of entries) {
+        if (entry.done) continue;
+        const localElapsed = elapsed - entry.delayMs;
+        if (localElapsed <= 0) {
+          pending = true;
+          continue;
+        }
+        const t = Math.min(1, localElapsed / durationMs);
+        const eased = 1 - Math.pow(1 - t, 2.2);
+
+        let frameState: FeaturePaintState;
+        if (t >= 1) {
+          frameState = entry.to;
+          entry.done = true;
+        } else if (entry.to.isMarked) {
+          const startFillOp = entry.from.isMarked
+            ? Math.min(entry.from.fillOpacity, 0.14)
+            : 0;
+          const startStrokeOp = entry.from.isMarked
+            ? Math.min(entry.from.strokeOpacity, 0.35)
+            : 0.15;
+          frameState = {
+            fillColor: entry.to.fillColor,
+            fillOpacity: startFillOp + (entry.to.fillOpacity - startFillOp) * eased,
+            strokeColor: entry.to.strokeColor,
+            strokeWidth: entry.to.strokeWidth,
+            strokeOpacity: startStrokeOp + (entry.to.strokeOpacity - startStrokeOp) * eased,
+            isMarked: true,
+          };
+        } else {
+          frameState = {
+            fillColor: entry.from.fillColor,
+            fillOpacity: entry.from.fillOpacity + (entry.to.fillOpacity - entry.from.fillOpacity) * eased,
+            strokeColor: entry.from.strokeColor,
+            strokeWidth: entry.from.strokeWidth + (entry.to.strokeWidth - entry.from.strokeWidth) * eased,
+            strokeOpacity: entry.from.strokeOpacity + (entry.to.strokeOpacity - entry.from.strokeOpacity) * eased,
+            isMarked: true,
+          };
+        }
+
+        map.setFeatureState({ source: 'countries', id: entry.id }, { ...frameState });
+        prevMap.set(entry.id, frameState);
+        if (!entry.done) pending = true;
+      }
+
+      if (pending) {
+        animRafRef.current = requestAnimationFrame(step);
+      } else {
+        animRafRef.current = null;
+      }
+    };
+
+    animRafRef.current = requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const initWidth = container.clientWidth || window.innerWidth;
+    const initHeight = container.clientHeight || window.innerHeight;
+    const { zoom: initialZoom, minZoom: initialMinZoom } = computeZoomRange(
+      initWidth,
+      initHeight,
+      initialZoomConfigRef.current.initialLeafletZoom,
+      initialZoomConfigRef.current.minLeafletZoom,
+    );
+    const initialPalette = getGlobePalette(initialDarkRef.current);
+    const style: StyleSpecification = {
+      version: 8,
+      projection: { type: 'globe' },
+      sky: initialPalette.sky as NonNullable<StyleSpecification['sky']>,
+      sources: {
+        'basemap-light': {
+          type: 'raster',
+          tiles: [WORLD_BASEMAP_TILE_URLS.light],
+          tileSize: 256,
+          maxzoom: 18,
+        },
+        'basemap-dark': {
+          type: 'raster',
+          tiles: [WORLD_BASEMAP_TILE_URLS.dark],
+          tileSize: 256,
+          maxzoom: 18,
+        },
+        graticule: { type: 'geojson', data: graticuleGeoJson },
+        referenceLines: { type: 'geojson', data: referenceLinesGeoJson },
+        countries: { type: 'geojson', data: initialGeoJsonRef.current },
+      },
+      layers: [
+        {
+          id: 'ocean-bg',
+          type: 'background',
+          paint: { 'background-color': initialPalette.ocean },
+        },
+        {
+          id: 'basemap-light-layer',
+          type: 'raster',
+          source: 'basemap-light',
+          layout: { visibility: initialDarkRef.current ? 'none' : 'visible' },
+          paint: { 'raster-opacity': 0.96 },
+        },
+        {
+          id: 'basemap-dark-layer',
+          type: 'raster',
+          source: 'basemap-dark',
+          layout: { visibility: initialDarkRef.current ? 'visible' : 'none' },
+          paint: {
+            'raster-opacity': 0.96,
+            'raster-brightness-min': 0.16,
+            'raster-brightness-max': 1.0,
+            'raster-contrast': 0.08,
+            'raster-saturation': 0.12,
+          },
+        },
+        {
+          id: 'graticule-lines',
+          type: 'line',
+          source: 'graticule',
+          paint: {
+            'line-color': initialPalette.graticule,
+            'line-width': 0.8,
+            'line-opacity': initialPalette.graticuleOpacity,
+          },
+        },
+        {
+          id: 'countries-fill',
+          type: 'fill',
+          source: 'countries',
+          paint: {
+            'fill-color': ['coalesce', ['feature-state', 'fillColor'], '#d9c9a5'],
+            'fill-opacity': ['coalesce', ['feature-state', 'fillOpacity'], 0.18],
+          },
+        },
+        {
+          id: 'countries-hover-fill',
+          type: 'fill',
+          source: 'countries',
+          paint: {
+            'fill-color': initialPalette.hoverFill,
+            'fill-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], initialPalette.hoverFillOpacity, 0],
+          },
+        },
+        {
+          id: 'countries-line',
+          type: 'line',
+          source: 'countries',
+          paint: {
+            'line-color': ['coalesce', ['feature-state', 'strokeColor'], MAP_THEME.countries.available.color],
+            'line-width': ['coalesce', ['feature-state', 'strokeWidth'], 1.15],
+            'line-opacity': ['coalesce', ['feature-state', 'strokeOpacity'], 0.9],
+          },
+        },
+        {
+          id: 'countries-marked-line',
+          type: 'line',
+          source: 'countries',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': ['coalesce', ['feature-state', 'strokeColor'], MAP_THEME.countries.available.color],
+            'line-width': ['coalesce', ['feature-state', 'strokeWidth'], 1.5],
+            'line-opacity': [
+              'case',
+              ['boolean', ['feature-state', 'isMarked'], false],
+              ['coalesce', ['feature-state', 'strokeOpacity'], 0.95],
+              0,
+            ],
+          },
+        },
+        {
+          id: 'countries-hover-line',
+          type: 'line',
+          source: 'countries',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': initialPalette.hoverStroke,
+            'line-width': 2.3,
+            'line-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], 1, 0],
+          },
+        },
+        {
+          id: 'reference-lines',
+          type: 'line',
+          source: 'referenceLines',
+          layout: { visibility: currentRef.current.showReferenceLines ? 'visible' : 'none' },
+          paint: {
+            'line-color': initialPalette.reference,
+            'line-width': 1.35,
+            'line-opacity': initialPalette.referenceOpacity,
+            'line-dasharray': [5, 5],
+          },
+        },
+      ],
+    };
+
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container,
+        style,
+        center: initialCenterRef.current,
+        zoom: initialZoom,
+        minZoom: initialMinZoom,
+        maxZoom: initialZoomConfigRef.current.maxZoom,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        renderWorldCopies: true,
+        pitchWithRotate: false,
+        dragRotate: false,
+        touchPitch: false,
+        attributionControl: false,
+        canvasContextAttributes: { antialias: true },
+      });
+    } catch {
+      currentRef.current.onWebGLError?.();
+      return;
+    }
+
+    mapRef.current = map;
+    mapReadyRef.current = false;
+
+    const canvas = map.getCanvas();
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      currentRef.current.onWebGLError?.();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+
+    map.on('error', (event) => {
+      if (event?.error && /webgl/i.test(String(event.error.message || event.error))) {
+        currentRef.current.onWebGLError?.();
+      }
+    });
+
+    const isFinePointer = () =>
+      typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    const clearHover = () => {
+      if (hoveredIdRef.current !== null && mapReadyRef.current) {
+        map.setFeatureState({ source: 'countries', id: hoveredIdRef.current }, { hovered: false });
+        hoveredIdRef.current = null;
+      }
+      setTooltip(null);
+      map.getCanvas().style.cursor = 'grab';
+    };
+
+    map.on('load', () => {
+      mapReadyRef.current = true;
+      setIsGlobeZoomedOut(map.getZoom() < 4.4);
+      map.setLayoutProperty(
+        'reference-lines',
+        'visibility',
+        currentRef.current.showReferenceLines ? 'visible' : 'none',
+      );
+      applyAllFeatureStates(map);
+    });
+
+    const handleZoom = () => {
+      const zoomedOut = map.getZoom() < 4.4;
+      setIsGlobeZoomedOut((prev) => (prev === zoomedOut ? prev : zoomedOut));
+    };
+    map.on('zoom', handleZoom);
+    map.on('zoomstart', clearHover);
+
+    const isEligible = (name: string) =>
+      currentRef.current.eligibleNames
+        ? currentRef.current.eligibleNames.has(normalizeGlobeName(name))
+        : true;
+
+    const handleClick = (event: MapLayerMouseEvent) => {
+      const feature = event.features?.[0];
+      const name = getFeatureName(feature, currentRef.current.featureNameProp);
+      if (!name) return;
+      if (!isEligible(name) || isCorrectFeature(feature, currentRef.current.featureNameProp, currentRef.current.revealedName)) {
+        return;
+      }
+      currentRef.current.interaction.handleEntityMapClick(name.toUpperCase(), false);
+      currentRef.current.onCountryClick?.(name);
+      setTooltip(null);
+    };
+
+    const handleContextMenu = (event: MapLayerMouseEvent) => {
+      event.preventDefault();
+      const feature = event.features?.[0];
+      const name = getFeatureName(feature, currentRef.current.featureNameProp);
+      if (!name) return;
+      if (!isEligible(name) || isCorrectFeature(feature, currentRef.current.featureNameProp, currentRef.current.revealedName)) {
+        return;
+      }
+      currentRef.current.interaction.handleEntityMapClick(name.toUpperCase(), true);
+    };
+
+    const handleMouseMove = (event: MapLayerMouseEvent) => {
+      if (!isFinePointer()) return;
+      const feature = event.features?.[0];
+      const name = getFeatureName(feature, currentRef.current.featureNameProp);
+      if (!feature || !name || !isEligible(name)) {
+        clearHover();
+        return;
+      }
+
+      const id = typeof feature.id === 'number' ? feature.id : null;
+      if (hoveredIdRef.current !== id) {
+        if (hoveredIdRef.current !== null && mapReadyRef.current) {
+          map.setFeatureState({ source: 'countries', id: hoveredIdRef.current }, { hovered: false });
+        }
+        hoveredIdRef.current = id;
+        if (id !== null && mapReadyRef.current) {
+          map.setFeatureState({ source: 'countries', id }, { hovered: true });
+        }
+      }
+
+      map.getCanvas().style.cursor = 'pointer';
+      if (
+        currentRef.current.hideUnlistedTooltips &&
+        !currentRef.current.visibleNameSet.has(normalizeGlobeName(name))
+      ) {
+        setTooltip(null);
+        return;
+      }
+      const admin = feature.properties?.ADMIN;
+      const sub = typeof admin === 'string' && admin !== name ? ` (${admin})` : '';
+      setTooltip({
+        name,
+        sub,
+        x: event.point.x,
+        y: event.point.y,
+      });
+    };
+
+    map.on('click', 'countries-fill', handleClick);
+    map.on('contextmenu', 'countries-fill', handleContextMenu);
+    map.on('mousemove', 'countries-fill', handleMouseMove);
+    map.on('mouseleave', 'countries-fill', clearHover);
+    map.on('dragstart', clearHover);
+
+    let lastWidth = initWidth;
+    let lastHeight = initHeight;
+    let resizeTimer: number | undefined;
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              const { width, height } = entry.contentRect;
+              if (Math.abs(width - lastWidth) > 3 || Math.abs(height - lastHeight) > 3) {
+                const crossedBreakpoint = (lastWidth >= 768) !== (width >= 768);
+                lastWidth = width;
+                lastHeight = height;
+                window.clearTimeout(resizeTimer);
+                resizeTimer = window.setTimeout(() => {
+                  map.resize();
+                  const { zoom: nextZoom, minZoom: nextMinZoom } = computeZoomRange(
+                    width,
+                    height,
+                    currentRef.current.initialLeafletZoom,
+                    currentRef.current.minLeafletZoom,
+                  );
+                  map.setMinZoom(nextMinZoom);
+                  if (crossedBreakpoint && map.getZoom() < 4.4) {
+                    map.setZoom(nextZoom);
+                  }
+                }, 80);
+              }
+            }
+          })
+        : null;
+    observer?.observe(container);
+
+    return () => {
+      window.clearTimeout(resizeTimer);
+      if (animRafRef.current !== null) {
+        cancelAnimationFrame(animRafRef.current);
+        animRafRef.current = null;
+      }
+      prevPaintRef.current = new Map();
+      observer?.disconnect();
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      mapReadyRef.current = false;
+      hoveredIdRef.current = null;
+      mapRef.current = null;
+      map.remove();
+    };
+  }, [graticuleGeoJson, referenceLinesGeoJson]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    const src = map.getSource('countries') as GeoJSONSource | undefined;
+    if (src) {
+      src.setData(indexedGeoJson);
+      applyAllFeatureStates(map);
+    }
+  }, [indexedGeoJson]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    applyAllFeatureStates(map, true);
+  }, [
+    interaction.entityMarkings,
+    interaction.autoEntityMarkings,
+    interaction.showAutoMarkings,
+    revealedName,
+    eligibleNames,
+    featureNameProp,
+    useRegionStyle,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    if (map.getLayer('reference-lines')) {
+      map.setLayoutProperty('reference-lines', 'visibility', showReferenceLines ? 'visible' : 'none');
+    }
+  }, [showReferenceLines]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    const nextPalette = getGlobePalette(isDark);
+    if (map.getLayer('basemap-light-layer')) {
+      map.setLayoutProperty('basemap-light-layer', 'visibility', isDark ? 'none' : 'visible');
+    }
+    if (map.getLayer('basemap-dark-layer')) {
+      map.setLayoutProperty('basemap-dark-layer', 'visibility', isDark ? 'visible' : 'none');
+    }
+    if (map.getLayer('ocean-bg')) {
+      map.setPaintProperty('ocean-bg', 'background-color', nextPalette.ocean);
+    }
+    if (map.getLayer('graticule-lines')) {
+      map.setPaintProperty('graticule-lines', 'line-color', nextPalette.graticule);
+      map.setPaintProperty('graticule-lines', 'line-opacity', nextPalette.graticuleOpacity);
+    }
+    if (map.getLayer('reference-lines')) {
+      map.setPaintProperty('reference-lines', 'line-color', nextPalette.reference);
+      map.setPaintProperty('reference-lines', 'line-opacity', nextPalette.referenceOpacity);
+    }
+    if (map.getLayer('countries-hover-fill')) {
+      map.setPaintProperty('countries-hover-fill', 'fill-color', nextPalette.hoverFill);
+      map.setPaintProperty('countries-hover-fill', 'fill-opacity', [
+        'case',
+        ['boolean', ['feature-state', 'hovered'], false],
+        nextPalette.hoverFillOpacity,
+        0,
+      ]);
+    }
+    if (map.getLayer('countries-hover-line')) {
+      map.setPaintProperty('countries-hover-line', 'line-color', nextPalette.hoverStroke);
+    }
+    if (typeof map.setSky === 'function') {
+      map.setSky(nextPalette.sky as NonNullable<StyleSpecification['sky']>);
+    }
+    applyAllFeatureStates(map, false);
+  }, [isDark]);
+
+  const focusFeature = (targetName: string) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const feature = indexedGeoJson.features.find((item) =>
+      isCorrectFeature(item, currentRef.current.featureNameProp, targetName),
+    );
+    const bounds = featureFocusBounds(feature?.geometry);
+    if (!bounds) return;
+    map.fitBounds(bounds, {
+      padding: { top: 80, bottom: 130, left: 60, right: 60 },
+      maxZoom: 5.8,
+      duration: 850,
+    });
+  };
+
+  useEffect(() => {
+    if (resetNonce === lastResetNonceRef.current) return;
+    lastResetNonceRef.current = resetNonce;
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) return;
+    const { zoom: nextZoom } = computeZoomRange(
+      container.clientWidth || window.innerWidth,
+      container.clientHeight || window.innerHeight,
+      currentRef.current.initialLeafletZoom,
+      currentRef.current.minLeafletZoom,
+    );
+    map.easeTo({
+      center: currentRef.current.initialCenter,
+      zoom: nextZoom,
+      duration: 550,
+    });
+  }, [resetNonce]);
+
+  useEffect(() => {
+    if (focusCorrectNonce === lastFocusNonceRef.current) return;
+    lastFocusNonceRef.current = focusCorrectNonce;
+    if (revealedName) {
+      focusFeature(revealedName);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusCorrectNonce]);
+
+  useEffect(() => {
+    if (zoomInNonce === lastZoomInNonceRef.current) return;
+    lastZoomInNonceRef.current = zoomInNonce;
+    mapRef.current?.zoomIn({ duration: 240 });
+  }, [zoomInNonce]);
+
+  useEffect(() => {
+    if (zoomOutNonce === lastZoomOutNonceRef.current) return;
+    lastZoomOutNonceRef.current = zoomOutNonce;
+    mapRef.current?.zoomOut({ duration: 240 });
+  }, [zoomOutNonce]);
+
+  useEffect(() => {
+    if (interaction.isGameOver && revealedName) {
+      focusFeature(revealedName);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interaction.isGameOver, revealedName]);
+
+  return (
+    <div
+      className={`globe-map-surface relative h-full w-full max-w-full overflow-hidden${!isDark && isGlobeZoomedOut ? ' globe-light-shade' : ''}`}
+      style={{
+        background: palette.backdrop,
+      }}
+    >
+      <style>{`
+        .globe-map-surface.globe-light-shade .maplibregl-canvas {
+          filter: drop-shadow(0 18px 34px rgba(14, 38, 68, 0.34)) drop-shadow(0 5px 12px rgba(14, 38, 68, 0.22));
+        }
+      `}</style>
+      <GlobeBackdropArt isDark={isDark} visible={isGlobeZoomedOut} />
+      <div
+        ref={containerRef}
+        className="relative z-10 h-full w-full"
+        aria-label="Interactive 3D globe map. Zoom in to flatten into a regional map."
+      />
+      {tooltip && (
+        <div
+          className="pointer-events-none absolute z-[1060] whitespace-nowrap rounded-sm border border-[var(--map-control-border)] bg-[var(--map-control-bg)] px-2 py-1 text-xs text-[var(--map-control-strong-ink)] shadow-sm"
+          style={{
+            left: Math.min(tooltip.x + 12, (containerRef.current?.clientWidth || 300) - 160),
+            top: Math.max(tooltip.y - 32, 8),
+          }}
+        >
+          <strong>{tooltip.name}</strong>
+          {tooltip.sub}
+        </div>
+      )}
+    </div>
+  );
+}

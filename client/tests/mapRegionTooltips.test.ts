@@ -48,7 +48,11 @@ test('marked regions bind their fact as a transient map tooltip', async () => {
     const permanent = typeof options === 'object' && options !== null && 'permanent' in options
       ? options.permanent
       : undefined;
+    const sticky = typeof options === 'object' && options !== null && 'sticky' in options
+      ? options.sticky
+      : undefined;
     expect(permanent).toBe(false);
+    expect(sticky).toBe(true);
   } finally {
     if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
     else Reflect.deleteProperty(globalThis, 'document');

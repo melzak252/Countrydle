@@ -3,7 +3,7 @@ import { MapContainer, GeoJSON, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L, { type PathOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
-import { RotateCcw } from 'lucide-react';
+import { Home } from 'lucide-react';
 import { useMapData } from '../hooks/useMapData';
 import { useMapZoomSync } from '../hooks/useMapZoomSync';
 import MapLoading from './MapLoading';
@@ -266,7 +266,7 @@ export default function PowiatPlatesMap({
   const onEachFeature = useCallback(
     (feature: Feature, layer: L.Layer) => {
       layer.on({
-        mouseover: () => {
+        mouseover: (e: L.LeafletMouseEvent) => {
           const l = layer as FeatureLayer;
           if (activeHoverLayerRef.current && activeHoverLayerRef.current !== l) {
             const prev = activeHoverLayerRef.current;
@@ -281,7 +281,7 @@ export default function PowiatPlatesMap({
             fillOpacity: 0.9,
           });
           if (l.getTooltip()) {
-            l.openTooltip?.();
+            l.openTooltip?.(e.latlng);
           }
         },
         mouseout: () => {
@@ -345,7 +345,7 @@ export default function PowiatPlatesMap({
           aria-label="Reset map view"
           className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-app-border bg-app-surface/95 text-app-text shadow-md hover:border-app-accent hover:text-app-accent transition-colors cursor-pointer"
         >
-          <RotateCcw size={15} />
+          <Home size={15} aria-hidden="true" />
         </button>
       </div>
 

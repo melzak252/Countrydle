@@ -3,6 +3,7 @@ import L from 'leaflet';
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import { useMap } from 'react-leaflet';
 import { useMapData } from '../hooks/useMapData';
+import { wrapWorldFeatureCollection } from '../lib/mapProjection';
 
 interface ParchmentWorldBackdropProps {
   bounds?: L.LatLngBoundsExpression;
@@ -80,28 +81,6 @@ function clipFeatureCollection(data: FeatureCollection, bounds: L.LatLngBounds):
     if (clipped) {
       features.push({ ...feature, geometry: clipped });
     }
-  }
-  return { type: 'FeatureCollection', features };
-}
-
-function shiftGeometryLng(geom: Geometry, offsetLng: number): Geometry {
-  const shiftRing = (ring: Position[]): Position[] => ring.map(([lng, lat]) => [lng + offsetLng, lat]);
-  if (geom.type === 'Polygon') {
-    return { type: 'Polygon', coordinates: geom.coordinates.map(shiftRing) };
-  }
-  if (geom.type === 'MultiPolygon') {
-    return { type: 'MultiPolygon', coordinates: geom.coordinates.map((poly) => poly.map(shiftRing)) };
-  }
-  return geom;
-}
-
-function wrapWorldFeatureCollection(data: FeatureCollection): FeatureCollection {
-  const features: Feature[] = [...data.features];
-  for (const feature of data.features) {
-    if (!feature.geometry) continue;
-    // Mirror eastern-hemisphere landmasses (-360°) to the left of Alaska and western (+360°) to the right.
-    features.push({ ...feature, geometry: shiftGeometryLng(feature.geometry, -360) });
-    features.push({ ...feature, geometry: shiftGeometryLng(feature.geometry, 360) });
   }
   return { type: 'FeatureCollection', features };
 }

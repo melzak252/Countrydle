@@ -201,14 +201,14 @@ export default function USStatesGamePage() {
       <div className={`pointer-events-none ${
         isChatOpen
           ? 'game-notebook-layer absolute inset-0 z-[1100] md:absolute md:inset-0 md:z-[1000]'
-          : 'absolute inset-x-0 bottom-0 z-[995] w-full bg-app-surface pb-[max(calc(env(safe-area-inset-bottom)+0.25rem),0.75rem)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1000] md:w-fit md:max-w-[calc(100vw-2rem)] md:bg-transparent md:pb-0'
+          : 'absolute inset-x-0 bottom-0 z-[995] w-full bg-app-surface/70 backdrop-blur-sm pb-[max(calc(env(safe-area-inset-bottom)+0.25rem),0.75rem)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1000] md:w-fit md:max-w-[calc(100vw-2rem)] md:bg-transparent md:backdrop-blur-none md:pb-0'
       }`}>
         {!isChatOpen ? (
-          <div className="pointer-events-auto flex w-full gap-2 border-t border-app-border/15 bg-app-surface-raised p-1 shadow-sm md:block md:w-auto md:border md:border-app-border/20 md:bg-app-surface-raised md:p-0">
-            <button type="button" onClick={() => { setUserSelectedTab('question'); setIsChatOpen(true); }} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted md:hidden">
+          <div className="pointer-events-auto flex w-full gap-2 border-t border-app-border/15 bg-app-surface-raised/75 p-1 shadow-sm md:block md:w-auto md:border md:border-app-border/20 md:bg-app-surface-raised md:p-0">
+            <button type="button" onClick={() => { setUserSelectedTab('question'); setIsChatOpen(true); }} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface/80 px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted/90 md:hidden">
               {'Ask'} <span className="text-app-text-muted">{gameState.remaining_questions}/8</span>
             </button>
-            <button type="button" onClick={() => { setUserSelectedTab('guess'); setIsChatOpen(true); }} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted md:hidden">
+            <button type="button" onClick={() => { setUserSelectedTab('guess'); setIsChatOpen(true); }} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface/80 px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted/90 md:hidden">
               {'Guess'} <span className="text-app-accent">{gameState.remaining_guesses}/3</span>
             </button>
             <button type="button" onClick={() => setIsChatOpen(true)} className="hidden min-h-11 items-center gap-2 rounded-sm border border-app-border/20 bg-app-surface-raised px-3 py-1.5 font-mono text-xs text-app-text md:flex" aria-label={'Open notebook'}>
@@ -221,10 +221,10 @@ export default function USStatesGamePage() {
             </button>
           </div>
         ) : (
-          <div onWheel={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="pointer-events-auto absolute inset-0 flex h-full flex-col overflow-hidden bg-app-surface-raised shadow-sm md:inset-x-auto md:inset-y-auto md:left-4 md:bottom-4 md:h-[68vh] md:max-h-[72vh] md:w-[28rem] md:rounded-sm md:border md:border-app-border/20 md:bg-app-surface md:pb-0">
+          <div onWheel={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="pointer-events-auto absolute inset-0 flex h-full flex-col overflow-hidden bg-app-surface-raised/70 backdrop-blur-[2px] shadow-sm md:inset-x-auto md:inset-y-auto md:left-4 md:bottom-4 md:h-[68vh] md:max-h-[72vh] md:w-[28rem] md:rounded-sm md:border md:border-app-border/20 md:bg-app-surface md:backdrop-blur-none md:pb-0">
 
             {/* Notebook Tabbed Header */}
-            <div className="flex items-center justify-between border-b border-app-border/15 bg-app-surface-raised px-2 py-1 shrink-0 md:px-4 md:py-3 md:bg-app-surface">
+            <div className="flex items-center justify-between border-b border-app-border/15 bg-app-surface-raised/80 px-2 py-1 shrink-0 md:px-4 md:py-3 md:bg-app-surface">
               <div role="group" aria-label={'Choose question or guess'} className="flex items-center gap-1">
                 <button
                   type="button"
@@ -273,7 +273,7 @@ export default function USStatesGamePage() {
             {activeChatTab === 'guesses' && (
               <div ref={guessesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2 text-xs custom-scrollbar overscroll-contain">
                 {guesses.length === 0 ? (
-                  <div className="py-7 text-center text-app-text-secondary space-y-1 border border-dashed border-app-border/25 rounded-sm bg-app-surface-muted p-4">
+                  <div className="py-7 text-center text-app-text-secondary space-y-1 border border-dashed border-app-border/25 rounded-sm bg-app-surface-muted/70 md:bg-app-surface-muted p-4">
                     <Compass size={20} className="mx-auto text-app-text-muted" />
                     <p className="font-mono text-xs text-app-text">No attempts logged</p>
                     <p className="text-xs text-app-text-secondary">
@@ -291,7 +291,7 @@ export default function USStatesGamePage() {
                           <span>#{String(index + 1).padStart(2, '0')} · Location Attempt</span>
                         </div>
                         <div
-                          className={`flex items-center justify-between gap-3 border-l-2 bg-app-surface-muted px-3 py-2 rounded-r-sm transition-colors ${
+                          className={`flex items-center justify-between gap-3 border-l-2 bg-app-surface-muted/80 md:bg-app-surface-muted px-3 py-2 rounded-r-sm transition-colors ${
                             g.answer
                               ? 'border-l-app-accent bg-app-accent/10'
                               : 'border-l-rose-500/60'
@@ -363,7 +363,7 @@ export default function USStatesGamePage() {
                 )}
               </GameActionComposer>
             ) : (
-              <div className="flex items-center justify-between gap-3 border-t border-app-border/15 bg-app-surface-raised px-4 py-3">
+              <div className="flex items-center justify-between gap-3 border-t border-app-border/15 bg-app-surface-raised/80 backdrop-blur-[2px] md:bg-app-surface-raised md:backdrop-blur-none px-4 py-3">
                 <div className="flex items-center gap-3">
                   <Trophy size={16} className="text-amber-700" />
                   <span className="font-mono text-xs font-semibold text-app-text">

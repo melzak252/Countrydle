@@ -25,17 +25,19 @@ interface PlayerQuestionBubbleProps {
 
 function PlayerQuestionBubble({ question, copyLabel, onCopy }: PlayerQuestionBubbleProps) {
   return (
-    <div className="inline-flex max-w-full items-start gap-2 rounded-sm border border-app-accent/20 bg-app-accent/10 px-3.5 py-2 text-sm leading-relaxed text-app-text [overflow-wrap:anywhere]">
-      <span className="min-w-0 flex-1 select-text">{question}</span>
-      <button
-        type="button"
-        aria-label={copyLabel}
-        title={copyLabel}
-        onClick={() => void onCopy(question)}
-        className="my-[-0.5rem] mr-[-0.5rem] flex h-11 w-11 shrink-0 items-center justify-center rounded-sm p-1 text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text"
-      >
-        <Copy size={14} aria-hidden="true" />
-      </button>
+    <div className="inline-flex max-w-full overflow-hidden rounded-sm border border-app-accent/25 bg-app-surface-raised/95 shadow-sm md:bg-app-surface">
+      <div className="inline-flex max-w-full items-start gap-2 bg-app-accent/10 px-3.5 py-2 text-sm leading-relaxed text-app-text [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-1 select-text">{question}</span>
+        <button
+          type="button"
+          aria-label={copyLabel}
+          title={copyLabel}
+          onClick={() => void onCopy(question)}
+          className="my-[-0.5rem] mr-[-0.5rem] flex h-11 w-11 shrink-0 items-center justify-center rounded-sm p-1 text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text"
+        >
+          <Copy size={14} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

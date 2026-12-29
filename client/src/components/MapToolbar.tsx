@@ -1,5 +1,5 @@
 
-import { Bot, Eraser, RotateCcw } from 'lucide-react';
+import { Bot, Eraser, Home } from 'lucide-react';
 import type { MapMarkerColor } from '../stores/gameStore';
 import { MAP_THEME } from '../lib/mapTheme';
 
@@ -97,7 +97,7 @@ export default function MapToolbar({
           title={'Reset view'}
           aria-label={'Reset view'}
         >
-          <RotateCcw size={16} />
+          <Home size={16} aria-hidden="true" />
         </button>
       )}
       <button
