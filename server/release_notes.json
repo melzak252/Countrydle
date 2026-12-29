@@ -1,5 +1,5 @@
 {
-  "version": "2.9.3",
-  "title": "Cartographic Email Templates & HTML Delivery Fix",
-  "body": "- Redesigned account verification and Google sign-in emails (plus the email-verified confirmation page) to match Countrydle's Cartographer's Atlas theme with dark-mode support and concise copy.\n- Highlighted the security warning in Google sign-in alerts with direct contact guidance.\n- Fixed multipart/alternative MIME part ordering so Gmail and other clients render the full HTML email instead of falling back to plain text."
+  "version": "2.10.0",
+  "title": "Email Verification, Disposable Domain Guard & Atlas Emails",
+  "body": "- Enforced email verification on new signups and password logins, with a rate-limited verification resend flow on the login and registration screens.\n- Blocked common disposable and throwaway email domains on signup and email updates.\n- Added an in-app email replacement and verification prompt for legacy accounts using flagged temporary domains.\n- Redesigned account verification and Google sign-in emails (plus the email-verified confirmation page) to match Countrydle's Cartographer's Atlas theme with dark-mode support and highlighted security alerts.\n- Fixed multipart/alternative MIME part ordering so Gmail and other clients render full HTML emails instead of plain text.\n- Fixed the email confirmation page handler under Starlette 1.0+ so /verify-email renders cleanly."
 }
