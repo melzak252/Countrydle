@@ -136,7 +136,15 @@ async def submit_guess(
         )
 
     try:
-        record, categories, is_game_over, won, points, flag_clue_used = evaluate_turn(
+        (
+            record,
+            categories,
+            is_game_over,
+            won,
+            points,
+            flag_clue_used,
+            candidate_countries,
+        ) = evaluate_turn(
             index,
             payload.target_id,
             body.previous_guesses,
@@ -177,6 +185,7 @@ async def submit_guess(
         record=record,
         categories=categories,
         flag_clue_used=flag_clue_used,
+        candidate_countries=candidate_countries,
         target_country=target_country,
     )
 
@@ -244,5 +253,6 @@ async def give_up(
         ),
         categories=ordered_slots,
         flag_clue_used=flag_used,
+        candidate_countries=[],
         target_country=dossier,
     )

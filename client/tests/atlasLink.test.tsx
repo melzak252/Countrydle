@@ -27,18 +27,34 @@ const mockSession: AtlasLinkSessionResponse = {
 };
 
 let lastGuessPayload: unknown = null;
+let lastMapInteraction: {
+  autoEntityMarkings?: Record<string, string>;
+  showAutoMarkings?: boolean;
+} | null = null;
 
 mock.module('../src/components/MapBox', () => ({
-  ControlledMapBox: ({ onCountryClick }: { onCountryClick?: (name: string) => void }) => (
-    <div data-testid="mock-map">
-      <button type="button" onClick={() => onCountryClick?.('France')}>
-        Click France
-      </button>
-      <button type="button" onClick={() => onCountryClick?.('Spain')}>
-        Click Spain
-      </button>
-    </div>
-  ),
+  ControlledMapBox: ({
+    onCountryClick,
+    interaction,
+  }: {
+    onCountryClick?: (name: string) => void;
+    interaction?: {
+      autoEntityMarkings?: Record<string, string>;
+      showAutoMarkings?: boolean;
+    };
+  }) => {
+    lastMapInteraction = interaction ?? null;
+    return (
+      <div data-testid="mock-map">
+        <button type="button" onClick={() => onCountryClick?.('France')}>
+          Click France
+        </button>
+        <button type="button" onClick={() => onCountryClick?.('Spain')}>
+          Click Spain
+        </button>
+      </div>
+    );
+  },
 }));
 
 mock.module('../src/services/api', () => ({
@@ -73,6 +89,8 @@ mock.module('../src/services/api', () => ({
               shared_count: 8,
               rarity: 'border',
               is_dry_fallback: false,
+              short_label: 'Borders France',
+              matching_countries: ['Spain', 'Italy'],
             },
           },
           categories: mockSession.categories.map((slot) =>
@@ -80,6 +98,7 @@ mock.module('../src/services/api', () => ({
               ? { ...slot, clues: ['Borders France'], rarity: 'border' }
               : slot,
           ),
+          candidate_countries: ['Spain', 'Italy'],
           target_country: null,
         };
       }
@@ -104,6 +123,7 @@ mock.module('../src/services/api', () => ({
             ? { ...slot, clues: ['Borders France'], rarity: 'border' }
             : slot,
         ),
+        candidate_countries: [],
         target_country: {
           id: 1,
           name: 'Spain',
@@ -196,6 +216,31 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('1/10');
       expect(container.querySelectorAll('[data-category-slot]').length).toBe(1);
       expect(container.textContent).toContain('Borders France!');
+      expect(container.textContent).toContain('New');
+      expect(lastMapInteraction?.showAutoMarkings).toBe(true);
+      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBe('orange');
+      expect(lastMapInteraction?.autoEntityMarkings?.ITALY).toBe('orange');
+
+      // Toggle orange highlight off and back on
+      const toggleOffBtn = container.querySelector(
+        'button[aria-label="Hide orange matching countries"]',
+      ) as HTMLButtonElement;
+      expect(toggleOffBtn).toBeTruthy();
+      await act(async () => {
+        toggleOffBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.showAutoMarkings).toBe(false);
+
+      const toggleOnBtn = container.querySelector(
+        'button[aria-label="Show orange matching countries"]',
+      ) as HTMLButtonElement;
+      expect(toggleOnBtn).toBeTruthy();
+      await act(async () => {
+        toggleOnBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.showAutoMarkings).toBe(true);
 
       const historyBtn = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent?.includes('History (1)'),

@@ -31,6 +31,8 @@ class AtlasLinkClue(BaseModel):
     shared_count: Optional[int] = None
     rarity: AtlasLinkRarity
     is_dry_fallback: bool = False
+    short_label: str = ""
+    matching_countries: list[str] = Field(default_factory=list)
 
 
 class AtlasLinkCategorySlot(BaseModel):
@@ -90,6 +92,7 @@ class AtlasLinkGuessResponse(BaseModel):
     record: AtlasLinkGuessRecord
     categories: list[AtlasLinkCategorySlot]
     flag_clue_used: bool
+    candidate_countries: list[str] = Field(default_factory=list)
     target_country: Optional[AtlasLinkTargetCountry] = None
 
 

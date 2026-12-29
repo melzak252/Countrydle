@@ -25,6 +25,8 @@ export interface AtlasLinkClue {
   shared_count: number | null;
   rarity: AtlasLinkRarity;
   is_dry_fallback: boolean;
+  short_label?: string;
+  matching_countries?: string[];
 }
 
 export interface AtlasLinkCategorySlot {
@@ -77,5 +79,6 @@ export interface AtlasLinkGuessResponse {
   record: AtlasLinkGuessRecord;
   categories: AtlasLinkCategorySlot[];
   flag_clue_used: boolean;
+  candidate_countries?: string[];
   target_country: AtlasLinkTargetCountry | null;
 }

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ControlledMapBox } from '../components/MapBox';
 import { useDailyDate } from '../hooks/useDailyClock';
+import { normalizeAutoKey } from '../lib/mapMarkings';
 import { atlasLinkService } from '../services/api';
 import type { MapMarkerColor } from '../stores/gameStore';
 import type {
@@ -36,6 +37,7 @@ interface StoredDailyState {
   records: AtlasLinkGuessRecord[];
   categories: AtlasLinkCategorySlot[];
   flagClueUsed: boolean;
+  candidateCountries?: string[];
   isGameOver: boolean;
   won: boolean;
   points: number;
@@ -74,13 +76,15 @@ function normalizeLookup(value: string): string {
     .toLowerCase();
 }
 
+const HIGHLIGHT_STORAGE_KEY = 'atlas_link_highlight_matches';
+
 function heatToMarkerColor(heat: AtlasLinkHeat): MapMarkerColor {
   switch (heat) {
     case 'win':
     case 'border':
       return 'green';
     case 'rare':
-      return 'orange';
+      return 'yellow';
     case 'medium':
     case 'broad':
       return 'blue';
@@ -158,6 +162,15 @@ export default function AtlasLinkPage() {
   const [records, setRecords] = useState<AtlasLinkGuessRecord[]>([]);
   const [categories, setCategories] = useState<AtlasLinkCategorySlot[]>(DEFAULT_CATEGORIES);
   const [flagClueUsed, setFlagClueUsed] = useState(false);
+  const [candidateCountries, setCandidateCountries] = useState<string[]>([]);
+  const [showMatchingHighlight, setShowMatchingHighlight] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(HIGHLIGHT_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [pinnedClueKey, setPinnedClueKey] = useState<string | null>(null);
   const [isGameOver, setIsGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [points, setPoints] = useState(0);
@@ -173,6 +186,19 @@ export default function AtlasLinkPage() {
   const startedAtRef = useRef<number>(Date.now());
   const dockRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLDivElement>(null);
+  const ribbonScrollRef = useRef<HTMLDivElement>(null);
+
+  const toggleMatchingHighlight = useCallback(() => {
+    setShowMatchingHighlight((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(HIGHLIGHT_STORAGE_KEY, next ? 'true' : 'false');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const loadSession = useCallback(async (nextMode: AtlasLinkMode, forceFresh = false) => {
     setLoading(true);
@@ -181,6 +207,7 @@ export default function AtlasLinkPage() {
     setSearchOpen(false);
     setIsHistoryOpen(false);
     setIsResultDismissed(false);
+    setPinnedClueKey(null);
     try {
       const session = await atlasLinkService.getSession(nextMode);
       setMode(nextMode);
@@ -197,6 +224,7 @@ export default function AtlasLinkPage() {
           setRecords(saved.records);
           setCategories(saved.categories.length ? saved.categories : session.categories);
           setFlagClueUsed(Boolean(saved.flagClueUsed));
+          setCandidateCountries(Array.isArray(saved.candidateCountries) ? saved.candidateCountries : []);
           setIsGameOver(Boolean(saved.isGameOver));
           setWon(Boolean(saved.won));
           setPoints(saved.points || 0);
@@ -209,6 +237,7 @@ export default function AtlasLinkPage() {
       setRecords([]);
       setCategories(session.categories);
       setFlagClueUsed(false);
+      setCandidateCountries([]);
       setIsGameOver(false);
       setWon(false);
       setPoints(0);
@@ -252,6 +281,7 @@ export default function AtlasLinkPage() {
         records,
         categories,
         flagClueUsed,
+        candidateCountries,
         isGameOver,
         won,
         points,
@@ -261,6 +291,7 @@ export default function AtlasLinkPage() {
       });
     },
     [
+      candidateCountries,
       categories,
       flagClueUsed,
       isGameOver,
@@ -307,9 +338,14 @@ export default function AtlasLinkPage() {
           elapsed_seconds: elapsedSeconds,
         });
         const nextRecords = [...records, response.record];
+        const nextCandidates = Array.isArray(response.candidate_countries)
+          ? response.candidate_countries
+          : [];
         setRecords(nextRecords);
         setCategories(response.categories);
         setFlagClueUsed(response.flag_clue_used);
+        setCandidateCountries(nextCandidates);
+        setPinnedClueKey(null);
         setIsGameOver(response.is_game_over);
         setWon(response.won);
         setPoints(response.points);
@@ -323,6 +359,7 @@ export default function AtlasLinkPage() {
           records: nextRecords,
           categories: response.categories,
           flagClueUsed: response.flag_clue_used,
+          candidateCountries: nextCandidates,
           isGameOver: response.is_game_over,
           won: response.won,
           points: response.points,
@@ -361,6 +398,8 @@ export default function AtlasLinkPage() {
       });
       setCategories(response.categories);
       setFlagClueUsed(response.flag_clue_used);
+      setCandidateCountries([]);
+      setPinnedClueKey(null);
       setIsGameOver(true);
       setWon(false);
       setPoints(0);
@@ -371,6 +410,7 @@ export default function AtlasLinkPage() {
       persistDaily({
         categories: response.categories,
         flagClueUsed: response.flag_clue_used,
+        candidateCountries: [],
         isGameOver: true,
         won: false,
         points: 0,
@@ -443,16 +483,50 @@ export default function AtlasLinkPage() {
     return markings;
   }, [records]);
 
+  const clueMatchesByKey = useMemo(() => {
+    const map = new Map<string, { countries: string[]; clickNumber: number }>();
+    for (const rec of records) {
+      if (rec.correct || !rec.clue || rec.clue.is_dry_fallback) continue;
+      const shortLabel = rec.clue.short_label;
+      const matches = rec.clue.matching_countries;
+      if (!shortLabel || !Array.isArray(matches) || matches.length === 0) continue;
+      map.set(`${rec.clue.category}:${shortLabel}`, {
+        countries: matches,
+        clickNumber: rec.click_number,
+      });
+    }
+    return map;
+  }, [records]);
+
+  const activeOrangeCountries = useMemo(() => {
+    const source =
+      pinnedClueKey && clueMatchesByKey.has(pinnedClueKey)
+        ? clueMatchesByKey.get(pinnedClueKey)!.countries
+        : candidateCountries;
+    return source.filter((name) => !guessedNormalized.has(normalizeLookup(name)));
+  }, [candidateCountries, clueMatchesByKey, guessedNormalized, pinnedClueKey]);
+
+  const autoEntityMarkings = useMemo(() => {
+    const markings: Record<string, MapMarkerColor> = {};
+    for (const name of activeOrangeCountries) {
+      markings[normalizeAutoKey(name)] = 'orange';
+    }
+    return markings;
+  }, [activeOrangeCountries]);
+
   const mapInteraction = useMemo(
     () => ({
       entityMarkings,
+      autoEntityMarkings,
+      showAutoMarkings: showMatchingHighlight && !isGameOver,
+      onToggleAutoMarkings: toggleMatchingHighlight,
       activeMarkerColor: 'blue' as MapMarkerColor,
       setActiveMarkerColor: () => {},
       handleEntityMapClick: () => {},
       clearMapMarkings: () => {},
       isGameOver,
     }),
-    [entityMarkings, isGameOver],
+    [autoEntityMarkings, entityMarkings, isGameOver, showMatchingHighlight, toggleMatchingHighlight],
   );
 
   const eligibleMapCountries = useMemo(
@@ -470,14 +544,46 @@ export default function AtlasLinkPage() {
     [countries],
   );
 
-  const discoveredSlots = useMemo(
-    () => categories.filter((slot) => slot.clues.length > 0),
-    [categories],
-  );
-  const hasDiscovered = discoveredSlots.length > 0;
   const latestRecord = records.length > 0 ? records[records.length - 1] : null;
+  const newestCategory =
+    latestRecord && !latestRecord.correct && latestRecord.clue && !latestRecord.clue.is_dry_fallback
+      ? latestRecord.clue.category
+      : null;
+  const newestShortLabel = useMemo(() => {
+    if (!newestCategory || !latestRecord?.clue) return '';
+    if (latestRecord.clue.short_label) return latestRecord.clue.short_label;
+    const slot = categories.find((c) => c.id === newestCategory);
+    return slot && slot.clues.length > 0 ? slot.clues[slot.clues.length - 1] : '';
+  }, [categories, latestRecord, newestCategory]);
+
+  const lastClickByCategory = useMemo(() => {
+    const map = new Map<AtlasLinkCategory, number>();
+    for (const rec of records) {
+      if (rec.correct || !rec.clue || rec.clue.is_dry_fallback) continue;
+      map.set(rec.clue.category, rec.click_number);
+    }
+    return map;
+  }, [records]);
+
+  const discoveredSlots = useMemo(() => {
+    const nonEmpty = categories.filter((slot) => slot.clues.length > 0);
+    return [...nonEmpty].sort((a, b) => {
+      const aClick = lastClickByCategory.get(a.id) ?? -1;
+      const bClick = lastClickByCategory.get(b.id) ?? -1;
+      if (aClick !== bClick) return bClick - aClick;
+      return 0;
+    });
+  }, [categories, lastClickByCategory]);
+
+  const hasDiscovered = discoveredSlots.length > 0;
   const clicksUsed = records.length;
   const showResultModal = isGameOver && Boolean(targetCountry) && !isResultDismissed;
+
+  useEffect(() => {
+    if (ribbonScrollRef.current && records.length > 0) {
+      ribbonScrollRef.current.scrollLeft = 0;
+    }
+  }, [records.length]);
 
   return (
     <div className="relative flex-1 min-h-0 h-full w-full overflow-hidden bg-app-canvas font-sans select-none">
@@ -503,7 +609,7 @@ export default function AtlasLinkPage() {
         ref={helpRef}
         className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1150] flex justify-center md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:-translate-x-1/2"
       >
-        <div className="relative pointer-events-auto flex h-10 w-full items-stretch divide-x divide-app-border/15 border-b border-app-border/20 bg-app-surface/92 text-xs text-app-text shadow-sm backdrop-blur-md md:h-9 md:w-auto md:rounded-sm md:border md:border-app-border/25">
+        <div className="relative pointer-events-auto flex h-10 w-full items-stretch divide-x divide-app-border/15 border-b border-app-border/20 bg-app-surface/95 text-xs text-app-text shadow-sm backdrop-blur-md md:h-9 md:w-auto md:rounded-sm md:border md:border-app-border/25">
           {/* Daily / Endless */}
           <div role="group" aria-label="Game mode" className="flex items-stretch">
             <button
@@ -539,6 +645,45 @@ export default function AtlasLinkPage() {
             <span className="text-[11px] font-normal text-app-text-muted">/{maxClicks}</span>
           </div>
 
+          {/* Orange matching-countries highlight toggle */}
+          {!isGameOver && (
+            <button
+              type="button"
+              onClick={toggleMatchingHighlight}
+              aria-pressed={showMatchingHighlight}
+              aria-label={
+                showMatchingHighlight
+                  ? 'Hide orange matching countries'
+                  : 'Show orange matching countries'
+              }
+              title={
+                showMatchingHighlight
+                  ? 'Matching countries highlighted in orange (click to turn off)'
+                  : 'Turn on orange highlight for matching countries'
+              }
+              className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                showMatchingHighlight
+                  ? 'bg-[#d96b43]/15 text-[#9c3e20] dark:bg-[#d96b43]/25 dark:text-[#f29c79] hover:bg-[#d96b43]/25'
+                  : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 shrink-0 rounded-full transition-colors ${
+                  showMatchingHighlight
+                    ? 'bg-[#d96b43]'
+                    : 'border border-app-text-muted/60 bg-transparent'
+                }`}
+              />
+              <span className="hidden sm:inline">Highlight</span>
+              {showMatchingHighlight && activeOrangeCountries.length > 0 && (
+                <span className="font-mono text-[10px] font-semibold">
+                  {activeOrangeCountries.length}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Give up / New / Result */}
           {!isGameOver && !loading && (
             <button
@@ -566,7 +711,7 @@ export default function AtlasLinkPage() {
             <button
               type="button"
               onClick={() => setIsResultDismissed(false)}
-              className="flex items-center gap-1 bg-[#2a5942]/12 px-3 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-1 bg-[#2a5942]/15 px-3 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap"
             >
               <Trophy size={12} aria-hidden="true" />
               <span>Result</span>
@@ -623,35 +768,114 @@ export default function AtlasLinkPage() {
                   <span>Nothing in common (except obvious ones like the UN)</span>
                 </li>
               </ol>
+              <p className="mt-2.5 border-t border-app-border/15 pt-2 text-[11px] leading-relaxed text-app-text-secondary">
+                Orange shading highlights countries matching your clues. Toggle it in the top bar or click any clue chip to inspect that single trait.
+              </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* 3. Discovered Clues Ribbon (hidden when empty — zero blank boxes!) */}
+      {/* 3. Discovered Clues Ribbon (single clean horizontal row, newest leftmost) */}
       {hasDiscovered && (
         <section
           aria-label="Discovered clues"
-          className="pointer-events-none absolute inset-x-0 top-10 z-[1100] bg-app-canvas/85 px-2 py-1.5 backdrop-blur-sm md:top-14 md:left-1/2 md:right-auto md:max-w-[min(calc(100vw-2rem),900px)] md:-translate-x-1/2 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none"
+          className="pointer-events-none absolute inset-x-0 top-10 z-[1100] bg-app-canvas/85 px-2 py-1.5 backdrop-blur-sm md:top-14 md:left-1/2 md:right-auto md:w-fit md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none"
         >
-          <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:justify-center md:overflow-visible">
-            {discoveredSlots.map((slot) => (
-              <div
-                key={slot.id}
-                data-category-slot={slot.id}
-                className="flex shrink-0 items-center gap-1.5 rounded-sm border border-app-border/25 bg-app-surface/92 px-2.5 py-1 text-[11px] shadow-sm backdrop-blur-md"
-              >
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${rarityDotClass(slot.rarity)}`}
-                  aria-hidden="true"
-                />
-                <span className="text-app-text-muted">{SHORT_CATEGORY_LABEL[slot.id]}</span>
-                <span className="font-semibold text-app-text">{slot.clues.join(', ')}</span>
-                {slot.id === 'flag' && slot.locked && (
-                  <Lock size={9} className="text-app-text-muted" aria-label="Max 1 flag clue used" />
-                )}
-              </div>
-            ))}
+          <div
+            ref={ribbonScrollRef}
+            className="pointer-events-auto flex flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {discoveredSlots.map((slot) => {
+              const isNewestCategory = newestCategory === slot.id;
+              const orderedClues = [...slot.clues].reverse();
+              return (
+                <div
+                  key={slot.id}
+                  data-category-slot={slot.id}
+                  data-newest={isNewestCategory ? 'true' : undefined}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-sm border bg-app-surface/95 px-2.5 py-1 text-[11px] shadow-sm backdrop-blur-md transition-colors ${
+                    isNewestCategory
+                      ? 'border-[#2a5942]/55 ring-1 ring-[#2a5942]/20 dark:border-[#6ebd92]/55 dark:ring-[#6ebd92]/20'
+                      : 'border-app-border/25'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${rarityDotClass(slot.rarity)}`}
+                    aria-hidden="true"
+                  />
+                  <span className="whitespace-nowrap text-app-text-muted">
+                    {SHORT_CATEGORY_LABEL[slot.id]}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {orderedClues.map((clueLabel, idx) => {
+                      const clueKey = `${slot.id}:${clueLabel}`;
+                      const isNewestClue =
+                        isNewestCategory && clueLabel === newestShortLabel;
+                      const isPinned = pinnedClueKey === clueKey;
+                      const hasFilterData = clueMatchesByKey.has(clueKey);
+                      return (
+                        <span key={clueKey} className="flex items-center gap-1">
+                          {idx > 0 && (
+                            <span className="text-app-text-muted/60" aria-hidden="true">
+                              ·
+                            </span>
+                          )}
+                          {hasFilterData ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPinnedClueKey((prev) =>
+                                  prev === clueKey ? null : clueKey,
+                                )
+                              }
+                              aria-pressed={isPinned}
+                              title={
+                                isPinned
+                                  ? 'Showing countries for this clue — click to show all combined'
+                                  : 'Click to highlight countries matching this clue in orange'
+                              }
+                              className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] px-1 py-0.5 font-semibold transition-colors cursor-pointer ${
+                                isPinned
+                                  ? 'bg-[#d96b43]/20 text-[#9c3e20] ring-1 ring-[#d96b43]/60 dark:bg-[#d96b43]/25 dark:text-[#f29c79]'
+                                  : isNewestClue
+                                    ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0] hover:bg-[#2a5942]/25'
+                                    : 'text-app-text hover:bg-app-surface-muted'
+                              }`}
+                            >
+                              <span>{clueLabel}</span>
+                              {isNewestClue && (
+                                <span className="rounded-[2px] bg-[#2a5942] px-1 py-[1px] font-mono text-[8px] font-bold uppercase tracking-wider text-white dark:bg-[#6ebd92] dark:text-[#0f2419]">
+                                  New
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <span
+                              className={`flex items-center gap-1 whitespace-nowrap font-semibold ${
+                                isNewestClue
+                                  ? 'rounded-[2px] bg-[#2a5942]/15 px-1 py-0.5 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                                  : 'text-app-text'
+                              }`}
+                            >
+                              <span>{clueLabel}</span>
+                              {isNewestClue && (
+                                <span className="rounded-[2px] bg-[#2a5942] px-1 py-[1px] font-mono text-[8px] font-bold uppercase tracking-wider text-white dark:bg-[#6ebd92] dark:text-[#0f2419]">
+                                  New
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {slot.id === 'flag' && slot.locked && (
+                    <Lock size={9} className="shrink-0 text-app-text-muted" aria-label="Max 1 flag clue used" />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -678,13 +902,13 @@ export default function AtlasLinkPage() {
         onPointerDown={(e) => e.stopPropagation()}
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[1120] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:absolute md:bottom-4 md:z-[1050] md:pb-0"
       >
-        <div className="pointer-events-auto relative w-full max-w-[460px] rounded-sm border border-app-border/25 bg-app-surface/94 shadow-lg backdrop-blur-md">
+        <div className="pointer-events-auto relative w-full max-w-[460px] rounded-sm border border-app-border/25 bg-app-surface/95 shadow-lg backdrop-blur-md">
           {/* History Popover (dropup, closed by default) */}
           {isHistoryOpen && records.length > 0 && (
             <div
               role="region"
               aria-label="Guess history"
-              className="absolute bottom-full left-0 right-0 z-[1250] mb-1.5 max-h-60 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface/98 shadow-xl backdrop-blur-md custom-scrollbar"
+              className="absolute bottom-full left-0 right-0 z-[1250] mb-1.5 max-h-60 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface/[0.98] shadow-xl backdrop-blur-md custom-scrollbar"
             >
               <div className="sticky top-0 flex items-center justify-between border-b border-app-border/15 bg-app-surface px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-app-text-muted">
                 <span>History ({records.length}/{maxClicks})</span>
@@ -731,7 +955,7 @@ export default function AtlasLinkPage() {
             <ul
               role="listbox"
               aria-label="Matching countries"
-              className="absolute bottom-full left-0 right-0 z-[1260] mb-1.5 max-h-56 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface/98 shadow-xl backdrop-blur-md"
+              className="absolute bottom-full left-0 right-0 z-[1260] mb-1.5 max-h-56 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface/[0.98] shadow-xl backdrop-blur-md"
             >
               {filteredCountries.map((country) => (
                 <li key={country.name} role="option" aria-selected={false}>

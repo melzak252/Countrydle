@@ -212,12 +212,14 @@ def test_dry_click_nothing_in_common_and_no_slot_pollution():
     if disjoint_no_flag is not None:
         g2, t2 = disjoint_no_flag
         g2_name = index.countries[g2].name
-        rec, cats, _over, _won, _pts, _uf = evaluate_turn(
+        rec, cats, _over, _won, _pts, _uf, cand = evaluate_turn(
             index, t2, [], g2_name, max_clicks=MAX_CLICKS
         )
         assert rec.clue is not None
         assert rec.clue.is_dry_fallback is True
         assert rec.clue.label == "Nothing in common (except obvious ones like the UN)"
+        assert rec.clue.matching_countries == []
+        assert cand == []
         assert all(len(slot.clues) == 0 for slot in cats)
 
         # Replay of that dry turn also leaves all slots empty
@@ -227,11 +229,13 @@ def test_dry_click_nothing_in_common_and_no_slot_pollution():
         # Exhaust Tier 3 with a single click and verify the second disjoint click does not add a geo pill
         assert guess_name
         # At least confirm evaluate_turn returns empty slots when flag_used is already set in _pick_clue_for_click
-        rec, cats, _over, _won, _pts, flag_after = evaluate_turn(
+        rec, cats, _over, _won, _pts, flag_after, cand = evaluate_turn(
             index, target_id, [], guess_name, max_clicks=MAX_CLICKS
         )
         assert rec.clue is not None
         if rec.clue.is_dry_fallback:
+            assert rec.clue.matching_countries == []
+            assert cand == []
             assert all(len(slot.clues) == 0 for slot in cats)
         else:
             assert flag_after is True
@@ -302,12 +306,17 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     wrong1 = index.resolve_country_id("Brazil")
     assert target is not None and wrong1 is not None
 
-    rec1, cats1, over1, won1, pts1, _ = evaluate_turn(
+    rec1, cats1, over1, won1, pts1, _, cand1 = evaluate_turn(
         index, target, [], "Brazil", max_clicks=MAX_CLICKS
     )
     assert rec1.click_number == 1
     assert rec1.correct is False
     assert rec1.clue is not None
+    assert rec1.clue.short_label
+    assert "Brazil" in rec1.clue.matching_countries
+    assert "Japan" in rec1.clue.matching_countries
+    assert "Japan" in cand1
+    assert "Brazil" not in cand1
     assert over1 is False
     assert won1 is False
     assert pts1 == 0
@@ -318,7 +327,7 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
         evaluate_turn(index, target, ["Brazil"], "Brazil", max_clicks=MAX_CLICKS)
 
     # Correct guess on click 2 awards 1100 - 2*100 = 900 pts
-    rec2, _cats2, over2, won2, pts2, _ = evaluate_turn(
+    rec2, _cats2, over2, won2, pts2, _, cand2 = evaluate_turn(
         index, target, ["Brazil"], "Japan", max_clicks=MAX_CLICKS
     )
     assert rec2.click_number == 2
@@ -327,6 +336,7 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert over2 is True
     assert won2 is True
     assert pts2 == 900
+    assert cand2 == []
 
     # Already-won game rejects further guesses
     with pytest.raises(ValueError, match="already won"):
@@ -338,7 +348,7 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
         for cid in index.eligible_ids
         if cid != target
     ][:10]
-    rec10, _cats10, over10, won10, pts10, _ = evaluate_turn(
+    rec10, _cats10, over10, won10, pts10, _, _cand10 = evaluate_turn(
         index, target, wrong_names[:9], wrong_names[9], max_clicks=MAX_CLICKS
     )
     assert rec10.click_number == 10

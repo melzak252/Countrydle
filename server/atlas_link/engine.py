@@ -729,6 +729,10 @@ def _pick_clue_for_click(
                 shared_count=len(border_members),
                 rarity="border",
                 is_dry_fallback=False,
+                short_label=f"Borders {guess.name}",
+                matching_countries=sorted(
+                    index.countries[cid].name for cid in border_members
+                ),
             )
             return (
                 clue,
@@ -777,6 +781,10 @@ def _pick_clue_for_click(
                 shared_count=global_size,
                 rarity=rarity,
                 is_dry_fallback=False,
+                short_label=feat.short_label,
+                matching_countries=sorted(
+                    index.countries[cid].name for cid in feat.member_ids
+                ),
             )
             return (
                 clue,
@@ -812,6 +820,8 @@ def _pick_clue_for_click(
         shared_count=None,
         rarity="fallback",
         is_dry_fallback=True,
+        short_label="",
+        matching_countries=[],
     )
     return (
         clue,
@@ -952,7 +962,15 @@ def evaluate_turn(
     previous_guesses: Sequence[str],
     new_guess: str,
     max_clicks: int = MAX_CLICKS,
-) -> tuple[AtlasLinkGuessRecord, list[AtlasLinkCategorySlot], bool, bool, int, bool]:
+) -> tuple[
+    AtlasLinkGuessRecord,
+    list[AtlasLinkCategorySlot],
+    bool,
+    bool,
+    int,
+    bool,
+    list[str],
+]:
     guess_id = index.resolve_country_id(new_guess)
     if guess_id is None:
         raise ValueError(f"Unknown country: {new_guess}")
@@ -981,21 +999,29 @@ def evaluate_turn(
             heat="win",
         )
         ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
-        return record, ordered_slots, True, True, points, flag_used
+        return record, ordered_slots, True, True, points, flag_used, []
 
     rem_unguessed.discard(guess_id)
-    clue, heat, short_label, _new_cp, _new_rem, _fk, used_flag_now = _pick_clue_for_click(
-        index,
-        guess_id,
-        target_id,
-        clue_pool,
-        rem_unguessed,
-        used_feats,
-        flag_used,
+    clue, heat, short_label, new_clue_pool, new_rem, _fk, used_flag_now = (
+        _pick_clue_for_click(
+            index,
+            guess_id,
+            target_id,
+            clue_pool,
+            rem_unguessed,
+            used_feats,
+            flag_used,
+        )
     )
     flag_used_after = flag_used or used_flag_now
     if not clue.is_dry_fallback and short_label:
         _apply_clue_to_slots(slots, clue, short_label)
+
+    candidate_countries = (
+        sorted(index.countries[cid].name for cid in new_rem)
+        if len(new_clue_pool) < len(index.eligible_ids)
+        else []
+    )
 
     record = AtlasLinkGuessRecord(
         click_number=click_number,
@@ -1007,4 +1033,12 @@ def evaluate_turn(
     )
     is_game_over = click_number >= max_clicks
     ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
-    return record, ordered_slots, is_game_over, False, 0, flag_used_after
+    return (
+        record,
+        ordered_slots,
+        is_game_over,
+        False,
+        0,
+        flag_used_after,
+        candidate_countries,
+    )
