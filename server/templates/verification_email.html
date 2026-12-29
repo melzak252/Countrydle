@@ -5,34 +5,99 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verify your Countrydle email</title>
 </head>
-<body style="margin: 0; padding: 24px; background-color: #f4f1e7; font-family: Arial, Helvetica, sans-serif; color: #1f2933;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+<body style="margin: 0; padding: 0; background-color: #f4f1e7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, Helvetica, sans-serif; color: #1f2933;">
+    <!-- Hidden inbox preheader text -->
+    <div style="display: none; font-size: 1px; color: #f4f1e7; line-height: 1px; max-height: 0; max-width: 0; opacity: 0; overflow: hidden;">
+        Confirm your email to activate your Countrydle account and save your daily streaks.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+    </div>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f4f1e7; padding: 32px 16px;">
         <tr>
             <td align="center">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #ffffff; border: 1px solid #dfd8c7; border-radius: 12px; overflow: hidden;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #ffffff; border: 1px solid #dfd8c7; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(31, 41, 51, 0.06);">
+                    <!-- Vintage-Atlas Forest Green Header -->
                     <tr>
-                        <td style="background-color: #2a5942; padding: 20px 28px; text-align: left;">
-                            <span style="font-size: 20px; font-weight: bold; color: #f4f1e7; letter-spacing: 0.3px;">Countrydle</span>
+                        <td style="background-color: #2a5942; border-bottom: 3px solid #c8963e; padding: 22px 28px;">
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                <tr>
+                                    <td valign="middle" style="padding-right: 12px;">
+                                        <img src="https://countrydle.online/android-chrome-192x192.png" width="38" height="38" alt="Countrydle" style="display: block; width: 38px; height: 38px; border-radius: 9px; background-color: #f4f1e7; border: 1px solid rgba(244, 241, 231, 0.35);">
+                                    </td>
+                                    <td valign="middle">
+                                        <div style="font-size: 20px; font-weight: 700; color: #f4f1e7; letter-spacing: 0.3px; line-height: 1.15;">Countrydle</div>
+                                        <div style="font-size: 10px; font-weight: 600; color: #d6e4dc; letter-spacing: 1.4px; text-transform: uppercase; line-height: 1.3; margin-top: 2px;">Daily Geography Games</div>
+                                    </td>
+                                </tr>
+                            </table>
                         </td>
                     </tr>
+
+                    <!-- Body -->
                     <tr>
-                        <td style="padding: 28px;">
-                            <h1 style="margin: 0 0 16px; font-size: 22px; line-height: 1.3; color: #1f2933;">Verify your Countrydle email</h1>
-                            <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #334155;">Hi {{ username }},</p>
-                            <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #334155;">Thanks for creating an account on Countrydle. Confirm your email address to activate your account and save your daily streaks.</p>
-                            <p style="margin: 0 0 24px; text-align: center;">
-                                <a href="{{ verification_url }}" style="display: inline-block; background-color: #2a5942; color: #ffffff; font-size: 15px; font-weight: bold; text-decoration: none; padding: 12px 26px; border-radius: 8px;">Verify Email Address</a>
+                        <td style="padding: 32px 28px 28px;">
+                            <!-- Pill Badge -->
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 16px;">
+                                <tr>
+                                    <td style="background-color: #ebf2ee; border: 1px solid #c9dcd1; border-radius: 999px; padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; color: #2a5942; text-transform: uppercase;">
+                                        Email Verification
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <h1 style="margin: 0 0 14px; font-size: 24px; font-weight: 700; line-height: 1.25; color: #1b2a24;">
+                                Verify your email address
+                            </h1>
+                            <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.65; color: #334155;">
+                                Hi {{ username }},
                             </p>
-                            <p style="margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #64748b;">Or copy and paste this link into your browser:</p>
-                            <p style="margin: 0 0 22px; font-size: 13px; line-height: 1.5; word-break: break-all;">
-                                <a href="{{ verification_url }}" style="color: #2a5942; text-decoration: underline;">{{ verification_url }}</a>
+                            <p style="margin: 0 0 26px; font-size: 15px; line-height: 1.65; color: #334155;">
+                                Thanks for joining Countrydle! Confirm your email address below to activate your account and save your daily streaks, leaderboard rankings, and stats across our 3D globe modes and map quizzes.
                             </p>
-                            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #64748b;">If you did not create a Countrydle account, you can safely ignore this email.</p>
+
+                            <!-- Primary CTA Button -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 26px;">
+                                <tr>
+                                    <td align="center">
+                                        <a href="{{ verification_url }}" style="display: inline-block; background-color: #2a5942; border: 1px solid #224835; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; padding: 13px 30px; border-radius: 9px; letter-spacing: 0.2px;">
+                                            Verify Email Address
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- Copy/Paste Fallback Box -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 22px; background-color: #faf8f2; border: 1px solid #e6dfd0; border-radius: 10px;">
+                                <tr>
+                                    <td style="padding: 14px 16px;">
+                                        <div style="font-size: 12px; font-weight: 600; color: #5c5342; margin-bottom: 6px;">
+                                            Button not working? Copy and paste this link into your browser:
+                                        </div>
+                                        <div style="font-size: 12px; line-height: 1.5; word-break: break-all;">
+                                            <a href="{{ verification_url }}" style="color: #2a5942; text-decoration: underline;">{{ verification_url }}</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #64748b;">
+                                If you did not create a Countrydle account, you can safely ignore this email &mdash; no action is needed.
+                            </p>
                         </td>
                     </tr>
+
+                    <!-- Footer -->
                     <tr>
-                        <td style="padding: 16px 28px; background-color: #faf8f2; border-top: 1px solid #ece6d8; font-size: 12px; color: #64748b; text-align: center;">
-                            Sent by <a href="https://countrydle.online" style="color: #2a5942; text-decoration: none; font-weight: bold;">Countrydle</a> &middot; Daily geography guessing games
+                        <td style="padding: 18px 28px; background-color: #faf8f2; border-top: 1px solid #ece6d8; text-align: center;">
+                            <div style="font-size: 12px; line-height: 1.6; color: #64748b;">
+                                Sent by <a href="https://countrydle.online" style="color: #2a5942; text-decoration: none; font-weight: 700;">Countrydle</a> &middot; Daily geography guessing games
+                            </div>
+                            <div style="font-size: 11px; line-height: 1.6; color: #8c8475; margin-top: 4px;">
+                                <a href="https://countrydle.online/explore" style="color: #6b6356; text-decoration: underline;">Explore Modes</a>
+                                &nbsp;&middot;&nbsp;
+                                <a href="https://countrydle.online/how-it-works" style="color: #6b6356; text-decoration: underline;">How It Works</a>
+                                &nbsp;&middot;&nbsp;
+                                <a href="https://countrydle.online/privacy" style="color: #6b6356; text-decoration: underline;">Privacy</a>
+                            </div>
                         </td>
                     </tr>
                 </table>

@@ -1,12 +1,18 @@
-New Google sign-in detected
+Countrydle - Welcome (Account Info)
+
+Your account was created via Google Sign-In.
 
 Hi {{ username }},
 
-Your Countrydle account was just created and signed into using Google. If this was you, no action is needed.
+You're all set! Your new Countrydle account is linked to your Google login so your progress stays synced wherever you play. If this was you, no action is needed.
 
-Open Countrydle: https://countrydle.online/
+- Daily Challenges: Ask yes/no questions across Countrydle, Continental modes, US Statedle, Polish counties, and map quizzes.
+- Streaks & Leaderboards: Track your win streaks, accuracy stats, and climb daily and monthly boards automatically.
+- Friend Duels: Create private rooms and race friends head-to-head on the same secret target.
 
-If this wasn't you, please review your account settings at https://countrydle.online/ and revoke third-party access in your Google Account security settings.
+Play Today's Challenge: https://countrydle.online/
 
-Countrydle
+If you did not authorize this sign-in, revoke third-party access in your Google Account security settings or visit https://countrydle.online/.
+
+Countrydle - Daily Geography Games
 https://countrydle.online
