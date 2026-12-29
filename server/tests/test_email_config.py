@@ -53,6 +53,23 @@ def test_email_overrides(monkeypatch):
     assert conf_noreply.MAIL_STARTTLS is True
 
 
+def test_email_server_defaults_by_domain(monkeypatch):
+    monkeypatch.setenv("EMAIL_USERNAME", "")
+    monkeypatch.setenv("EMAIL_PASSWORD", "dummy-password")
+    monkeypatch.delenv("EMAIL_SERVER", raising=False)
+    monkeypatch.delenv("EMAIL_PORT", raising=False)
+    monkeypatch.delenv("EMAIL_SSL_TLS", raising=False)
+    monkeypatch.delenv("EMAIL_STARTTLS", raising=False)
+
+    monkeypatch.setenv("NOREPLY_EMAIL", "no-reply@countrydle.online")
+    _, conf_countrydle = build_mail_configs()
+    assert conf_countrydle.MAIL_SERVER == "mail.tafeen.me"
+
+    monkeypatch.setenv("NOREPLY_EMAIL", "noreply@jmelzacki.com")
+    _, conf_other = build_mail_configs()
+    assert conf_other.MAIL_SERVER == "mail.privateemail.com"
+
+
 @pytest.mark.asyncio
 async def test_multipart_templates_render_cleanly(monkeypatch):
     monkeypatch.setenv("EMAIL_USERNAME", "")

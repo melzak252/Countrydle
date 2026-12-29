@@ -19,7 +19,12 @@ def build_mail_configs() -> tuple[ConnectionConfig, ConnectionConfig]:
     email_username = (os.getenv("EMAIL_USERNAME") or noreply_email).strip()
     noreply_email = noreply_email or email_username
     email_password = os.getenv("EMAIL_PASSWORD") or ""
-    email_server = (os.getenv("EMAIL_SERVER") or "mail.tafeen.me").strip()
+    default_server = (
+        "mail.tafeen.me"
+        if noreply_email.lower().endswith(("@countrydle.online", "@tafeen.me"))
+        else "mail.privateemail.com"
+    )
+    email_server = (os.getenv("EMAIL_SERVER") or default_server).strip()
     email_port = int(os.getenv("EMAIL_PORT") or "465")
     email_from_name = (os.getenv("EMAIL_FROM_NAME") or "Countrydle").strip()
     email_ssl_tls = _parse_bool_env("EMAIL_SSL_TLS", email_port == 465)
