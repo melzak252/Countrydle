@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GeoJSON, MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import L, { type PathOptions } from 'leaflet';
+import L, { type PathOptions, type PolylineOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
 import { Globe, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import type { MapQuizRoundAnswer, MapQuizScope } from '../types';
@@ -11,6 +11,7 @@ import { createMapRenderer } from '../lib/mapRenderer';
 import { trackMapZoom } from '../lib/mapView';
 import { bindRegionTooltip, restoreRegionTooltip } from '../lib/mapRegionTooltips';
 import { MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
+import { getMapPerfProfile } from '../lib/globeHelpers';
 import { EARTH_PAN_BOUNDS, WORLD_SHEET_BOUNDS } from '../lib/mapBounds';
 import { MAP_QUIZ_BY_SCOPE } from '../lib/mapQuizCatalog';
 import {
@@ -309,6 +310,7 @@ export default function MapQuizBoard({
   className,
 }: MapQuizBoardProps) {
   const config = getScopeConfig(scope);
+  const perf = useMemo(() => getMapPerfProfile(), []);
   const { data: geoJsonData, error: mapError, retry: retryMap } = useMapData(config.geojsonUrl);
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
@@ -319,12 +321,15 @@ export default function MapQuizBoard({
   );
   const [zoomInNonce, setZoomInNonce] = useState(0);
   const [zoomOutNonce, setZoomOutNonce] = useState(0);
-  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const [webglFailed, setWebglFailed] = useState(false);
+  const useWebGLMap = canToggleGlobe && !webglFailed;
+  const activeProjection: MapProjectionMode = useWebGLMap ? projectionMode : 'flat';
   const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
     setProjectionMode(mode);
     saveProjectionMode(mode);
   }, []);
   const handleWebGLError = useCallback(() => {
+    setWebglFailed(true);
     setProjectionMode('flat');
   }, []);
   const isDark = useThemeStore((state) => state.theme === 'dark');
@@ -404,7 +409,7 @@ export default function MapQuizBoard({
       highlightId?: number | null,
       currentBasemap: MapQuizBasemap = 'map',
       isDarkMode = false,
-    ): PathOptions => {
+    ): PolylineOptions => {
       const palette =
         currentBasemap === 'map'
           ? isDarkMode
@@ -419,39 +424,44 @@ export default function MapQuizBoard({
                 correct: MAP_THEME.countries.correct,
               };
 
+      const withSmooth = (style: PathOptions): PolylineOptions => ({
+        ...style,
+        smoothFactor: perf.leafletSmoothFactor,
+      });
+
       const entityId = Number(feature?.properties?.id);
-      if (!Number.isFinite(entityId)) return palette.available;
+      if (!Number.isFinite(entityId)) return withSmooth(palette.available);
 
       if (solvedSet !== undefined) {
         if (highlightId !== null && highlightId !== undefined && entityId === highlightId) {
-          return palette.correct;
+          return withSmooth(palette.correct);
         }
         if (solvedSet.has(entityId)) {
-          return palette.green;
+          return withSmooth(palette.green);
         }
         if (missedSet?.has(entityId)) {
-          return palette.red;
+          return withSmooth(palette.red);
         }
-        return palette.available;
+        return withSmooth(palette.available);
       }
 
       if (currentFeedback) {
         if (entityId === currentFeedback.targetId) {
-          return palette.correct;
+          return withSmooth(palette.correct);
         }
         if (!currentFeedback.correct && entityId === currentFeedback.clickedId) {
-          return palette.red;
+          return withSmooth(palette.red);
         }
       }
 
       const prevAnswer = currentAnswers.find((ans) => ans.target_id === entityId);
       if (prevAnswer) {
-        return prevAnswer.correct ? palette.green : palette.red;
+        return withSmooth(prevAnswer.correct ? palette.green : palette.red);
       }
 
-      return palette.available;
+      return withSmooth(palette.available);
     },
-    [],
+    [perf.leafletSmoothFactor],
   );
 
   const getStyle = useCallback(
@@ -689,7 +699,7 @@ export default function MapQuizBoard({
         }
       `}</style>
 
-      {activeProjection === 'globe' ? (
+      {useWebGLMap ? (
         <>
           <Suspense fallback={<MapLoading className="h-full w-full" error={false} onRetry={onRetryMap ?? retryMap} />}>
             <MapQuizGlobe
@@ -710,6 +720,7 @@ export default function MapQuizBoard({
               zoomOutNonce={zoomOutNonce}
               onSelectEntity={handleGlobeSelect}
               onWebGLError={handleWebGLError}
+              projectionMode={activeProjection}
             />
           </Suspense>
           <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-[600] flex flex-col overflow-hidden rounded border border-app-border/45 bg-app-surface/95 shadow-sm">
@@ -783,6 +794,9 @@ export default function MapQuizBoard({
             maxNativeZoom={18}
             maxZoom={18}
             opacity={isDark ? 0.98 : 0.96}
+            updateWhenZooming={false}
+            updateWhenIdle={perf.isTouch}
+            keepBuffer={perf.isTouch ? 1 : 2}
           />
         ) : basemap === 'satellite' ? (
           <TileLayer
@@ -791,6 +805,9 @@ export default function MapQuizBoard({
             maxNativeZoom={13}
             maxZoom={18}
             opacity={0.94}
+            updateWhenZooming={false}
+            updateWhenIdle={perf.isTouch}
+            keepBuffer={perf.isTouch ? 1 : 2}
           />
         ) : (
           <ParchmentWorldBackdrop />
