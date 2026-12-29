@@ -146,30 +146,28 @@ export default function HomePage() {
           One hidden country. 10 questions, 3 guesses.
         </p>
 
-        <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
+        <div className="mx-auto mt-7 grid max-w-2xl grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3">
           <Link
             to="/game"
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-app-accent px-7 py-3 text-sm font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:w-auto"
+            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm bg-app-accent px-5 py-3.5 text-[15px] font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px]"
           >
             <span>{playLabel}</span>
             <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
           </Link>
-          <div className="grid grid-cols-2 gap-2.5 sm:contents">
-            <Link
-              to="/friends"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-4 py-2.5 text-sm font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-12 sm:px-5 sm:py-3"
-            >
-              <Users size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
-              <span>Play with a friend</span>
-            </Link>
-            <Link
-              to="/contact"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface px-4 py-2.5 text-sm font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-12 sm:px-5 sm:py-3"
-            >
-              <MessageSquare size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
-              <span>Suggestions</span>
-            </Link>
-          </div>
+          <Link
+            to="/friends"
+            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-5 py-3.5 text-[15px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px]"
+          >
+            <Users size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
+            <span>Play with a friend</span>
+          </Link>
+          <Link
+            to="/contact"
+            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-5 py-3.5 text-[15px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px]"
+          >
+            <MessageSquare size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
+            <span>Suggestions</span>
+          </Link>
         </div>
 
         {progressNote && (
