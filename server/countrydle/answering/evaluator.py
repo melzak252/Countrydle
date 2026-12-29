@@ -31,6 +31,13 @@ from countrydle.answering.db import (
 )
 
 
+_VOCAB_QUERIES: dict[tuple[str, str], str] = {
+    ("country_flag_symbols", "symbol"): "SELECT DISTINCT symbol FROM country_flag_symbols",
+    ("country_flag_colors", "color"): "SELECT DISTINCT color FROM country_flag_colors",
+    ("country_cultural_groups", "group_name"): "SELECT DISTINCT group_name FROM country_cultural_groups",
+}
+
+
 def _known_normalized_values(
     conn: sqlite3.Connection,
     table: str,
@@ -38,11 +45,14 @@ def _known_normalized_values(
     list_cache: dict[tuple[int, str], list] | None = None,
 ) -> frozenset[str]:
     """Return the normalized vocabulary present in a local KB lookup table."""
+    query = _VOCAB_QUERIES.get((table, column))
+    if query is None:
+        raise ValueError(f"Unsupported vocabulary lookup: {table}.{column}")
     cache_key = (-1, f"__vocab__{table}_{column}")
     if list_cache is not None and cache_key in list_cache:
         return frozenset(list_cache[cache_key])
     try:
-        rows = conn.execute(f"SELECT DISTINCT {column} FROM {table}").fetchall()
+        rows = conn.execute(query).fetchall()
     except sqlite3.OperationalError as exc:
         if "no such table" in str(exc).lower():
             return frozenset()

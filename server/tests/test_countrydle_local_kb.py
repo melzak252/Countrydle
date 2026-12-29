@@ -1633,3 +1633,26 @@ def test_majority_hemisphere_routes_deterministically_to_fallback(monkeypatch):
         "Is it in the Northern Hemisphere?",
     ):
         assert local_planner._match_majority_hemisphere_fallback(non_majority_q) is None
+
+
+def test_known_normalized_values_allowlist():
+    import sqlite3
+    from countrydle.answering.evaluator import _known_normalized_values
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE country_flag_symbols (symbol TEXT)")
+    conn.execute("INSERT INTO country_flag_symbols (symbol) VALUES ('Star'), ('Crescent')")
+    conn.execute("CREATE TABLE country_flag_colors (color TEXT)")
+    conn.execute("INSERT INTO country_flag_colors (color) VALUES ('Red'), ('White')")
+    conn.execute("CREATE TABLE country_cultural_groups (group_name TEXT)")
+    conn.execute("INSERT INTO country_cultural_groups (group_name) VALUES ('Slavic')")
+
+    assert _known_normalized_values(conn, "country_flag_symbols", "symbol") == frozenset({"star", "crescent"})
+    assert _known_normalized_values(conn, "country_flag_colors", "color") == frozenset({"red", "white"})
+    assert _known_normalized_values(conn, "country_cultural_groups", "group_name") == frozenset({"slavic"})
+
+    with pytest.raises(ValueError, match="Unsupported vocabulary lookup"):
+        _known_normalized_values(conn, "sqlite_master", "name")
+    with pytest.raises(ValueError, match="Unsupported vocabulary lookup"):
+        _known_normalized_values(conn, "country_flag_colors", "symbol")
+

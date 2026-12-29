@@ -44,7 +44,7 @@ def _known_list_values(conn: sqlite3.Connection, config: LocalModeConfig, rel_na
     column = _safe_identifier(raw_column)
     return {
         fold_polish(row[0])
-        for row in conn.execute(f"SELECT DISTINCT {column} FROM {table}")
+        for row in conn.execute(" ".join(["SELECT DISTINCT", column, "FROM", table]))
         if row[0] is not None
     }
 

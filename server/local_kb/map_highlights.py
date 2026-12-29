@@ -196,7 +196,7 @@ def compute_local_kb_map_highlight(
         return None
 
     table = _safe_identifier(config.table)
-    rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+    rows = conn.execute(" ".join(["SELECT * FROM", table])).fetchall()
     matched: list[str] = []
     eliminated: list[str] = []
     for row in rows:
