@@ -1,0 +1,12 @@
+Verify your Countrydle email
+
+Hi {{ username }},
+
+Thanks for creating an account on Countrydle. Confirm your email address to activate your account and save your daily streaks:
+
+{{ verification_url }}
+
+If you did not create a Countrydle account, you can safely ignore this email.
+
+Countrydle
+https://countrydle.online

@@ -372,13 +372,16 @@ async def google_signin(
     if not user:
         user = await UserRepository(session).register_by_google(token_info)
         message = MessageSchema(
-            subject="Verify Your Email",
+            subject="New Google sign-in to your Countrydle account",
             recipients=[user.email],  # List of recipients
             subtype="html",
             template_body={"username": user.username},
         )
         background_tasks.add_task(
-            fm_noreply.send_message, message, template_name="google_login_alert.html"
+            fm_noreply.send_message,
+            message,
+            html_template="google_login_alert.html",
+            plain_template="google_login_alert.txt",
         )
 
     set_access_cookie(response, request, user.email, remember_me=credential.remember_me)
