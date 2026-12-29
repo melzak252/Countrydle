@@ -1,5 +1,5 @@
 {
-  "version": "2.10.0",
-  "title": "Email Verification, Disposable Domain Guard & Atlas Emails",
-  "body": "- Enforced email verification on new signups and password logins, with a rate-limited verification resend flow on the login and registration screens.\n- Blocked common disposable and throwaway email domains on signup and email updates.\n- Added an in-app email replacement and verification prompt for legacy accounts using flagged temporary domains.\n- Redesigned account verification and Google sign-in emails (plus the email-verified confirmation page) to match Countrydle's Cartographer's Atlas theme with dark-mode support and highlighted security alerts.\n- Fixed multipart/alternative MIME part ordering so Gmail and other clients render full HTML emails instead of plain text.\n- Fixed the email confirmation page handler under Starlette 1.0+ so /verify-email renders cleanly."
+  "version": "2.11.0",
+  "title": "Simplified Homepage, Interactive 3D Walkthrough & Globe Hover Fix",
+  "body": "- Simplified the homepage hero with a centered Play / Play with a friend / Suggestions layout and a two-font Castoro + Inter cartographic pairing with aligned lining numerals.\n- Added an interactive 3D globe gameplay walkthrough animation to the homepage, How to Play, and How It Works showing opening the notebook, yes/no question waves, tab switching, and winning a guess.\n- Updated Featured puzzles with Daily License Plates and moved Poland Powiats into Country Regions alongside Poland Voivodeships.\n- Added country flag badges and subtle blurred flag backdrops to all Cities & Regions tiles.\n- Fixed off-globe sky hover tooltips on 3D globe modes so country names only appear when hovering over the globe itself."
 }
