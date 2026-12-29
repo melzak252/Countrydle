@@ -31,7 +31,7 @@ export default function GameActionComposer({
   return (
     <section
       aria-label={'Game action composer'}
-      className="game-action-composer flex min-h-0 shrink-0 flex-col border-t border-app-border/30 bg-app-surface-raised px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] max-md:[@media(max-height:560px)]:pt-1 max-md:[@media(max-height:560px)]:pb-[calc(env(safe-area-inset-bottom)+0.25rem)] md:bg-app-surface md:pt-2.5 md:pb-3"
+      className="game-action-composer flex min-h-0 shrink-0 flex-col border-t border-app-border/30 bg-app-surface-raised/80 backdrop-blur-[2px] px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] max-md:[@media(max-height:560px)]:pt-1 max-md:[@media(max-height:560px)]:pb-[calc(env(safe-area-inset-bottom)+0.25rem)] md:bg-app-surface md:backdrop-blur-none md:pt-2.5 md:pb-3"
     >
       {(showActionTabs || trailingActions) && (
         <div className="mb-2 flex items-center justify-between gap-2 max-md:[@media(max-height:560px)]:mb-1">

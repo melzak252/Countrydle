@@ -205,21 +205,21 @@ export default function GamePage() {
       <div className={`pointer-events-none ${
         isChatOpen
           ? 'game-notebook-layer absolute inset-0 z-[1100] md:absolute md:inset-0 md:z-[1000]'
-          : 'absolute inset-x-0 bottom-0 z-[995] w-full bg-app-surface pb-[env(safe-area-inset-bottom)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1000] md:w-fit md:max-w-[calc(100vw-2rem)] md:bg-transparent md:pb-0'
+          : 'absolute inset-x-0 bottom-0 z-[995] w-full bg-app-surface/70 backdrop-blur-sm pb-[env(safe-area-inset-bottom)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1000] md:w-fit md:max-w-[calc(100vw-2rem)] md:bg-transparent md:backdrop-blur-none md:pb-0'
       }`}>
         {!isChatOpen ? (
-          <div className="pointer-events-auto flex w-full gap-2 border-t border-app-border/15 bg-app-surface-raised p-1 shadow-sm max-md:[@media(max-height:560px)]:p-0.5 md:block md:w-auto md:border md:border-app-border/20 md:bg-app-surface-raised md:p-0">
+          <div className="pointer-events-auto flex w-full gap-2 border-t border-app-border/15 bg-app-surface-raised/75 p-1 shadow-sm max-md:[@media(max-height:560px)]:p-0.5 md:block md:w-auto md:border md:border-app-border/20 md:bg-app-surface-raised md:p-0">
             <button
               type="button"
               onClick={() => { setUserSelectedTab('question'); setIsChatOpen(true); }}
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted max-md:[@media(max-height:560px)]:min-h-8 max-md:[@media(max-height:560px)]:py-1 md:hidden"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface/80 px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted/90 max-md:[@media(max-height:560px)]:min-h-8 max-md:[@media(max-height:560px)]:py-1 md:hidden"
             >
               {'Ask'} <span className="text-app-text-muted">{gameState.remaining_questions}/10</span>
             </button>
             <button
               type="button"
               onClick={() => { setUserSelectedTab('guess'); setIsChatOpen(true); }}
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted max-md:[@media(max-height:560px)]:min-h-8 max-md:[@media(max-height:560px)]:py-1 md:hidden"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface/80 px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted/90 max-md:[@media(max-height:560px)]:min-h-8 max-md:[@media(max-height:560px)]:py-1 md:hidden"
             >
               {'Guess'} <span className="text-app-accent">{gameState.remaining_guesses}/3</span>
             </button>
@@ -238,10 +238,10 @@ export default function GamePage() {
             </button>
           </div>
         ) : (
-          <div onWheel={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="pointer-events-auto absolute inset-0 flex h-full flex-col overflow-hidden bg-app-surface-raised shadow-sm md:inset-x-auto md:inset-y-auto md:left-4 md:bottom-4 md:h-[68vh] md:max-h-[72vh] md:w-[28rem] md:rounded-sm md:border md:border-app-border/20 md:bg-app-surface md:pb-0">
+          <div onWheel={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="pointer-events-auto absolute inset-0 flex h-full flex-col overflow-hidden bg-app-surface-raised/70 backdrop-blur-[2px] shadow-sm md:inset-x-auto md:inset-y-auto md:left-4 md:bottom-4 md:h-[68vh] md:max-h-[72vh] md:w-[28rem] md:rounded-sm md:border md:border-app-border/20 md:bg-app-surface md:backdrop-blur-none md:pb-0">
 
             {/* Notebook Tabbed Header */}
-            <div className="flex items-center justify-between border-b border-app-border/15 bg-app-surface-raised px-2 py-1 shrink-0 max-md:[@media(max-height:560px)]:py-0.5 md:px-4 md:py-3 md:bg-app-surface">
+            <div className="flex items-center justify-between border-b border-app-border/15 bg-app-surface-raised/80 px-2 py-1 shrink-0 max-md:[@media(max-height:560px)]:py-0.5 md:px-4 md:py-3 md:bg-app-surface">
               <div role="group" aria-label={'Choose question or guess'} className="flex items-center gap-1">
                 <button
                   type="button"
@@ -325,8 +325,8 @@ export default function GamePage() {
                 }`}
               >
                 {guesses.length === 0 ? (
-                  <div className="my-auto mx-auto w-full max-w-sm text-center text-app-text-secondary space-y-2.5 border border-dashed border-app-border/25 rounded-sm bg-app-surface-muted p-5 max-md:[@media(max-height:560px)]:py-2 max-md:[@media(max-height:560px)]:space-y-1 max-md:[@media(max-height:560px)]:rounded-sm">
-                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm border border-app-border/15 bg-app-surface-raised text-app-text-secondary max-md:[@media(max-height:560px)]:h-7 max-md:[@media(max-height:560px)]:w-7 max-md:[@media(max-height:560px)]:rounded-sm">
+                  <div className="my-auto mx-auto w-full max-w-sm text-center text-app-text-secondary space-y-2.5 border border-dashed border-app-border/25 rounded-sm bg-app-surface-muted/70 md:bg-app-surface-muted p-5 max-md:[@media(max-height:560px)]:py-2 max-md:[@media(max-height:560px)]:space-y-1 max-md:[@media(max-height:560px)]:rounded-sm">
+                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm border border-app-border/15 bg-app-surface-raised/75 md:bg-app-surface-raised text-app-text-secondary max-md:[@media(max-height:560px)]:h-7 max-md:[@media(max-height:560px)]:w-7 max-md:[@media(max-height:560px)]:rounded-sm">
                       <Compass size={22} className="text-app-accent max-md:[@media(max-height:560px)]:h-4 max-md:[@media(max-height:560px)]:w-4" aria-hidden="true" />
                     </div>
                     <div>
@@ -337,7 +337,7 @@ export default function GamePage() {
                         {'Submit country guesses when ready (max 3 tries).'}
                       </p>
                     </div>
-                    <div className="rounded-sm border border-app-border/15 bg-app-surface-raised px-3 py-2 text-[11px] leading-relaxed text-app-text-secondary max-md:[@media(max-height:560px)]:hidden">
+                    <div className="rounded-sm border border-app-border/15 bg-app-surface-raised/75 md:bg-app-surface-raised px-3 py-2 text-[11px] leading-relaxed text-app-text-secondary max-md:[@media(max-height:560px)]:hidden">
                       {'Each guess reveals the distance in kilometers and compass bearing to the target.'}
                     </div>
                   </div>
@@ -352,7 +352,7 @@ export default function GamePage() {
                           <span>#{String(index + 1).padStart(2, '0')} · Location Attempt</span>
                         </div>
                         <div
-                          className={`flex items-center justify-between gap-3 border-l-2 bg-app-surface-muted px-3 py-2 max-md:[@media(max-height:560px)]:py-1 rounded-r-sm transition-colors ${
+                          className={`flex items-center justify-between gap-3 border-l-2 bg-app-surface-muted/80 md:bg-app-surface-muted px-3 py-2 max-md:[@media(max-height:560px)]:py-1 rounded-r-sm transition-colors ${
                             g.answer
                               ? 'border-l-app-accent bg-app-accent/10'
                               : 'border-l-rose-500/60'
@@ -424,7 +424,7 @@ export default function GamePage() {
                 )}
               </GameActionComposer>
             ) : (
-              <div className="flex items-center justify-between gap-3 border-t border-app-border/15 bg-app-surface-raised px-4 py-3 max-md:[@media(max-height:560px)]:py-1.5 max-md:[@media(max-height:560px)]:px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] max-md:[@media(max-height:560px)]:pb-[calc(env(safe-area-inset-bottom)+0.25rem)] md:pb-3">
+              <div className="flex items-center justify-between gap-3 border-t border-app-border/15 bg-app-surface-raised/80 backdrop-blur-[2px] md:bg-app-surface-raised md:backdrop-blur-none px-4 py-3 max-md:[@media(max-height:560px)]:py-1.5 max-md:[@media(max-height:560px)]:px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] max-md:[@media(max-height:560px)]:pb-[calc(env(safe-area-inset-bottom)+0.25rem)] md:pb-3">
                 <div className="flex items-center gap-3">
                   <Trophy size={16} className="text-amber-700" />
                   <span className="font-mono text-xs font-semibold text-app-text">

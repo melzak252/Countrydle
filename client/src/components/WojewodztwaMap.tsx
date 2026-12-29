@@ -212,7 +212,7 @@ export function ControlledWojewodztwaMap({
         e.originalEvent?.preventDefault?.();
         current.current.interaction.handleEntityMapClick(name.toUpperCase(), true);
       },
-      mouseover: () => {
+      mouseover: (e: L.LeafletMouseEvent) => {
         const l = layer as FeatureLayer;
         if (activeHoverLayerRef.current && activeHoverLayerRef.current !== l) {
           activeHoverLayerRef.current.closeTooltip?.();
@@ -222,7 +222,7 @@ export function ControlledWojewodztwaMap({
           hoverLayerRef.current.clearLayers();
           hoverLayerRef.current.addData(feature);
         }
-        l.openTooltip?.();
+        l.openTooltip?.(e.latlng);
       },
       mouseout: () => {
         const l = layer as FeatureLayer;
@@ -236,7 +236,7 @@ export function ControlledWojewodztwaMap({
 
     if (feature.properties) {
       layer.bindTooltip(`${feature.properties.nazwa}`, {
-        sticky: false,
+        sticky: true,
         direction: 'auto',
         opacity: 0.95,
       });

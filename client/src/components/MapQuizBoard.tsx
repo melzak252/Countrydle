@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GeoJSON, MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L, { type PathOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
+import { Globe, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import type { MapQuizRoundAnswer, MapQuizScope } from '../types';
 import { useMapData } from '../hooks/useMapData';
 import { useMapZoomSync } from '../hooks/useMapZoomSync';
@@ -12,11 +13,19 @@ import { bindRegionTooltip, restoreRegionTooltip } from '../lib/mapRegionTooltip
 import { MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
 import { EARTH_PAN_BOUNDS, WORLD_SHEET_BOUNDS } from '../lib/mapBounds';
 import { MAP_QUIZ_BY_SCOPE } from '../lib/mapQuizCatalog';
+import {
+  canUseGlobeMap,
+  getInitialProjectionMode,
+  saveProjectionMode,
+  type MapProjectionMode,
+} from '../lib/mapProjection';
 import { useThemeStore } from '../stores/themeStore';
 import MapLoading from './MapLoading';
 import MapCartographicTexture from './MapCartographicTexture';
 import MapPaperEdge from './MapPaperEdge';
 import ParchmentWorldBackdrop from './ParchmentWorldBackdrop';
+
+const MapQuizGlobe = lazy(() => import('./MapQuizGlobe'));
 
 type FeatureLayer = L.Path & { feature?: Feature };
 type MapQuizBasemap = 'map' | 'satellite' | 'atlas';
@@ -162,6 +171,7 @@ function readInitialBasemap(): MapQuizBasemap {
 }
 
 interface ScopeMapConfig {
+  category: (typeof MAP_QUIZ_BY_SCOPE)[MapQuizScope]['category'];
   geojsonUrl: string;
   center: [number, number];
   zoom: number;
@@ -172,6 +182,7 @@ interface ScopeMapConfig {
 const getScopeConfig = (scope: MapQuizScope): ScopeMapConfig => {
   const entry = MAP_QUIZ_BY_SCOPE[scope];
   return {
+    category: entry.category,
     geojsonUrl: entry.geojsonUrl,
     center: entry.center,
     zoom: entry.zoom,
@@ -302,6 +313,20 @@ export default function MapQuizBoard({
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
   const [basemap, setBasemap] = useState<MapQuizBasemap>(readInitialBasemap);
+  const canToggleGlobe = useMemo(() => config.category === 'region' && canUseGlobeMap(), [config.category]);
+  const [projectionMode, setProjectionMode] = useState<MapProjectionMode>(() =>
+    canToggleGlobe ? getInitialProjectionMode() : 'flat',
+  );
+  const [zoomInNonce, setZoomInNonce] = useState(0);
+  const [zoomOutNonce, setZoomOutNonce] = useState(0);
+  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
+    setProjectionMode(mode);
+    saveProjectionMode(mode);
+  }, []);
+  const handleWebGLError = useCallback(() => {
+    setProjectionMode('flat');
+  }, []);
   const isDark = useThemeStore((state) => state.theme === 'dark');
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const hoverLayerRef = useRef<L.GeoJSON | null>(null);
@@ -536,7 +561,7 @@ export default function MapQuizBoard({
             select({ id: entityId, name });
           }
         },
-        mouseover: () => {
+        mouseover: (event: L.LeafletMouseEvent) => {
           if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
           const activeLayer = layer as FeatureLayer;
           if (activeHoverLayerRef.current && activeHoverLayerRef.current !== activeLayer) {
@@ -553,7 +578,7 @@ export default function MapQuizBoard({
             hoverLayerRef.current.clearLayers();
             hoverLayerRef.current.addData(feature);
           }
-          activeLayer.openTooltip?.();
+          activeLayer.openTooltip?.(event.latlng);
         },
         mouseout: () => {
           const activeLayer = layer as FeatureLayer;
@@ -579,6 +604,33 @@ export default function MapQuizBoard({
       }
     },
     [],
+  );
+
+  const isFeatureMarked = useCallback(
+    (feature: Feature): boolean => {
+      const entityId = Number(feature.properties?.id);
+      if (!Number.isFinite(entityId)) return false;
+      if (typingSolvedIds !== undefined) {
+        return (
+          typingHighlightId === entityId ||
+          typingSolvedIds.has(entityId) ||
+          Boolean(typingMissedIds?.has(entityId))
+        );
+      }
+      if (feedback && (entityId === feedback.targetId || entityId === feedback.clickedId)) {
+        return true;
+      }
+      return answers.some((ans) => ans.target_id === entityId);
+    },
+    [answers, feedback, typingSolvedIds, typingMissedIds, typingHighlightId],
+  );
+
+  const handleGlobeSelect = useCallback(
+    (entityId: number, entityName: string) => {
+      if (disabled || isCompleted) return;
+      onSelectEntity({ id: entityId, name: entityName });
+    },
+    [disabled, isCompleted, onSelectEntity],
   );
 
   if (!geoJsonData) {
@@ -637,8 +689,53 @@ export default function MapQuizBoard({
         }
       `}</style>
 
-      <MapContainer
-        key={scope}
+      {activeProjection === 'globe' ? (
+        <>
+          <Suspense fallback={<MapLoading className="h-full w-full" error={false} onRetry={onRetryMap ?? retryMap} />}>
+            <MapQuizGlobe
+              geoJsonData={geoJsonData}
+              center={config.center}
+              leafletZoom={config.zoom}
+              leafletMinZoom={config.minZoom}
+              maxZoom={config.maxZoom}
+              basemap={basemap}
+              getFeatureStyle={getStyle}
+              isFeatureMarked={isFeatureMarked}
+              hideUnlistedTooltips={hideUnlistedTooltips}
+              visibleRegionNames={visibleRegionNames}
+              disabled={disabled || isCompleted}
+              resetSignal={resetSignal}
+              highlightEntityId={typingHighlightId}
+              zoomInNonce={zoomInNonce}
+              zoomOutNonce={zoomOutNonce}
+              onSelectEntity={handleGlobeSelect}
+              onWebGLError={handleWebGLError}
+            />
+          </Suspense>
+          <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-[600] flex flex-col overflow-hidden rounded border border-app-border/45 bg-app-surface/95 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setZoomInNonce((n) => n + 1)}
+              title="Zoom in"
+              aria-label="Zoom in"
+              className="flex h-8 w-8 items-center justify-center text-app-text hover:bg-app-surface-muted transition-colors cursor-pointer"
+            >
+              <Plus size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomOutNonce((n) => n + 1)}
+              title="Zoom out"
+              aria-label="Zoom out"
+              className="flex h-8 w-8 items-center justify-center border-t border-app-border/35 text-app-text hover:bg-app-surface-muted transition-colors cursor-pointer"
+            >
+              <Minus size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </>
+      ) : (
+        <MapContainer
+          key={scope}
         className={
           basemap === 'atlas'
             ? 'antique-map-surface'
@@ -720,8 +817,47 @@ export default function MapQuizBoard({
           </>
         )}
       </MapContainer>
+      )}
 
       <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 z-[600] flex flex-col items-end gap-1">
+        {canToggleGlobe && (
+          <div
+            role="group"
+            aria-label="Map projection"
+            className="inline-flex border border-app-border/45 bg-app-surface/95 shadow-sm text-[10px] sm:text-[11px] font-mono"
+          >
+            <button
+              type="button"
+              onClick={() => handleProjectionChange('globe')}
+              aria-pressed={activeProjection === 'globe'}
+              title="3D globe (flattens as you zoom in)"
+              aria-label="Switch to 3D globe"
+              className={`inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 transition-colors cursor-pointer ${
+                activeProjection === 'globe'
+                  ? 'bg-app-accent text-white font-semibold'
+                  : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
+              }`}
+            >
+              <Globe size={11} aria-hidden="true" />
+              <span>3D</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleProjectionChange('flat')}
+              aria-pressed={activeProjection === 'flat'}
+              title="2D flat map"
+              aria-label="Switch to 2D flat map"
+              className={`inline-flex items-center gap-1 border-l border-app-border/35 px-2 py-1 sm:px-2.5 transition-colors cursor-pointer ${
+                activeProjection === 'flat'
+                  ? 'bg-app-accent text-white font-semibold'
+                  : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
+              }`}
+            >
+              <MapIcon size={11} aria-hidden="true" />
+              <span>2D</span>
+            </button>
+          </div>
+        )}
         <div
           role="group"
           aria-label="Map background style"

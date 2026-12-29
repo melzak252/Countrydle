@@ -33,13 +33,14 @@ export function bindRegionTooltip(
 ): void {
   const isVisited = isRegionNameVisible(name, visibleRegionNames);
   const showHint = isVisited && Boolean(hint);
+  const isPermanent = isVisited && !showHint;
   layer.unbindTooltip();
   if (!hideUnlistedTooltips || isVisited) {
     layer.bindTooltip(showHint ? createHintContent(name, hint!) : name, {
-      sticky: false,
-      direction: isVisited ? 'center' : 'auto',
+      sticky: !isPermanent,
+      direction: isPermanent ? 'center' : 'auto',
       opacity: 0.95,
-      permanent: isVisited && !showHint,
+      permanent: isPermanent,
     });
   }
 }

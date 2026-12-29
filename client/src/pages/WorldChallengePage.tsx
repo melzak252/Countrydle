@@ -568,22 +568,22 @@ export default function WorldChallengePage() {
         className={`pointer-events-none ${
           isChatOpen
             ? 'game-notebook-layer absolute inset-0 z-[1100] md:absolute md:inset-0 md:z-[1000]'
-            : 'absolute inset-x-0 bottom-0 z-[995] w-full bg-app-surface pb-[env(safe-area-inset-bottom)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1000] md:w-fit md:max-w-[calc(100vw-2rem)] md:bg-transparent md:pb-0'
+            : 'absolute inset-x-0 bottom-0 z-[995] w-full bg-app-surface/70 backdrop-blur-sm pb-[env(safe-area-inset-bottom)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1000] md:w-fit md:max-w-[calc(100vw-2rem)] md:bg-transparent md:backdrop-blur-none md:pb-0'
         }`}
       >
         {!isChatOpen ? (
-          <div className="pointer-events-auto flex w-full gap-2 border-t border-app-border/15 bg-app-surface-raised p-1 shadow-sm md:block md:w-auto md:border md:border-app-border/20 md:bg-app-surface-raised md:p-0">
+          <div className="pointer-events-auto flex w-full gap-2 border-t border-app-border/15 bg-app-surface-raised/75 p-1 shadow-sm md:block md:w-auto md:border md:border-app-border/20 md:bg-app-surface-raised md:p-0">
             <button
               type="button"
               onClick={() => { setUserSelectedTab('question'); setIsChatOpen(true); }}
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted md:hidden"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface/80 px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted/90 md:hidden"
             >
               Ask <span className="text-app-text-muted">{remainingQuestions}/{session.max_questions}</span>
             </button>
             <button
               type="button"
               onClick={() => { setUserSelectedTab('guess'); setIsChatOpen(true); }}
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted md:hidden"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-sm border border-app-border/20 bg-app-surface/80 px-3 font-mono text-xs text-app-text hover:bg-app-surface-muted/90 md:hidden"
             >
               Guess <span className="text-app-accent">{remainingGuesses}/{session.max_guesses}</span>
             </button>
@@ -605,10 +605,10 @@ export default function WorldChallengePage() {
           <div
             onWheel={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto absolute inset-0 flex h-full flex-col overflow-hidden bg-app-surface-raised shadow-sm md:inset-x-auto md:inset-y-auto md:left-4 md:bottom-4 md:h-[72vh] md:max-h-[76vh] md:w-[29rem] md:rounded-sm md:border md:border-app-border/25 md:bg-app-surface md:pb-0"
+            className="pointer-events-auto absolute inset-0 flex h-full flex-col overflow-hidden bg-app-surface-raised/70 backdrop-blur-[2px] shadow-sm md:inset-x-auto md:inset-y-auto md:left-4 md:bottom-4 md:h-[72vh] md:max-h-[76vh] md:w-[29rem] md:rounded-sm md:border md:border-app-border/25 md:bg-app-surface md:backdrop-blur-none md:pb-0"
           >
             {/* Active Rules Banner inside Notebook */}
-            <div className="border-b border-app-border/20 bg-app-surface-muted/70 px-3 py-2 shrink-0 space-y-1.5">
+            <div className="border-b border-app-border/20 bg-app-surface-muted/65 md:bg-app-surface-muted/70 px-3 py-2 shrink-0 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${DIFFICULTY_STYLES[session.difficulty]}`}>
@@ -674,7 +674,7 @@ export default function WorldChallengePage() {
             </div>
 
             {/* Notebook Tabbed Header */}
-            <div className="flex items-center justify-between border-b border-app-border/15 bg-app-surface-raised px-2 py-1 shrink-0 md:px-4 md:py-2.5 md:bg-app-surface">
+            <div className="flex items-center justify-between border-b border-app-border/15 bg-app-surface-raised/80 px-2 py-1 shrink-0 md:px-4 md:py-2.5 md:bg-app-surface">
               <div role="group" aria-label="Choose question or guess" className="flex items-center gap-1">
                 <button
                   type="button"
@@ -766,15 +766,15 @@ export default function WorldChallengePage() {
                 }`}
               >
                 {guesses.length === 0 ? (
-                  <div className="my-auto mx-auto w-full max-w-sm text-center text-app-text-secondary space-y-2.5 border border-dashed border-app-border/25 rounded-sm bg-app-surface-muted p-5">
-                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm border border-app-border/15 bg-app-surface-raised text-app-text-secondary">
+                  <div className="my-auto mx-auto w-full max-w-sm text-center text-app-text-secondary space-y-2.5 border border-dashed border-app-border/25 rounded-sm bg-app-surface-muted/70 md:bg-app-surface-muted p-5">
+                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm border border-app-border/15 bg-app-surface-raised/75 md:bg-app-surface-raised text-app-text-secondary">
                       <Compass size={22} className="text-app-accent" aria-hidden="true" />
                     </div>
                     <p className="font-mono text-xs font-semibold text-app-text">No attempts logged</p>
                     <p className="text-xs text-app-text-secondary">
                       Submit country guesses when ready (max {session.max_guesses} {session.max_guesses === 1 ? 'try' : 'tries'}).
                     </p>
-                    <div className="rounded-sm border border-app-border/15 bg-app-surface-raised px-3 py-2 text-[11px] leading-relaxed text-app-text-secondary">
+                    <div className="rounded-sm border border-app-border/15 bg-app-surface-raised/75 md:bg-app-surface-raised px-3 py-2 text-[11px] leading-relaxed text-app-text-secondary">
                       {session.compass_hints_disabled
                         ? 'No Compass Hints active: wrong guesses will not reveal distance or direction.'
                         : 'Each guess reveals the distance in kilometers and compass bearing to the target.'}
@@ -790,7 +790,7 @@ export default function WorldChallengePage() {
                           <span>#{String(index + 1).padStart(2, '0')} · Location Attempt</span>
                         </div>
                         <div
-                          className={`flex items-center justify-between gap-3 border-l-2 bg-app-surface-muted px-3 py-2 rounded-r-sm ${
+                          className={`flex items-center justify-between gap-3 border-l-2 bg-app-surface-muted/80 md:bg-app-surface-muted px-3 py-2 rounded-r-sm ${
                             g.answer ? 'border-l-app-accent bg-app-accent/10' : 'border-l-rose-500/60'
                           }`}
                         >
@@ -861,7 +861,7 @@ export default function WorldChallengePage() {
                 )}
               </GameActionComposer>
             ) : (
-              <div className="flex items-center justify-between gap-2 border-t border-app-border/15 bg-app-surface-raised px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:pb-3">
+              <div className="flex items-center justify-between gap-2 border-t border-app-border/15 bg-app-surface-raised/80 backdrop-blur-[2px] md:bg-app-surface-raised md:backdrop-blur-none px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:pb-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <Trophy size={16} className="text-amber-700 shrink-0" />
                   <span className="font-mono text-xs font-semibold text-app-text truncate">

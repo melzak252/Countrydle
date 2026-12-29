@@ -182,6 +182,7 @@ export function ControlledPowiatyMap({
   ]);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
+  const lastHintLatLngRef = useRef<L.LatLng | null>(null);
   const hintAccessibilityCleanup = useRef(new WeakMap<L.Layer, () => void>());
   const bindHintAccessibility = useCallback((layer: FeatureLayer, name: string) => {
     const existingCleanup = hintAccessibilityCleanup.current.get(layer);
@@ -308,7 +309,7 @@ export function ControlledPowiatyMap({
       bindRegionTooltip(layer, name, hideUnlistedTooltips, visibleRegionNames, hint);
       bindHintAccessibility(layer, name);
       if (hint && activeHintName && normalizeMapRegionName(activeHintName) === normalizeMapRegionName(name)) {
-        layer.openTooltip?.();
+        layer.openTooltip?.(lastHintLatLngRef.current ?? undefined);
       } else if (hint) {
         layer.closeTooltip?.();
       }
@@ -319,15 +320,16 @@ export function ControlledPowiatyMap({
     const name = feature.properties?.nazwa;
 
     layer.on({
-      click: () => {
+      click: (event: L.LeafletMouseEvent) => {
         if (typeof name !== 'string') return;
         routeMapRegionActivation(
           name,
           current.current.visibleRegionNames,
           (regionName) => {
             if (!getRegionHint(regionName, current.current.regionHints)) return;
+            lastHintLatLngRef.current = event.latlng;
             current.current.onHintOpen?.(regionName);
-            layer.openTooltip?.();
+            layer.openTooltip?.(event.latlng);
           },
           (regionName) => {
             if (current.current.activeHintName) {
@@ -342,7 +344,7 @@ export function ControlledPowiatyMap({
         event.originalEvent?.preventDefault?.();
         current.current.interaction.handleEntityMapClick((name || '').toUpperCase(), true);
       },
-      mouseover: () => {
+      mouseover: (event: L.LeafletMouseEvent) => {
         if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         const activeLayer = layer as FeatureLayer;
         if (activeHoverLayerRef.current && activeHoverLayerRef.current !== activeLayer) {
@@ -365,7 +367,7 @@ export function ControlledPowiatyMap({
           hoverLayerRef.current.clearLayers();
           hoverLayerRef.current.addData(feature);
         }
-        activeLayer.openTooltip?.();
+        activeLayer.openTooltip?.(event.latlng);
       },
       mouseout: () => {
         const activeLayer = layer as FeatureLayer;

@@ -1,12 +1,12 @@
 
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from 'react';
-import { MapContainer, GeoJSON, useMap } from 'react-leaflet';
+import { Suspense, lazy, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from 'react';
+import { MapContainer, GeoJSON, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useUSStatesGameStore, type MapMarkerColor } from '../stores/gameStore';
+import { useThemeStore } from '../stores/themeStore';
 import L, { type PathOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
-import MapToolbar from './MapToolbar';
-import { Check } from 'lucide-react';
+import { Bot, Check, Eraser, Globe, Home, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import type { MapInteractionState } from '../lib/mapMarkings';
 import { useMapData } from '../hooks/useMapData';
 import { useMapZoomSync } from '../hooks/useMapZoomSync';
@@ -22,10 +22,36 @@ import {
 } from '../lib/mapRegionTooltips';
 import { normalizeMapRegionName } from '../lib/mapGameMode';
 import { getRegionFeatureStyle, MAP_THEME, MAP_THEME_CSS_VARIABLES } from '../lib/mapTheme';
-import MapCartographicTexture from './MapCartographicTexture';
-import MapPaperEdge from './MapPaperEdge';
-import ParchmentWorldBackdrop from './ParchmentWorldBackdrop';
-import { US_STATES_PAN_BOUNDS, WORLD_SHEET_BOUNDS } from '../lib/mapBounds';
+import {
+  adaptCountryStyleForBasemap,
+  canUseGlobeMap,
+  getInitialProjectionMode,
+  saveProjectionMode,
+  WORLD_BASEMAP_TILE_URLS,
+  type MapProjectionMode,
+} from '../lib/mapProjection';
+import { US_STATES_PAN_BOUNDS } from '../lib/mapBounds';
+
+const WorldGlobeMap = lazy(() => import('./WorldGlobeMap'));
+
+const DARK_MAP_CONTROL_CSS_VARS = {
+  '--map-control-bg': 'rgba(20, 29, 39, 0.92)',
+  '--map-control-active': '#2a3b4e',
+  '--map-control-hover': '#223142',
+  '--map-control-ink': '#cbd5e1',
+  '--map-control-strong-ink': '#f8fafc',
+  '--map-control-muted-ink': '#8fa1b5',
+  '--map-control-border': '#38495c',
+  '--map-control-strong-border': '#5a738d',
+  '--map-control-focus': '#6ea8fe',
+} as const;
+
+const US_MARKER_COLORS: { color: MapMarkerColor; label: string }[] = [
+  { color: 'green', label: 'Green marker' },
+  { color: 'red', label: 'Red marker' },
+  { color: 'blue', label: 'Blue marker' },
+  { color: 'orange', label: 'Orange marker' },
+];
 
 type FeatureLayer = L.Path & { feature?: Feature };
 const EMPTY_REGION_NAMES: readonly string[] = [];
@@ -155,7 +181,6 @@ export function ControlledUSStatesMap({
     entityMarkings,
     autoEntityMarkings,
     showAutoMarkings = true,
-    onToggleAutoMarkings,
     activeMarkerColor,
     setActiveMarkerColor,
     clearMapMarkings,
@@ -163,6 +188,25 @@ export function ControlledUSStatesMap({
   } = interaction;
   const revealedName = isGameOver ? correctStateName : undefined;
   // Leaflet retains handlers from layer creation; refs keep them on the current props.
+  const isDark = useThemeStore((state) => state.theme === 'dark');
+  const hasRegionHints = Object.keys(regionHints).length > 0;
+  const canToggleGlobe = useMemo(() => !hasRegionHints && canUseGlobeMap(), [hasRegionHints]);
+  const [projectionMode, setProjectionMode] = useState<MapProjectionMode>(() =>
+    canToggleGlobe ? getInitialProjectionMode() : 'flat',
+  );
+  const [resetNonce, setResetNonce] = useState(0);
+  const [focusCorrectNonce, setFocusCorrectNonce] = useState(0);
+  const [zoomInNonce, setZoomInNonce] = useState(0);
+  const [zoomOutNonce, setZoomOutNonce] = useState(0);
+  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
+    setProjectionMode(mode);
+    saveProjectionMode(mode);
+  }, []);
+  const handleWebGLError = useCallback(() => {
+    setProjectionMode('flat');
+  }, []);
+
   const current = useRef({
     interaction,
     revealedName,
@@ -173,6 +217,7 @@ export function ControlledUSStatesMap({
     activeHintName,
     onHintOpen,
     onHintClose,
+    isDark,
   });
   useLayoutEffect(() => {
     current.current = {
@@ -185,6 +230,7 @@ export function ControlledUSStatesMap({
       activeHintName,
       onHintOpen,
       onHintClose,
+      isDark,
     };
   }, [
     interaction,
@@ -196,9 +242,11 @@ export function ControlledUSStatesMap({
     activeHintName,
     onHintOpen,
     onHintClose,
+    isDark,
   ]);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
+  const lastHintLatLngRef = useRef<L.LatLng | null>(null);
   const hintAccessibilityCleanup = useRef(new WeakMap<L.Layer, () => void>());
   const bindHintAccessibility = useCallback((layer: FeatureLayer, name: string) => {
     const existingCleanup = hintAccessibilityCleanup.current.get(layer);
@@ -240,9 +288,22 @@ export function ControlledUSStatesMap({
     currentCorrect?: string,
     autoMarkings?: Record<string, MapMarkerColor>,
     showAuto = true,
-  ): PathOptions => (
-    getRegionFeatureStyle(feature?.properties?.name, markings, currentCorrect, autoMarkings, showAuto)
-  ), []);
+    darkMode = false,
+  ): PathOptions => {
+    const rawName = feature?.properties?.name;
+    const base = getRegionFeatureStyle(rawName, markings, currentCorrect, autoMarkings, showAuto);
+    const upperKey = typeof rawName === 'string' ? rawName.toUpperCase() : '';
+    const normKey = typeof rawName === 'string' ? normalizeMapRegionName(rawName) : '';
+    const isCorrect = Boolean(currentCorrect && rawName && upperKey === currentCorrect.toUpperCase());
+    const hasManual = Boolean(upperKey && markings[upperKey]);
+    const hasAuto = Boolean(showAuto && (autoMarkings?.[normKey] ?? autoMarkings?.[upperKey]));
+    return adaptCountryStyleForBasemap(base, {
+      isDark: darkMode,
+      isAvailable: Boolean(rawName),
+      isCorrect,
+      isMarked: hasManual || hasAuto,
+    });
+  }, []);
 
   const getStyle = useCallback((feature: Feature | undefined) => (
     getStyleFromState(
@@ -251,20 +312,22 @@ export function ControlledUSStatesMap({
       current.current.revealedName,
       current.current.interaction.autoEntityMarkings,
       current.current.interaction.showAutoMarkings !== false,
+      current.current.isDark,
     )
   ), [getStyleFromState]);
   const hoverLayerRef = useRef<L.GeoJSON | null>(null);
   useEffect(() => {
     if (!map) return;
     const hoverRenderer = L.svg({ padding: 0.5 });
+    const dark = current.current.isDark;
     const hoverLayer = L.geoJSON(undefined, {
       renderer: hoverRenderer,
       interactive: false,
       style: {
         weight: 2,
-        color: MAP_THEME.controls.strongInk,
-        fillColor: MAP_THEME.controls.ink,
-        fillOpacity: 0.12,
+        color: dark ? '#f8fafc' : MAP_THEME.controls.strongInk,
+        fillColor: dark ? '#f8fafc' : MAP_THEME.controls.ink,
+        fillOpacity: dark ? 0.14 : 0.12,
       },
     } as L.GeoJSONOptions & { renderer: L.Renderer }).addTo(map);
     hoverLayerRef.current = hoverLayer;
@@ -296,6 +359,15 @@ export function ControlledUSStatesMap({
   }, [map]);
 
   useEffect(() => {
+    hoverLayerRef.current?.setStyle({
+      weight: 2,
+      color: isDark ? '#f8fafc' : MAP_THEME.controls.strongInk,
+      fillColor: isDark ? '#f8fafc' : MAP_THEME.controls.ink,
+      fillOpacity: isDark ? 0.14 : 0.12,
+    });
+  }, [isDark]);
+
+  useEffect(() => {
     if (geoJsonLayerRef.current) {
       geoJsonLayerRef.current.eachLayer((item) => {
         const layer = item as FeatureLayer;
@@ -307,6 +379,7 @@ export function ControlledUSStatesMap({
             revealedName,
             autoEntityMarkings,
             showAutoMarkings,
+            isDark,
           );
           layer.setStyle(newStyle);
 
@@ -316,7 +389,7 @@ export function ControlledUSStatesMap({
         }
       });
     }
-  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, getStyleFromState]);
+  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, isDark, getStyleFromState]);
   useEffect(() => {
     geoJsonLayerRef.current?.eachLayer((item) => {
       const layer = item as FeatureLayer;
@@ -326,7 +399,7 @@ export function ControlledUSStatesMap({
       bindRegionTooltip(layer, name, hideUnlistedTooltips, visibleRegionNames, hint);
       bindHintAccessibility(layer, name);
       if (hint && activeHintName && normalizeMapRegionName(activeHintName) === normalizeMapRegionName(name)) {
-        layer.openTooltip?.();
+        layer.openTooltip?.(lastHintLatLngRef.current ?? undefined);
       } else if (hint) {
         layer.closeTooltip?.();
       }
@@ -337,15 +410,16 @@ export function ControlledUSStatesMap({
     const name = feature.properties?.name;
 
     layer.on({
-      click: () => {
+      click: (event: L.LeafletMouseEvent) => {
         if (typeof name !== 'string') return;
         routeMapRegionActivation(
           name,
           current.current.visibleRegionNames,
           (regionName) => {
             if (!getRegionHint(regionName, current.current.regionHints)) return;
+            lastHintLatLngRef.current = event.latlng;
             current.current.onHintOpen?.(regionName);
-            layer.openTooltip?.();
+            layer.openTooltip?.(event.latlng);
           },
           (regionName) => {
             if (current.current.activeHintName) {
@@ -360,7 +434,7 @@ export function ControlledUSStatesMap({
         event.originalEvent?.preventDefault?.();
         if (typeof name === 'string') current.current.interaction.handleEntityMapClick(name.toUpperCase(), true);
       },
-      mouseover: () => {
+      mouseover: (event: L.LeafletMouseEvent) => {
         if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         const activeLayer = layer as FeatureLayer;
         if (activeHoverLayerRef.current && activeHoverLayerRef.current !== activeLayer) {
@@ -382,8 +456,9 @@ export function ControlledUSStatesMap({
         if (hoverLayerRef.current) {
           hoverLayerRef.current.clearLayers();
           hoverLayerRef.current.addData(feature);
+          hoverLayerRef.current.bringToFront();
         }
-        activeLayer.openTooltip?.();
+        activeLayer.openTooltip?.(event.latlng);
       },
       mouseout: () => {
         const activeLayer = layer as FeatureLayer;
@@ -419,6 +494,10 @@ export function ControlledUSStatesMap({
   };
 
   const handleZoomToCorrect = () => {
+    if (activeProjection === 'globe') {
+      setFocusCorrectNonce((n) => n + 1);
+      return;
+    }
     const targetName = revealedName;
     
     if (map && targetName && geoJsonData) {
@@ -440,59 +519,263 @@ export function ControlledUSStatesMap({
   const defaultCenter: [number, number] = isMobileViewport ? [38.5, -96.5] : [46, -124];
   const defaultZoom = isMobileViewport ? 2.4 : 3.4;
 
+  const handleZoomIn = () => {
+    if (activeProjection === 'globe') {
+      setZoomInNonce((n) => n + 1);
+      return;
+    }
+    map?.zoomIn();
+  };
+
+  const handleZoomOut = () => {
+    if (activeProjection === 'globe') {
+      setZoomOutNonce((n) => n + 1);
+      return;
+    }
+    map?.zoomOut();
+  };
+
+  const handleReset = () => {
+    if (activeProjection === 'globe') {
+      setResetNonce((n) => n + 1);
+      return;
+    }
+    if (map) resetMapView(map, defaultCenter, defaultZoom);
+  };
+
   if (!geoJsonData) {
     return <MapLoading className={className ?? 'border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[400px] md:h-[600px]'} error={mapError} onRetry={onRetryMap ?? retryMap} />;
   }
 
+  const utilBtnBase = 'flex h-8 w-8 items-center justify-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)]';
+
   return (
-    <div className={`w-full overflow-hidden relative ${className ? className : 'bg-[var(--map-ocean)] border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[400px] md:h-[600px]'}`} style={MAP_THEME_CSS_VARIABLES as CSSProperties}>
+    <div
+      className={`us-states-map-theme w-full overflow-hidden relative ${className ? className : 'bg-[var(--map-ocean)] border border-[var(--map-frame-border)] rounded-xl shadow-lg h-[400px] md:h-[600px]'}`}
+      style={{
+        ...MAP_THEME_CSS_VARIABLES,
+        ...(isDark ? DARK_MAP_CONTROL_CSS_VARS : {}),
+      } as CSSProperties}
+    >
       <style>{`
-        .leaflet-interactive:focus {
+        .us-states-map-theme .leaflet-interactive:focus {
             outline: none;
         }
-        .leaflet-interactive:focus-visible {
+        .us-states-map-theme .leaflet-interactive:focus-visible {
             outline: 3px solid #f59e0b;
             outline-offset: 2px;
         }
-        .leaflet-tooltip {
+        .us-states-map-theme .leaflet-tooltip {
             pointer-events: none !important;
         }
-        .leaflet-top, .leaflet-bottom, .leaflet-control {
+        .us-states-map-theme .leaflet-top,
+        .us-states-map-theme .leaflet-bottom,
+        .us-states-map-theme .leaflet-control {
             z-index: 1050 !important;
         }
+        [data-theme="dark"] .world-flat-dark-tiles .leaflet-tile-pane {
+            filter: brightness(1.26) contrast(1.06);
+        }
       `}</style>
-      {showMapToolbar && (
-        <MapToolbar
-          activeColor={activeMarkerColor}
-          onColorChange={setActiveMarkerColor}
-          onClear={clearMapMarkings}
-          onReset={() => { if (map) resetMapView(map, defaultCenter, defaultZoom); }}
-          showAutoMarkings={showAutoMarkings}
-          onToggleAutoMarkings={onToggleAutoMarkings}
-          className={revealedName ? 'max-md:!top-[8.25rem]' : 'max-md:!top-[5.75rem]'}
-        />
-      )}
-      {revealedName && (
-        <div className="absolute top-[5.75rem] left-[12px] md:top-[5.25rem] z-[1050]">
-          <button
-            onClick={handleZoomToCorrect}
-            className="bg-emerald-600 text-white p-2 rounded shadow-md hover:bg-emerald-700 transition-colors border border-emerald-500 h-9 w-9 md:w-8 md:h-8 flex items-center justify-center cursor-pointer"
-            title={'Zoom to correct state'}
-            aria-label={'Zoom to correct state'}
-          >
-            <Check size={16} />
-          </button>
-        </div>
-      )}
 
-      <MapContainer 
-        className="antique-map-surface"
-        center={defaultCenter} 
-        zoom={defaultZoom} 
-        style={{ height: '100%', width: '100%', background: MAP_THEME.map.backgroundColor }}
-        minZoom={isMobileViewport ? 2 : 3}
-        maxZoom={11}
-        maxBounds={US_STATES_PAN_BOUNDS}
+      {/* Unified top-left control dock */}
+      <div
+        className="absolute top-2.5 left-2.5 md:top-3 md:left-3 z-[1050] flex flex-col items-start gap-1.5 max-w-[calc(100%-1.25rem)]"
+        aria-label="Map controls"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Zoom controls"
+            className="flex items-center overflow-hidden rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] shadow-sm backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              title="Zoom in"
+              aria-label="Zoom in"
+              className={`${utilBtnBase} text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
+            >
+              <Plus size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomOut}
+              title="Zoom out"
+              aria-label="Zoom out"
+              className={`${utilBtnBase} border-l border-[var(--map-control-border)] text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
+            >
+              <Minus size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          {canToggleGlobe && (
+            <div
+              role="group"
+              aria-label="Map projection"
+              className="flex items-center overflow-hidden rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] shadow-sm backdrop-blur-sm"
+            >
+              <button
+                type="button"
+                onClick={() => handleProjectionChange('globe')}
+                aria-pressed={activeProjection === 'globe'}
+                title="3D globe (flattens as you zoom in)"
+                aria-label="Switch to 3D globe"
+                className={`flex h-8 items-center justify-center gap-1 px-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
+                  activeProjection === 'globe'
+                    ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                    : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+                }`}
+              >
+                <Globe size={13} aria-hidden="true" />
+                <span>3D</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleProjectionChange('flat')}
+                aria-pressed={activeProjection === 'flat'}
+                title="2D flat map"
+                aria-label="Switch to 2D flat map"
+                className={`flex h-8 items-center justify-center gap-1 border-l border-[var(--map-control-border)] px-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--map-control-focus)] ${
+                  activeProjection === 'flat'
+                    ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                    : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+                }`}
+              >
+                <MapIcon size={13} aria-hidden="true" />
+                <span>2D</span>
+              </button>
+            </div>
+          )}
+
+          <div
+            role="group"
+            aria-label="Map tools"
+            className="flex items-center overflow-hidden rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] shadow-sm backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              onClick={handleReset}
+              title="Reset view"
+              aria-label="Reset view"
+              className={`${utilBtnBase} text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
+            >
+              <Home size={14} aria-hidden="true" />
+            </button>
+            {showMapToolbar && interaction.onToggleAutoMarkings && (
+              <button
+                type="button"
+                onClick={interaction.onToggleAutoMarkings}
+                title={showAutoMarkings ? 'Hide bot coloring' : 'Show bot coloring'}
+                aria-label={showAutoMarkings ? 'Hide bot coloring' : 'Show bot coloring'}
+                aria-pressed={showAutoMarkings}
+                className={`${utilBtnBase} border-l border-[var(--map-control-border)] ${
+                  showAutoMarkings
+                    ? 'bg-[var(--map-control-active)] text-[var(--map-control-strong-ink)]'
+                    : 'text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-ink)]'
+                }`}
+              >
+                <Bot size={14} aria-hidden="true" />
+              </button>
+            )}
+            {showMapToolbar && !isGameOver && (
+              <button
+                type="button"
+                onClick={clearMapMarkings}
+                title="Clear all markings"
+                aria-label="Clear all markings"
+                className={`${utilBtnBase} border-l border-[var(--map-control-border)] text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)] md:hidden`}
+              >
+                <Eraser size={14} aria-hidden="true" />
+              </button>
+            )}
+            {revealedName && (
+              <button
+                type="button"
+                onClick={handleZoomToCorrect}
+                className={`${utilBtnBase} border-l border-[var(--map-control-border)] bg-emerald-600 text-white hover:bg-emerald-700`}
+                title="Zoom to correct state"
+                aria-label="Zoom to correct state"
+              >
+                <Check size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showMapToolbar && !isGameOver && (
+          <div
+            role="group"
+            aria-label="Map markers"
+            className="hidden md:flex items-center gap-0.5 rounded border border-[var(--map-control-border)] bg-[var(--map-control-bg)] p-0.5 shadow-sm backdrop-blur-sm"
+          >
+            {US_MARKER_COLORS.map(({ color, label }) => {
+              const selected = activeMarkerColor === color;
+              const swatch = MAP_THEME.countries.markers[color].fillColor;
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => setActiveMarkerColor(color)}
+                  aria-label={label}
+                  aria-pressed={selected}
+                  title={label}
+                  className={`flex h-7 w-7 items-center justify-center rounded-sm transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--map-control-active)] ring-1 ring-[var(--map-control-strong-border)]'
+                      : 'hover:bg-[var(--map-control-hover)]'
+                  }`}
+                >
+                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: swatch }} />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={clearMapMarkings}
+              title="Clear all markings"
+              aria-label="Clear all markings"
+              className="flex h-7 w-7 items-center justify-center border-l border-[var(--map-control-border)] pl-0.5 text-[var(--map-control-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)] transition-colors cursor-pointer"
+            >
+              <Eraser size={13} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {activeProjection === 'globe' ? (
+        <Suspense fallback={<MapLoading className="h-full w-full" error={false} onRetry={onRetryMap ?? retryMap} />}>
+          <WorldGlobeMap
+            geoJsonData={geoJsonData}
+            featureNameProp="name"
+            useRegionStyle={true}
+            initialCenter={[-106, 42]}
+            initialLeafletZoom={3.4}
+            minLeafletZoom={2.4}
+            maxZoom={11}
+            interaction={interaction}
+            revealedName={revealedName}
+            showReferenceLines={false}
+            hideUnlistedTooltips={hideUnlistedTooltips}
+            visibleRegionNames={visibleRegionNames}
+            onCountryClick={onStateClick}
+            resetNonce={resetNonce}
+            focusCorrectNonce={focusCorrectNonce}
+            zoomInNonce={zoomInNonce}
+            zoomOutNonce={zoomOutNonce}
+            onWebGLError={handleWebGLError}
+          />
+        </Suspense>
+      ) : (
+        <MapContainer
+          className={isDark ? 'world-flat-dark-tiles' : 'map-quiz-surface'}
+          center={defaultCenter}
+          zoom={defaultZoom}
+          zoomControl={false}
+          style={{ height: '100%', width: '100%', background: isDark ? '#1b2633' : '#dce7ef' }}
+          minZoom={isMobileViewport ? 2 : 3}
+          maxZoom={11}
+          maxBounds={US_STATES_PAN_BOUNDS}
         maxBoundsViscosity={0}
         worldCopyJump={false}
         attributionControl={false}
@@ -504,19 +787,24 @@ export function ControlledUSStatesMap({
         ref={setMap}
         renderer={renderer}
       >
-        <ParchmentWorldBackdrop />
-        
-        <GeoJSON 
-            data={geoJsonData} 
-            style={getStyle} 
-            onEachFeature={onEachFeature}
-            ref={geoJsonLayerRef}
+        <TileLayer
+          key={isDark ? 'us-dark' : 'us-light'}
+          url={isDark ? WORLD_BASEMAP_TILE_URLS.dark : WORLD_BASEMAP_TILE_URLS.light}
+          maxNativeZoom={18}
+          maxZoom={18}
+          opacity={0.96}
+        />
+
+        <GeoJSON
+          data={geoJsonData}
+          style={getStyle}
+          onEachFeature={onEachFeature}
+          ref={geoJsonLayerRef}
         />
 
         <MapController correctName={revealedName} geoJsonData={geoJsonData} isGameOver={isGameOver} />
-        <MapCartographicTexture />
-        <MapPaperEdge bounds={WORLD_SHEET_BOUNDS} />
       </MapContainer>
+      )}
     </div>
   );
 }
