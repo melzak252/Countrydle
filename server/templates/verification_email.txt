@@ -1,12 +1,18 @@
-Countrydle - Email Verification
+COUNTRYDLE // EMAIL VERIFICATION
+ACCOUNT ACTIVATION
 
 Hi {{ username }},
 
-Thanks for joining Countrydle! Confirm your email address to activate your account and save your daily streaks, leaderboard rankings, and stats across our 3D globe modes and map quizzes:
+Thanks for joining Countrydle. Confirm your email address below to activate your account and keep your daily streaks, leaderboards, and stats synced across World, Continental, US States, License Plates, and regional map quizzes.
 
+DIRECT VERIFICATION LINK:
 {{ verification_url }}
 
-If you did not create a Countrydle account, you can safely ignore this email.
+If you did not create a Countrydle account, you can safely ignore this message - no action is needed.
 
-Countrydle - Daily Geography Games
-https://countrydle.online
+---
+Play: https://countrydle.online/
+Explore Modes: https://countrydle.online/explore
+How It Works: https://countrydle.online/how-it-works
+Privacy: https://countrydle.online/privacy
+Countrydle - Daily geography guessing games
