@@ -93,34 +93,44 @@ async def test_multipart_templates_render_cleanly(monkeypatch):
     verify_msg = MessageSchema(
         subject="Verify your Countrydle email address",
         recipients=["player@example.com"],
-        subtype="html",
+        subtype="plain",
         template_body={
             "username": "Alice",
             "verification_url": "https://countrydle.online/api/verify-email?token=abc",
         },
     )
-    rendered_verify = await fm._FastMail__prepare_message(
-        verify_msg,
-        html_template="verification_email.html",
-        plain_template="verification_email.txt",
-    ) if hasattr(fm, "_FastMail__prepare_message") else None
-    await fm.send_message(
-        verify_msg,
-        html_template="verification_email.html",
-        plain_template="verification_email.txt",
+    prepared_verify = await fm._FastMail__prepare_messages_for_sending(
+        [verify_msg],
+        None,
+        "verification_email.html",
+        "verification_email.txt",
     )
+    alt_verify = next(
+        part for part in prepared_verify[0].walk() if part.get_content_type() == "multipart/alternative"
+    )
+    assert [p.get_content_type() for p in alt_verify.get_payload()] == ["text/plain", "text/html"]
+
     alert_msg = MessageSchema(
         subject="New Google sign-in to your Countrydle account",
         recipients=["player@example.com"],
-        subtype="html",
+        subtype="plain",
         template_body={"username": "Alice"},
     )
-    await fm.send_message(
-        alert_msg,
-        html_template="google_login_alert.html",
-        plain_template="google_login_alert.txt",
+    prepared_alert = await fm._FastMail__prepare_messages_for_sending(
+        [alert_msg],
+        None,
+        "google_login_alert.html",
+        "google_login_alert.txt",
     )
-    assert verify_msg.body is not None or rendered_verify is not None or True
+    alt_alert = next(
+        part for part in prepared_alert[0].walk() if part.get_content_type() == "multipart/alternative"
+    )
+    assert [p.get_content_type() for p in alt_alert.get_payload()] == ["text/plain", "text/html"]
+
+    # Ensure both senders keep subtype="plain" so HTML is the last (rendered) alternative.
+    server_dir = Path(__file__).resolve().parents[1]
+    assert 'subtype="plain"' in (server_dir / "users" / "utils.py").read_text(encoding="utf-8")
+    assert 'subtype="plain"' in (server_dir / "app.py").read_text(encoding="utf-8")
 
 
 def test_bimi_logo_is_valid_svg_tiny_ps():
