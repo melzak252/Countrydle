@@ -106,6 +106,10 @@ class ContinentalQuestion(Base):
     clarification = Column(String, nullable=True)
     context = Column(String, nullable=True)
     fact_provenance = Column(JSON, nullable=False, default=list, server_default="[]")
+    response_ms = Column(Integer, nullable=True)
+    route_source = Column(String(32), nullable=True)
+    planner_ms = Column(Integer, nullable=True)
+    fallback_ms = Column(Integer, nullable=True)
     asked_at = Column(DateTime, server_default=func.now(), nullable=False)
 
     user = relationship("User")

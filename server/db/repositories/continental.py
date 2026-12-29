@@ -316,6 +316,10 @@ class ContinentalQuestionRepository:
             clarification=getattr(question_create, "clarification", None),
             context=getattr(question_create, "context", None),
             fact_provenance=question_create.fact_provenance,
+            response_ms=getattr(question_create, "response_ms", None),
+            route_source=getattr(question_create, "route_source", None),
+            planner_ms=getattr(question_create, "planner_ms", None),
+            fallback_ms=getattr(question_create, "fallback_ms", None),
         )
         self.session.add(new_quest)
         await self.session.flush()

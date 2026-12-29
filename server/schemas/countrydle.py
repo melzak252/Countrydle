@@ -42,6 +42,10 @@ class QuestionCreate(QuestionEnhanced):
     guest_id: str | None = None
     server_version: str | None = SERVER_VERSION
     fact_provenance: list[dict] = Field(default_factory=list)
+    response_ms: int | None = None
+    route_source: str | None = None
+    planner_ms: int | None = None
+    fallback_ms: int | None = None
     map_highlight: MapHighlight | None = Field(default=None, exclude=True)
 
     model_config = ConfigDict(from_attributes=True)

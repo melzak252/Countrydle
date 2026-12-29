@@ -70,6 +70,10 @@ class WojewodztwoQuestionCreate(BaseModel):
     context: Optional[str]
     intent: Optional[str] = None
     required_info: Optional[str] = None
+    response_ms: Optional[int] = None
+    route_source: Optional[str] = None
+    planner_ms: Optional[int] = None
+    fallback_ms: Optional[int] = None
     map_highlight: Optional[MapHighlight] = Field(default=None, exclude=True)
 
 

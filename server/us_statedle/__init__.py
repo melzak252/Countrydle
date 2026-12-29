@@ -3,7 +3,9 @@ from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
     lock_question_state, claim_guest_questions,
 )
+import time
 from typing import Union, List
+from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, Response
 from utils.guest_session import (
@@ -351,6 +353,8 @@ async def _do_ask_question(
     request: Request,
     response: Response,
 ):
+    started_perf = time.perf_counter()
+    evidence: dict = {}
     day_state = await USStatedleDayRepository(session).get_today_us_state()
     if not day_state:
         day_state = await USStatedleDayRepository(session).generate_new_day_us_state()
@@ -362,7 +366,7 @@ async def _do_ask_question(
     await session.commit()
 
     question_create, planned_question = await uutils.analyze_and_answer_locally(
-        question.question, day_state, user, session
+        question.question, day_state, user, session, evidence=evidence
     )
     question_vector = None
     if question_create is None:
@@ -375,9 +379,10 @@ async def _do_ask_question(
             )
         else:
             question_create, question_vector = await uutils.ask_question(
-                enhanced, day_state, user, session
+                enhanced, day_state, user, session, evidence=evidence
             )
 
+    attach_question_timing(question_create, evidence, started_perf)
     if not is_answered(question_create):
         if question_create.valid is False:
             return await record_invalid_question(

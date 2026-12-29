@@ -75,6 +75,10 @@ class USStatedleQuestion(Base):
     answer = Column(Boolean)
     clarification = Column(String)
     explanation = Column(String, nullable=False)
+    response_ms = Column(Integer, nullable=True)
+    route_source = Column(String(32), nullable=True)
+    planner_ms = Column(Integer, nullable=True)
+    fallback_ms = Column(Integer, nullable=True)
     asked_at = Column(DateTime, default=func.now())
 
     user = relationship("User")

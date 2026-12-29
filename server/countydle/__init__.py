@@ -1,5 +1,7 @@
 from datetime import datetime
+import time
 from typing import List, Union
+from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -397,6 +399,8 @@ async def _do_ask_question(
     request: Request,
     response: Response,
 ):
+    started_perf = time.perf_counter()
+    evidence: dict = {}
     day_state = await CountydleDayRepository(session).get_today_county()
     if not day_state:
         day_state = await CountydleDayRepository(session).generate_new_day_county()
@@ -407,7 +411,7 @@ async def _do_ask_question(
     await session.commit()
 
     question_create, planned_question = await cutils.analyze_and_answer_locally(
-        question.question, day_state, user, session
+        question.question, day_state, user, session, evidence=evidence
     )
     if question_create is None:
         enhanced = cutils.question_enhanced_from_plan(question.question, planned_question)
@@ -423,8 +427,11 @@ async def _do_ask_question(
                 context=None,
             )
         else:
-            question_create, _ = await cutils.ask_question(enhanced, day_state, user, session)
+            question_create, _ = await cutils.ask_question(
+                enhanced, day_state, user, session, evidence=evidence
+            )
 
+    attach_question_timing(question_create, evidence, started_perf)
     if not is_answered(question_create):
         if question_create.valid is False:
             return await record_invalid_question(

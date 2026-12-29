@@ -1,7 +1,9 @@
 from db.models import CountrydleState, CountrydleQuestion
 from datetime import UTC, datetime
 import logging
+import time
 from utils.country_cost_metrics import append_metrics
+from utils.question_timing import attach_question_timing
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
     lock_question_state, claim_guest_questions,
@@ -856,6 +858,8 @@ async def _do_ask_question(
     response: Response,
     evidence: dict | None = None,
 ):
+    started_perf = time.perf_counter()
+    evidence = {} if evidence is None else evidence
     daily_country = await CountrydleRepository(session).get_today_country()
     if not daily_country:
         daily_country = await CountrydleRepository(session).generate_new_day_country()
@@ -903,6 +907,7 @@ async def _do_ask_question(
                 question=enhanced, day_country=daily_country, user=user, session=session,
                 evidence=evidence,
             )
+    attach_question_timing(question_create, evidence, started_perf)
     if question_create.valid and question_create.answer is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

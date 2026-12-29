@@ -223,7 +223,16 @@ class FlagdleQuestionRepository:
 
     async def create_question(self, question_create):
         data = question_create.model_dump()
-        for field in ("intent", "required_info", "server_version", "clarification"):
+        for field in (
+            "intent",
+            "required_info",
+            "server_version",
+            "clarification",
+            "response_ms",
+            "route_source",
+            "planner_ms",
+            "fallback_ms",
+        ):
             data.pop(field, None)
         question = FlagdleQuestion(**data)
         self.session.add(question)
