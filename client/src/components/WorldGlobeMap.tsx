@@ -15,6 +15,7 @@ import {
   featureCentroidLng,
   featureFocusBounds,
   getGlobePalette,
+  isScreenPointOnGlobe,
   minWorldZoomForSize,
   normalizeGlobeName,
   regionalZoomForSize,
@@ -44,6 +45,8 @@ interface WorldGlobeMapProps {
   zoomInNonce: number;
   zoomOutNonce: number;
   onWebGLError?: () => void;
+  interactive?: boolean;
+  cameraTarget?: { center: [number, number]; zoom: number; duration?: number } | null;
 }
 
 interface HoverTooltipState {
@@ -182,6 +185,8 @@ export default function WorldGlobeMap({
   zoomInNonce,
   zoomOutNonce,
   onWebGLError,
+  interactive = true,
+  cameraTarget = null,
 }: WorldGlobeMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -221,6 +226,7 @@ export default function WorldGlobeMap({
   const initialDarkRef = useRef(isDark);
   const initialCenterRef = useRef(initialCenter);
   const initialZoomConfigRef = useRef({ initialLeafletZoom, minLeafletZoom, maxZoom });
+  const initialInteractiveRef = useRef(interactive);
   const graticuleGeoJson = useMemo(() => buildGraticuleGeoJson(), []);
   const referenceLinesGeoJson = useMemo(() => buildReferenceLinesGeoJson(), []);
 
@@ -235,6 +241,7 @@ export default function WorldGlobeMap({
     revealedName,
     onCountryClick,
     onWebGLError,
+    cameraTarget,
     showReferenceLines,
     hideUnlistedTooltips,
     visibleNameSet,
@@ -253,6 +260,7 @@ export default function WorldGlobeMap({
       revealedName,
       onCountryClick,
       onWebGLError,
+      cameraTarget,
       showReferenceLines,
       hideUnlistedTooltips,
       visibleNameSet,
@@ -270,6 +278,7 @@ export default function WorldGlobeMap({
     revealedName,
     onCountryClick,
     onWebGLError,
+    cameraTarget,
     showReferenceLines,
     hideUnlistedTooltips,
     visibleNameSet,
@@ -599,6 +608,7 @@ export default function WorldGlobeMap({
         zoom: initialZoom,
         minZoom: initialMinZoom,
         maxZoom: initialZoomConfigRef.current.maxZoom,
+        interactive: initialInteractiveRef.current,
         pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
         renderWorldCopies: true,
         pitchWithRotate: false,
@@ -637,11 +647,20 @@ export default function WorldGlobeMap({
         hoveredIdRef.current = null;
       }
       setTooltip(null);
-      map.getCanvas().style.cursor = 'grab';
+      map.getCanvas().style.cursor = initialInteractiveRef.current ? 'grab' : 'default';
     };
 
     map.on('load', () => {
       mapReadyRef.current = true;
+      if (!initialInteractiveRef.current) {
+        map.getCanvas().style.cursor = 'default';
+      }
+      if (currentRef.current.cameraTarget) {
+        map.jumpTo({
+          center: currentRef.current.cameraTarget.center,
+          zoom: currentRef.current.cameraTarget.zoom,
+        });
+      }
       setIsGlobeZoomedOut(map.getZoom() < 4.4);
       map.setLayoutProperty(
         'reference-lines',
@@ -664,6 +683,7 @@ export default function WorldGlobeMap({
         : true;
 
     const handleClick = (event: MapLayerMouseEvent) => {
+      if (!isScreenPointOnGlobe(map, event.point)) return;
       const feature = event.features?.[0];
       const name = getFeatureName(feature, currentRef.current.featureNameProp);
       if (!name) return;
@@ -677,6 +697,7 @@ export default function WorldGlobeMap({
 
     const handleContextMenu = (event: MapLayerMouseEvent) => {
       event.preventDefault();
+      if (!isScreenPointOnGlobe(map, event.point)) return;
       const feature = event.features?.[0];
       const name = getFeatureName(feature, currentRef.current.featureNameProp);
       if (!name) return;
@@ -688,6 +709,10 @@ export default function WorldGlobeMap({
 
     const handleMouseMove = (event: MapLayerMouseEvent) => {
       if (!isFinePointer()) return;
+      if (!isScreenPointOnGlobe(map, event.point)) {
+        clearHover();
+        return;
+      }
       const feature = event.features?.[0];
       const name = getFeatureName(feature, currentRef.current.featureNameProp);
       if (!feature || !name || !isEligible(name)) {
@@ -724,11 +749,20 @@ export default function WorldGlobeMap({
       });
     };
 
-    map.on('click', 'countries-fill', handleClick);
-    map.on('contextmenu', 'countries-fill', handleContextMenu);
-    map.on('mousemove', 'countries-fill', handleMouseMove);
-    map.on('mouseleave', 'countries-fill', clearHover);
-    map.on('dragstart', clearHover);
+    const handleMapMouseMove = (event: maplibregl.MapMouseEvent) => {
+      if (!isScreenPointOnGlobe(map, event.point)) {
+        clearHover();
+      }
+    };
+
+    if (initialInteractiveRef.current) {
+      map.on('click', 'countries-fill', handleClick);
+      map.on('contextmenu', 'countries-fill', handleContextMenu);
+      map.on('mousemove', 'countries-fill', handleMouseMove);
+      map.on('mousemove', handleMapMouseMove);
+      map.on('mouseleave', 'countries-fill', clearHover);
+      map.on('dragstart', clearHover);
+    }
 
     let lastWidth = initWidth;
     let lastHeight = initHeight;
@@ -905,7 +939,21 @@ export default function WorldGlobeMap({
   }, [zoomOutNonce]);
 
   useEffect(() => {
-    if (interaction.isGameOver && revealedName) {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current || !cameraTarget) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.easeTo({
+      center: cameraTarget.center,
+      zoom: cameraTarget.zoom,
+      duration: prefersReduced ? 0 : (cameraTarget.duration ?? 900),
+      essential: true,
+    });
+  }, [cameraTarget]);
+
+  useEffect(() => {
+    if (interaction.isGameOver && revealedName && initialInteractiveRef.current) {
       focusFeature(revealedName);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

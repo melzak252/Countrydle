@@ -13,6 +13,7 @@ import {
   EOX_SATELLITE_TILE_URL,
   featureFocusBounds,
   getGlobePalette,
+  isScreenPointOnGlobe,
   normalizeGlobeName,
   regionalZoomForSize,
 } from '../lib/globeHelpers';
@@ -512,6 +513,7 @@ export default function MapQuizGlobe({
 
     const handleClick = (event: MapLayerMouseEvent) => {
       if (currentRef.current.disabled) return;
+      if (!isScreenPointOnGlobe(map, event.point)) return;
       const feature = event.features?.[0];
       const entityId = Number(feature?.properties?.id);
       const name = typeof feature?.properties?.name === 'string' ? feature.properties.name : '';
@@ -522,6 +524,10 @@ export default function MapQuizGlobe({
 
     const handleMouseMove = (event: MapLayerMouseEvent) => {
       if (!isFinePointer()) return;
+      if (!isScreenPointOnGlobe(map, event.point)) {
+        clearHover();
+        return;
+      }
       const feature = event.features?.[0];
       const name = typeof feature?.properties?.name === 'string' ? feature.properties.name : '';
       if (!feature || !name) {
@@ -550,8 +556,15 @@ export default function MapQuizGlobe({
       }
     };
 
+    const handleMapMouseMove = (event: maplibregl.MapMouseEvent) => {
+      if (!isScreenPointOnGlobe(map, event.point)) {
+        clearHover();
+      }
+    };
+
     map.on('click', 'regions-fill', handleClick);
     map.on('mousemove', 'regions-fill', handleMouseMove);
+    map.on('mousemove', handleMapMouseMove);
     map.on('mouseleave', 'regions-fill', clearHover);
 
     let lastW = initW;
