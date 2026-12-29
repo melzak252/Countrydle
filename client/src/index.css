@@ -55,6 +55,17 @@ body {
   color: rgb(var(--app-text));
 }
 
+/* Keep digits aligned for timers, scores, and counts while sharing the Inter UI font. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep serif numerals aligned on the baseline across desktop and mobile OSes. */
+.font-serif {
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+}
+
 /* Lock document viewport on fullscreen map games so mobile browsers cannot scroll into empty 100vh space. */
 html[data-fullscreen-game="true"],
 html[data-fullscreen-game="true"] body {

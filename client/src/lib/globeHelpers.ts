@@ -229,3 +229,23 @@ export function featureCentroidLng(geom: Geometry | null | undefined): number {
 export function normalizeGlobeName(name: string): string {
   return name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 }
+
+export interface GlobeSurfaceCheckMap {
+  transform?: {
+    // MapLibre's Point class implements { x, y } with extra methods; keep contravariant checks compatible.
+    isPointOnMapSurface?: (point: never) => boolean;
+  };
+  unproject: (point: [number, number]) => { lng: number; lat: number };
+  project: (lngLat: { lng: number; lat: number }) => { x: number; y: number };
+}
+
+export function isScreenPointOnGlobe(
+  map: GlobeSurfaceCheckMap,
+  point: { x: number; y: number },
+): boolean {
+  if (typeof map.transform?.isPointOnMapSurface === 'function') {
+    return Boolean(map.transform.isPointOnMapSurface(point as never));
+  }
+  const projected = map.project(map.unproject([point.x, point.y]));
+  return Math.hypot(projected.x - point.x, projected.y - point.y) <= 4;
+}

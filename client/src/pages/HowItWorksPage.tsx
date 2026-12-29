@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Cpu, Database, GitBranch, Search, Zap } from 'lucide-react';
 import AdSenseUnit from '../components/AdSenseUnit';
+import GameWalkthroughDemo from '../components/GameWalkthroughDemo';
 import { cn } from '../lib/utils';
 
 const PIPELINE_STEPS = [
@@ -99,6 +100,15 @@ export default function HowItWorksPage() {
         <h1 className="font-serif text-3xl leading-tight tracking-tight text-app-text sm:text-4xl">How Countrydle Answers Questions</h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-app-text-secondary">Countrydle uses a hybrid answer engine, not an infallible geography oracle. Some questions use deterministic templates and local facts; others need AI interpretation or fallback. Both paths can produce incorrect answers.</p>
       </header>
+
+      <section aria-labelledby="walkthrough-heading" className="min-w-0 space-y-3">
+        <h2 id="walkthrough-heading" className="font-serif text-2xl text-app-text">
+          See how a round plays
+        </h2>
+        <div className="max-w-3xl">
+          <GameWalkthroughDemo />
+        </div>
+      </section>
 
       <section aria-labelledby="answer-pipeline" className="min-w-0 space-y-4">
         <h2 id="answer-pipeline" className="flex items-center gap-2.5 font-serif text-2xl text-app-text">

@@ -39,8 +39,9 @@ export default {
         },
       },
       fontFamily: {
+        serif: ['Castoro', 'ui-serif', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        mono: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
     },
   },
