@@ -198,12 +198,15 @@ export function ControlledUSStatesMap({
   const [focusCorrectNonce, setFocusCorrectNonce] = useState(0);
   const [zoomInNonce, setZoomInNonce] = useState(0);
   const [zoomOutNonce, setZoomOutNonce] = useState(0);
-  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const [webglFailed, setWebglFailed] = useState(false);
+  const useWebGLMap = canToggleGlobe && !webglFailed;
+  const activeProjection: MapProjectionMode = useWebGLMap ? projectionMode : 'flat';
   const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
     setProjectionMode(mode);
     saveProjectionMode(mode);
   }, []);
   const handleWebGLError = useCallback(() => {
+    setWebglFailed(true);
     setProjectionMode('flat');
   }, []);
 
@@ -494,7 +497,7 @@ export function ControlledUSStatesMap({
   };
 
   const handleZoomToCorrect = () => {
-    if (activeProjection === 'globe') {
+    if (useWebGLMap) {
       setFocusCorrectNonce((n) => n + 1);
       return;
     }
@@ -520,7 +523,7 @@ export function ControlledUSStatesMap({
   const defaultZoom = isMobileViewport ? 2.4 : 3.4;
 
   const handleZoomIn = () => {
-    if (activeProjection === 'globe') {
+    if (useWebGLMap) {
       setZoomInNonce((n) => n + 1);
       return;
     }
@@ -528,7 +531,7 @@ export function ControlledUSStatesMap({
   };
 
   const handleZoomOut = () => {
-    if (activeProjection === 'globe') {
+    if (useWebGLMap) {
       setZoomOutNonce((n) => n + 1);
       return;
     }
@@ -536,7 +539,7 @@ export function ControlledUSStatesMap({
   };
 
   const handleReset = () => {
-    if (activeProjection === 'globe') {
+    if (useWebGLMap) {
       setResetNonce((n) => n + 1);
       return;
     }
@@ -743,7 +746,7 @@ export function ControlledUSStatesMap({
         )}
       </div>
 
-      {activeProjection === 'globe' ? (
+      {useWebGLMap ? (
         <Suspense fallback={<MapLoading className="h-full w-full" error={false} onRetry={onRetryMap ?? retryMap} />}>
           <WorldGlobeMap
             geoJsonData={geoJsonData}
@@ -764,6 +767,7 @@ export function ControlledUSStatesMap({
             zoomInNonce={zoomInNonce}
             zoomOutNonce={zoomOutNonce}
             onWebGLError={handleWebGLError}
+            projectionMode={activeProjection}
           />
         </Suspense>
       ) : (

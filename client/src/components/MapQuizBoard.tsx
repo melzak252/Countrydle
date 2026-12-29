@@ -321,12 +321,15 @@ export default function MapQuizBoard({
   );
   const [zoomInNonce, setZoomInNonce] = useState(0);
   const [zoomOutNonce, setZoomOutNonce] = useState(0);
-  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const [webglFailed, setWebglFailed] = useState(false);
+  const useWebGLMap = canToggleGlobe && !webglFailed;
+  const activeProjection: MapProjectionMode = useWebGLMap ? projectionMode : 'flat';
   const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
     setProjectionMode(mode);
     saveProjectionMode(mode);
   }, []);
   const handleWebGLError = useCallback(() => {
+    setWebglFailed(true);
     setProjectionMode('flat');
   }, []);
   const isDark = useThemeStore((state) => state.theme === 'dark');
@@ -696,7 +699,7 @@ export default function MapQuizBoard({
         }
       `}</style>
 
-      {activeProjection === 'globe' ? (
+      {useWebGLMap ? (
         <>
           <Suspense fallback={<MapLoading className="h-full w-full" error={false} onRetry={onRetryMap ?? retryMap} />}>
             <MapQuizGlobe
@@ -717,6 +720,7 @@ export default function MapQuizBoard({
               zoomOutNonce={zoomOutNonce}
               onSelectEntity={handleGlobeSelect}
               onWebGLError={handleWebGLError}
+              projectionMode={activeProjection}
             />
           </Suspense>
           <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-[600] flex flex-col overflow-hidden rounded border border-app-border/45 bg-app-surface/95 shadow-sm">

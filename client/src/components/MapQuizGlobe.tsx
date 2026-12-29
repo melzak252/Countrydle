@@ -18,7 +18,7 @@ import {
   normalizeGlobeName,
   regionalZoomForSize,
 } from '../lib/globeHelpers';
-import { WORLD_BASEMAP_TILE_URLS } from '../lib/mapProjection';
+import { WORLD_BASEMAP_TILE_URLS, type MapProjectionMode } from '../lib/mapProjection';
 import { MAP_THEME } from '../lib/mapTheme';
 import { useThemeStore } from '../stores/themeStore';
 import GlobeBackdropArt from './GlobeBackdropArt';
@@ -43,6 +43,7 @@ interface MapQuizGlobeProps {
   zoomOutNonce: number;
   onSelectEntity?: (entityId: number, entityName: string) => void;
   onWebGLError?: () => void;
+  projectionMode?: MapProjectionMode;
 }
 
 interface HoverTooltipState {
@@ -105,6 +106,7 @@ export default function MapQuizGlobe({
   zoomOutNonce,
   onSelectEntity,
   onWebGLError,
+  projectionMode = 'globe',
 }: MapQuizGlobeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -143,6 +145,7 @@ export default function MapQuizGlobe({
   const initialBasemapRef = useRef(basemap);
   const initialCenterLngLatRef = useRef<[number, number]>([center[1], center[0]]);
   const initialZoomConfigRef = useRef({ leafletZoom, leafletMinZoom, maxZoom });
+  const initialProjectionRef = useRef<MapProjectionMode>(projectionMode);
 
   const currentRef = useRef({
     indexedGeoJson,
@@ -158,6 +161,7 @@ export default function MapQuizGlobe({
     disabled,
     onSelectEntity,
     onWebGLError,
+    projectionMode,
   });
   useLayoutEffect(() => {
     currentRef.current = {
@@ -174,6 +178,7 @@ export default function MapQuizGlobe({
       disabled,
       onSelectEntity,
       onWebGLError,
+      projectionMode,
     };
   }, [
     indexedGeoJson,
@@ -189,6 +194,7 @@ export default function MapQuizGlobe({
     disabled,
     onSelectEntity,
     onWebGLError,
+    projectionMode,
   ]);
 
   const applyAllFeatureStates = (map: maplibregl.Map, animate = false) => {
@@ -308,12 +314,14 @@ export default function MapQuizGlobe({
 
     const initW = container.clientWidth || window.innerWidth;
     const initH = container.clientHeight || window.innerHeight;
-    const { zoom: initialZoom, minZoom: initialMinZoom } = regionalZoomForSize(
+    const { zoom: initialZoom, minZoom: baseMinZoom } = regionalZoomForSize(
       initW,
       initH,
       initialZoomConfigRef.current.leafletZoom,
       initialZoomConfigRef.current.leafletMinZoom,
     );
+    const initIsFlat = initialProjectionRef.current === 'flat';
+    const initialMinZoom = initIsFlat ? Math.max(0, baseMinZoom - 0.5) : baseMinZoom;
     const initialPalette = getGlobePalette(initialDarkRef.current);
     const initBasemap = initialBasemapRef.current;
     const initDark = initialDarkRef.current;
@@ -321,8 +329,8 @@ export default function MapQuizGlobe({
 
     const style: StyleSpecification = {
       version: 8,
-      projection: { type: 'globe' },
-      sky: initialPalette.sky as NonNullable<StyleSpecification['sky']>,
+      projection: { type: initIsFlat ? 'mercator' : 'globe' },
+      sky: (initIsFlat ? { 'atmosphere-blend': 0 } : initialPalette.sky) as NonNullable<StyleSpecification['sky']>,
       sources: {
         'basemap-light': {
           type: 'raster',
@@ -537,7 +545,7 @@ export default function MapQuizGlobe({
 
     const handleClick = (event: MapLayerMouseEvent) => {
       if (currentRef.current.disabled) return;
-      if (!isScreenPointOnGlobe(map, event.point)) return;
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) return;
       const feature = event.features?.[0];
       const entityId = Number(feature?.properties?.id);
       const name = typeof feature?.properties?.name === 'string' ? feature.properties.name : '';
@@ -548,7 +556,7 @@ export default function MapQuizGlobe({
 
     const handleMouseMove = (event: MapLayerMouseEvent) => {
       if (!isFinePointer()) return;
-      if (!isScreenPointOnGlobe(map, event.point)) {
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) {
         clearHover();
         return;
       }
@@ -581,7 +589,7 @@ export default function MapQuizGlobe({
     };
 
     const handleMapMouseMove = (event: maplibregl.MapMouseEvent) => {
-      if (!isScreenPointOnGlobe(map, event.point)) {
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) {
         clearHover();
       }
     };
@@ -607,13 +615,13 @@ export default function MapQuizGlobe({
                 window.clearTimeout(resizeTimer);
                 resizeTimer = window.setTimeout(() => {
                   map.resize();
-                  const { minZoom: nextMin } = regionalZoomForSize(
+                  const { minZoom: baseMin } = regionalZoomForSize(
                     width,
                     height,
                     currentRef.current.leafletZoom,
                     currentRef.current.leafletMinZoom,
                   );
-                  map.setMinZoom(nextMin);
+                  map.setMinZoom(currentRef.current.projectionMode === 'flat' ? Math.max(0, baseMin - 0.5) : baseMin);
                 }, 80);
               }
             }
@@ -689,10 +697,37 @@ export default function MapQuizGlobe({
       map.setPaintProperty('regions-hover-line', 'line-color', nextHover.stroke);
     }
     if (typeof map.setSky === 'function') {
-      map.setSky(nextPalette.sky as NonNullable<StyleSpecification['sky']>);
+      const nextSky =
+        currentRef.current.projectionMode === 'flat' ? { 'atmosphere-blend': 0 } : nextPalette.sky;
+      map.setSky(nextSky as NonNullable<StyleSpecification['sky']>);
     }
     applyAllFeatureStates(map, false);
   }, [basemap, isDark]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !mapReadyRef.current || !container) return;
+    const isFlat = projectionMode === 'flat';
+    if (typeof map.setProjection === 'function') {
+      map.setProjection({ type: isFlat ? 'mercator' : 'globe' });
+    }
+    if (typeof map.setSky === 'function') {
+      const nextSky = isFlat ? { 'atmosphere-blend': 0 } : getGlobePalette(isDark).sky;
+      map.setSky(nextSky as NonNullable<StyleSpecification['sky']>);
+    }
+    const { minZoom: baseMin } = regionalZoomForSize(
+      container.clientWidth || window.innerWidth,
+      container.clientHeight || window.innerHeight,
+      currentRef.current.leafletZoom,
+      currentRef.current.leafletMinZoom,
+    );
+    const nextMinZoom = isFlat ? Math.max(0, baseMin - 0.5) : baseMin;
+    map.setMinZoom(nextMinZoom);
+    if (map.getZoom() < nextMinZoom) {
+      map.easeTo({ zoom: nextMinZoom, duration: 250 });
+    }
+  }, [projectionMode, isDark]);
 
   useEffect(() => {
     if (resetSignal === lastResetRef.current) return;
@@ -743,12 +778,15 @@ export default function MapQuizGlobe({
     <div
       className="globe-map-surface relative h-full w-full max-w-full overflow-hidden"
       style={{
-        background: basemap === 'satellite' && !isDark
-          ? 'radial-gradient(circle at 50% 50%, #1d2b3a 0%, #121b26 52%, #090e14 100%)'
-          : palette.backdrop,
+        background:
+          projectionMode === 'flat'
+            ? oceanColorFor(basemap, isDark)
+            : basemap === 'satellite' && !isDark
+              ? 'radial-gradient(circle at 50% 50%, #1d2b3a 0%, #121b26 52%, #090e14 100%)'
+              : palette.backdrop,
       }}
     >
-      <GlobeBackdropArt isDark={isDark || basemap === 'satellite'} visible={isGlobeZoomedOut} />
+      <GlobeBackdropArt isDark={isDark || basemap === 'satellite'} visible={projectionMode === 'globe' && isGlobeZoomedOut} />
       <div
         ref={containerRef}
         className="relative z-10 h-full w-full"

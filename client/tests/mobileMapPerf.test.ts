@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { getMapPerfProfile } from '../src/lib/globeHelpers';
+import { defaultFlatWorldZoomForSize, getMapPerfProfile, minFlatWorldZoomForSize } from '../src/lib/globeHelpers';
 
 test('getMapPerfProfile uses high-quality settings on fine-pointer desktop', () => {
   const profile = getMapPerfProfile({
@@ -51,4 +51,12 @@ test('getMapPerfProfile disables antialias and lowers DPR further on low-end mob
   expect(profile.waveFrameIntervalMs).toBe(33);
   expect(profile.leafletCanvasPadding).toBe(0.25);
   expect(profile.leafletCanvasRatio).toBe(1.5);
+});
+
+test('flat world zoom helpers allow full world zoom-out on mobile and desktop', () => {
+  expect(minFlatWorldZoomForSize(390)).toBe(0);
+  expect(defaultFlatWorldZoomForSize(390)).toBeCloseTo(0.35, 5);
+  expect(minFlatWorldZoomForSize(1280)).toBeLessThanOrEqual(1.15);
+  expect(defaultFlatWorldZoomForSize(1280)).toBeLessThanOrEqual(1.6);
+  expect(defaultFlatWorldZoomForSize(1280)).toBeGreaterThan(minFlatWorldZoomForSize(1280));
 });

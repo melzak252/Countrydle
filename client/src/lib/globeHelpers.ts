@@ -15,6 +15,14 @@ export function minWorldZoomForSize(width: number, height: number): number {
   return Math.max(0, defaultWorldZoomForSize(width, height) - 0.55);
 }
 
+export function minFlatWorldZoomForSize(width: number, _height?: number): number {
+  return Math.max(0, Math.min(1.15, Math.log2(Math.max(320, width) / 600)));
+}
+
+export function defaultFlatWorldZoomForSize(width: number, height?: number): number {
+  return Math.max(0.25, Math.min(1.6, minFlatWorldZoomForSize(width, height) + 0.35));
+}
+
 export function regionalZoomForSize(
   width: number,
   height: number,

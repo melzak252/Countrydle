@@ -214,6 +214,7 @@ interface MapControlsProps {
   showReferenceLines?: boolean;
   onToggleReferenceLines?: () => void;
   canToggleProjection?: boolean;
+  useWebGLMap?: boolean;
   projectionMode?: MapProjectionMode;
   onProjectionChange?: (mode: MapProjectionMode) => void;
   onResetGlobe?: () => void;
@@ -231,6 +232,7 @@ function MapControls({
   showReferenceLines,
   onToggleReferenceLines,
   canToggleProjection = false,
+  useWebGLMap = false,
   projectionMode = 'flat',
   onProjectionChange,
   onResetGlobe,
@@ -241,7 +243,7 @@ function MapControls({
   const { isGameOver, activeMarkerColor, setActiveMarkerColor, clearMapMarkings } = interaction;
 
   const handleZoomIn = () => {
-    if (projectionMode === 'globe') {
+    if (useWebGLMap) {
       onZoomInGlobe?.();
       return;
     }
@@ -249,7 +251,7 @@ function MapControls({
   };
 
   const handleZoomOut = () => {
-    if (projectionMode === 'globe') {
+    if (useWebGLMap) {
       onZoomOutGlobe?.();
       return;
     }
@@ -257,7 +259,7 @@ function MapControls({
   };
 
   const handleZoomToCorrect = () => {
-    if (projectionMode === 'globe') {
+    if (useWebGLMap) {
       onFocusCorrectGlobe?.();
       return;
     }
@@ -275,7 +277,7 @@ function MapControls({
   };
 
   const handleResetView = () => {
-    if (projectionMode === 'globe') {
+    if (useWebGLMap) {
       onResetGlobe?.();
       return;
     }
@@ -622,17 +624,22 @@ export function ControlledMapBox({
   const [focusCorrectNonce, setFocusCorrectNonce] = useState(0);
   const [zoomInNonce, setZoomInNonce] = useState(0);
   const [zoomOutNonce, setZoomOutNonce] = useState(0);
-  const activeProjection: MapProjectionMode = canToggleGlobe ? projectionMode : 'flat';
+  const [webglFailed, setWebglFailed] = useState(false);
+  const useWebGLMap = canToggleGlobe && !webglFailed;
+  const activeProjection: MapProjectionMode = useWebGLMap ? projectionMode : 'flat';
+  const fallbackMinZoom = isWorldMap && !useWebGLMap ? (perf.isTouch ? 1 : 1.8) : minZoom;
+  const fallbackZoom = isWorldMap && !useWebGLMap ? (perf.isTouch ? 1.5 : 2.3) : zoom;
   const handleProjectionChange = useCallback((mode: MapProjectionMode) => {
     setProjectionMode(mode);
     saveProjectionMode(mode);
   }, []);
   const handleWebGLError = useCallback(() => {
+    setWebglFailed(true);
     setProjectionMode('flat');
   }, []);
   const leafletGeoJsonData = useMemo(
-    () => (geoJsonData && isWorldMap ? wrapWorldFeatureCollection(geoJsonData) : geoJsonData),
-    [geoJsonData, isWorldMap],
+    () => (!geoJsonData ? null : !useWebGLMap && isWorldMap ? wrapWorldFeatureCollection(geoJsonData) : geoJsonData),
+    [geoJsonData, isWorldMap, useWebGLMap],
   );
   const graticuleLines = isWorldMap ? WORLD_GRATICULE_LINES : GRATICULE_LINES;
   const equatorCoords = isWorldMap ? WORLD_EQUATOR_COORDINATES : EQUATOR_COORDINATES;
@@ -956,7 +963,7 @@ export function ControlledMapBox({
             filter: brightness(1.26) contrast(1.06);
         }
       `}</style>
-      {activeProjection === 'globe' ? (
+      {useWebGLMap ? (
         <Suspense
           fallback={
             <MapLoading
@@ -982,20 +989,21 @@ export function ControlledMapBox({
             zoomInNonce={zoomInNonce}
             zoomOutNonce={zoomOutNonce}
             onWebGLError={handleWebGLError}
+            projectionMode={activeProjection}
           />
         </Suspense>
       ) : (
         <MapContainer 
           className={isDark ? 'world-flat-dark-tiles' : 'map-quiz-surface'}
           center={center} 
-          zoom={zoom}
+          zoom={fallbackZoom}
           zoomControl={false}
           style={{
             height: '100%',
             width: '100%',
             background: isDark ? '#1b2633' : '#dce7ef',
           }}
-          minZoom={minZoom}
+          minZoom={fallbackMinZoom}
           maxZoom={maxZoom}
           maxBounds={EARTH_PAN_BOUNDS}
           maxBoundsViscosity={0}
@@ -1066,10 +1074,11 @@ export function ControlledMapBox({
         map={map}
         interaction={interaction}
         defaultCenter={center}
-        defaultZoom={zoom}
+        defaultZoom={isWorldMap && !useWebGLMap ? fallbackZoom : zoom}
         showReferenceLines={showReferenceLines}
         onToggleReferenceLines={() => setShowReferenceLines((prev) => !prev)}
-        canToggleProjection={canToggleGlobe}
+        canToggleProjection={useWebGLMap}
+        useWebGLMap={useWebGLMap}
         projectionMode={activeProjection}
         onProjectionChange={handleProjectionChange}
         onResetGlobe={() => setResetNonce((n) => n + 1)}

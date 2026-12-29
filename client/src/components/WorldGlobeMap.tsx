@@ -12,16 +12,18 @@ import {
   buildReferenceLinesGeoJson,
   DEFAULT_WORLD_CENTER,
   defaultWorldZoomForSize,
+  defaultFlatWorldZoomForSize,
   featureCentroidLng,
   featureFocusBounds,
   getGlobePalette,
   getMapPerfProfile,
   isScreenPointOnGlobe,
+  minFlatWorldZoomForSize,
   minWorldZoomForSize,
   normalizeGlobeName,
   regionalZoomForSize,
 } from '../lib/globeHelpers';
-import { adaptCountryStyleForBasemap, WORLD_BASEMAP_TILE_URLS } from '../lib/mapProjection';
+import { adaptCountryStyleForBasemap, WORLD_BASEMAP_TILE_URLS, type MapProjectionMode } from '../lib/mapProjection';
 import { getCountryFeatureStyle, getRegionFeatureStyle, MAP_THEME } from '../lib/mapTheme';
 import { useThemeStore } from '../stores/themeStore';
 import GlobeBackdropArt from './GlobeBackdropArt';
@@ -48,6 +50,7 @@ interface WorldGlobeMapProps {
   onWebGLError?: () => void;
   interactive?: boolean;
   cameraTarget?: { center: [number, number]; zoom: number; duration?: number } | null;
+  projectionMode?: MapProjectionMode;
 }
 
 interface HoverTooltipState {
@@ -100,9 +103,19 @@ function computeZoomRange(
   height: number,
   initialLeafletZoom?: number,
   minLeafletZoom?: number,
+  projectionMode: MapProjectionMode = 'globe',
 ): { zoom: number; minZoom: number } {
   if (initialLeafletZoom !== undefined && minLeafletZoom !== undefined) {
-    return regionalZoomForSize(width, height, initialLeafletZoom, minLeafletZoom);
+    const regional = regionalZoomForSize(width, height, initialLeafletZoom, minLeafletZoom);
+    return projectionMode === 'flat'
+      ? { zoom: regional.zoom, minZoom: Math.max(0, regional.minZoom - 0.5) }
+      : regional;
+  }
+  if (projectionMode === 'flat') {
+    return {
+      zoom: defaultFlatWorldZoomForSize(width, height),
+      minZoom: minFlatWorldZoomForSize(width, height),
+    };
   }
   return {
     zoom: defaultWorldZoomForSize(width, height),
@@ -188,6 +201,7 @@ export default function WorldGlobeMap({
   onWebGLError,
   interactive = true,
   cameraTarget = null,
+  projectionMode = 'globe',
 }: WorldGlobeMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -229,6 +243,7 @@ export default function WorldGlobeMap({
   const initialCenterRef = useRef(initialCenter);
   const initialZoomConfigRef = useRef({ initialLeafletZoom, minLeafletZoom, maxZoom });
   const initialInteractiveRef = useRef(interactive);
+  const initialProjectionRef = useRef<MapProjectionMode>(projectionMode);
   const graticuleGeoJson = useMemo(() => buildGraticuleGeoJson(), []);
   const referenceLinesGeoJson = useMemo(() => buildReferenceLinesGeoJson(), []);
 
@@ -244,6 +259,7 @@ export default function WorldGlobeMap({
     onCountryClick,
     onWebGLError,
     cameraTarget,
+    projectionMode,
     showReferenceLines,
     hideUnlistedTooltips,
     visibleNameSet,
@@ -263,6 +279,7 @@ export default function WorldGlobeMap({
       onCountryClick,
       onWebGLError,
       cameraTarget,
+      projectionMode,
       showReferenceLines,
       hideUnlistedTooltips,
       visibleNameSet,
@@ -281,6 +298,7 @@ export default function WorldGlobeMap({
     onCountryClick,
     onWebGLError,
     cameraTarget,
+    projectionMode,
     showReferenceLines,
     hideUnlistedTooltips,
     visibleNameSet,
@@ -483,12 +501,14 @@ export default function WorldGlobeMap({
       initHeight,
       initialZoomConfigRef.current.initialLeafletZoom,
       initialZoomConfigRef.current.minLeafletZoom,
+      initialProjectionRef.current,
     );
     const initialPalette = getGlobePalette(initialDarkRef.current);
+    const initIsFlat = initialProjectionRef.current === 'flat';
     const style: StyleSpecification = {
       version: 8,
-      projection: { type: 'globe' },
-      sky: initialPalette.sky as NonNullable<StyleSpecification['sky']>,
+      projection: { type: initIsFlat ? 'mercator' : 'globe' },
+      sky: (initIsFlat ? { 'atmosphere-blend': 0 } : initialPalette.sky) as NonNullable<StyleSpecification['sky']>,
       sources: {
         'basemap-light': {
           type: 'raster',
@@ -715,7 +735,7 @@ export default function WorldGlobeMap({
         : true;
 
     const handleClick = (event: MapLayerMouseEvent) => {
-      if (!isScreenPointOnGlobe(map, event.point)) return;
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) return;
       const feature = event.features?.[0];
       const name = getFeatureName(feature, currentRef.current.featureNameProp);
       if (!name) return;
@@ -729,7 +749,7 @@ export default function WorldGlobeMap({
 
     const handleContextMenu = (event: MapLayerMouseEvent) => {
       event.preventDefault();
-      if (!isScreenPointOnGlobe(map, event.point)) return;
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) return;
       const feature = event.features?.[0];
       const name = getFeatureName(feature, currentRef.current.featureNameProp);
       if (!name) return;
@@ -741,7 +761,7 @@ export default function WorldGlobeMap({
 
     const handleMouseMove = (event: MapLayerMouseEvent) => {
       if (!isFinePointer()) return;
-      if (!isScreenPointOnGlobe(map, event.point)) {
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) {
         clearHover();
         return;
       }
@@ -782,7 +802,7 @@ export default function WorldGlobeMap({
     };
 
     const handleMapMouseMove = (event: maplibregl.MapMouseEvent) => {
-      if (!isScreenPointOnGlobe(map, event.point)) {
+      if (currentRef.current.projectionMode === 'globe' && !isScreenPointOnGlobe(map, event.point)) {
         clearHover();
       }
     };
@@ -818,6 +838,7 @@ export default function WorldGlobeMap({
                     height,
                     currentRef.current.initialLeafletZoom,
                     currentRef.current.minLeafletZoom,
+                    currentRef.current.projectionMode,
                   );
                   map.setMinZoom(nextMinZoom);
                   if (crossedBreakpoint && map.getZoom() < 4.4) {
@@ -912,10 +933,37 @@ export default function WorldGlobeMap({
       map.setPaintProperty('countries-hover-line', 'line-color', nextPalette.hoverStroke);
     }
     if (typeof map.setSky === 'function') {
-      map.setSky(nextPalette.sky as NonNullable<StyleSpecification['sky']>);
+      const nextSky =
+        currentRef.current.projectionMode === 'flat' ? { 'atmosphere-blend': 0 } : nextPalette.sky;
+      map.setSky(nextSky as NonNullable<StyleSpecification['sky']>);
     }
     applyAllFeatureStates(map, false);
   }, [isDark]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !mapReadyRef.current || !container) return;
+    const isFlat = projectionMode === 'flat';
+    if (typeof map.setProjection === 'function') {
+      map.setProjection({ type: isFlat ? 'mercator' : 'globe' });
+    }
+    if (typeof map.setSky === 'function') {
+      const nextSky = isFlat ? { 'atmosphere-blend': 0 } : getGlobePalette(isDark).sky;
+      map.setSky(nextSky as NonNullable<StyleSpecification['sky']>);
+    }
+    const { minZoom: nextMinZoom } = computeZoomRange(
+      container.clientWidth || window.innerWidth,
+      container.clientHeight || window.innerHeight,
+      currentRef.current.initialLeafletZoom,
+      currentRef.current.minLeafletZoom,
+      projectionMode,
+    );
+    map.setMinZoom(nextMinZoom);
+    if (map.getZoom() < nextMinZoom) {
+      map.easeTo({ zoom: nextMinZoom, duration: 250 });
+    }
+  }, [projectionMode, isDark]);
 
   const focusFeature = (targetName: string) => {
     const map = mapRef.current;
@@ -943,6 +991,7 @@ export default function WorldGlobeMap({
       container.clientHeight || window.innerHeight,
       currentRef.current.initialLeafletZoom,
       currentRef.current.minLeafletZoom,
+      currentRef.current.projectionMode,
     );
     map.easeTo({
       center: currentRef.current.initialCenter,
@@ -997,14 +1046,18 @@ export default function WorldGlobeMap({
     <div
       className="globe-map-surface relative h-full w-full max-w-full overflow-hidden"
       style={{
-        background: palette.backdrop,
+        background: projectionMode === 'flat' ? palette.ocean : palette.backdrop,
       }}
     >
-      <GlobeBackdropArt isDark={isDark} visible={isGlobeZoomedOut} />
+      <GlobeBackdropArt isDark={isDark} visible={projectionMode === 'globe' && isGlobeZoomedOut} />
       <div
         ref={containerRef}
         className="relative z-10 h-full w-full"
-        aria-label="Interactive 3D globe map. Zoom in to flatten into a regional map."
+        aria-label={
+          projectionMode === 'flat'
+            ? 'Interactive 2D flat map.'
+            : 'Interactive 3D globe map. Zoom in to flatten into a regional map.'
+        }
       />
       {tooltip && (
         <div
