@@ -297,11 +297,11 @@ export default function HomePage() {
                 aria-hidden="true"
                 loading="lazy"
                 decoding="async"
-                className="pointer-events-none absolute inset-0 h-full w-full scale-[1.05] object-cover object-center opacity-[0.24] blur-[7px] transition-opacity duration-300 group-hover:opacity-[0.34] dark:opacity-[0.26] dark:group-hover:opacity-[0.36]"
+                className="pointer-events-none absolute inset-0 h-full w-full scale-[1.05] object-cover object-center opacity-[0.28] blur-[6px] transition-opacity duration-300 group-hover:opacity-[0.38] dark:opacity-[0.30] dark:group-hover:opacity-[0.40]"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-app-surface/90 via-app-surface/80 to-app-surface/65"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-app-surface/75 via-app-surface/55 to-app-surface/35"
               />
 
               <div className="relative z-10 flex flex-1 flex-col">
