@@ -3,27 +3,18 @@ import toast from 'react-hot-toast';
 import {
   ChevronDown,
   ChevronUp,
-  Coins,
-  Compass,
   Copy,
-  Flag,
-  Globe,
-  Landmark,
-  Languages,
+  HelpCircle,
   Loader2,
   Lock,
-  MapPin,
   RefreshCw,
   RotateCcw,
   Search,
-  Sparkles,
   Trophy,
-  Waves,
   X,
 } from 'lucide-react';
 import { ControlledMapBox } from '../components/MapBox';
 import { useDailyDate } from '../hooks/useDailyClock';
-import { useIsMobile } from '../hooks/useMediaQuery';
 import { atlasLinkService } from '../services/api';
 import type { MapMarkerColor } from '../stores/gameStore';
 import type {
@@ -57,21 +48,21 @@ const DEFAULT_CATEGORIES: AtlasLinkCategorySlot[] = [
   { id: 'language', title: 'Language', clues: [], rarity: null, locked: false },
   { id: 'religion', title: 'Religion', clues: [], rarity: null, locked: false },
   { id: 'water', title: 'Water', clues: [], rarity: null, locked: false },
-  { id: 'history', title: 'History / Org', clues: [], rarity: null, locked: false },
-  { id: 'currency', title: 'Currency / Gov', clues: [], rarity: null, locked: false },
+  { id: 'history', title: 'History', clues: [], rarity: null, locked: false },
+  { id: 'currency', title: 'Gov / Currency', clues: [], rarity: null, locked: false },
   { id: 'flag', title: 'Flag', clues: [], rarity: null, locked: false },
-  { id: 'geo', title: 'Border / Dir', clues: [], rarity: null, locked: false },
+  { id: 'geo', title: 'Geo', clues: [], rarity: null, locked: false },
 ];
 
-const CATEGORY_ICONS: Record<AtlasLinkCategory, typeof Globe> = {
-  region: Globe,
-  language: Languages,
-  religion: Sparkles,
-  water: Waves,
-  history: Landmark,
-  currency: Coins,
-  flag: Flag,
-  geo: Compass,
+const SHORT_CATEGORY_LABEL: Record<AtlasLinkCategory, string> = {
+  region: 'Region',
+  language: 'Language',
+  religion: 'Religion',
+  water: 'Water',
+  history: 'History',
+  currency: 'Gov / Currency',
+  flag: 'Flag',
+  geo: 'Geo',
 };
 
 function normalizeLookup(value: string): string {
@@ -114,54 +105,20 @@ function heatToEmoji(heat: AtlasLinkHeat): string {
   }
 }
 
-function rarityBadgeClass(rarity: AtlasLinkRarity | null | undefined): string {
+function rarityDotClass(rarity: AtlasLinkRarity | null | undefined): string {
   switch (rarity) {
     case 'border':
-      return 'border-[#2a5942]/40 bg-[#2a5942]/12 text-[#2a5942] dark:text-[#6ebd92]';
+      return 'bg-[#2a5942] dark:bg-[#6ebd92]';
     case 'rare':
-      return 'border-[#9a6b2f]/45 bg-[#9a6b2f]/12 text-[#8c5d20] dark:text-[#e2b068]';
+      return 'bg-[#b88232] dark:bg-[#e2b068]';
     case 'uncommon':
-      return 'border-[#355c7d]/40 bg-[#355c7d]/12 text-[#2c4e6b] dark:text-[#86b6de]';
     case 'common':
-      return 'border-app-border/30 bg-app-surface-raised text-app-text-secondary';
+      return 'bg-[#355c7d] dark:bg-[#86b6de]';
     case 'fallback':
-      return 'border-[#a84436]/40 bg-[#a84436]/10 text-[#9c3b2e] dark:text-[#ea8a7c]';
+      return 'bg-[#a84436] dark:bg-[#ea8a7c]';
     default:
-      return 'border-app-border/20 bg-transparent text-app-text-muted';
+      return 'bg-app-text-muted/60';
   }
-}
-
-function slotTopBorderClass(rarity: AtlasLinkRarity | null | undefined): string {
-  switch (rarity) {
-    case 'border':
-      return 'border-t-[3px] border-t-[#2a5942] border-app-border/30 bg-app-surface/95';
-    case 'rare':
-      return 'border-t-[3px] border-t-[#b88232] border-app-border/30 bg-app-surface/95';
-    case 'uncommon':
-      return 'border-t-[3px] border-t-[#355c7d] border-app-border/30 bg-app-surface/95';
-    case 'common':
-      return 'border-t-[3px] border-t-app-text-muted/70 border-app-border/30 bg-app-surface/95';
-    case 'fallback':
-      return 'border-t-[3px] border-t-[#a84436] border-app-border/30 bg-app-surface/95';
-    default:
-      return 'border-app-border/25 bg-app-surface/85';
-  }
-}
-
-function tierBadgeLabel(record: AtlasLinkGuessRecord): string {
-  if (record.correct) return 'FOUND';
-  const clue = record.clue;
-  if (!clue) return 'CONCEDED';
-  if (clue.tier === 'border') return 'BORDER';
-  if (clue.tier === 'flag') return 'FLAG 1/1';
-  if (clue.tier === 'compass') return 'COMPASS';
-  if (clue.rarity === 'rare') {
-    return clue.shared_count ? `RARE · ${clue.shared_count}` : 'RARE';
-  }
-  if (clue.rarity === 'uncommon') {
-    return clue.shared_count ? `UNCOMMON · ${clue.shared_count}` : 'UNCOMMON';
-  }
-  return clue.shared_count ? `COMMON · ${clue.shared_count}` : 'COMMON';
 }
 
 function dailyStorageKey(dateStr: string): string {
@@ -192,7 +149,6 @@ function writeStoredDaily(state: StoredDailyState): void {
 
 export default function AtlasLinkPage() {
   const today = useDailyDate();
-  const isMobile = useIsMobile();
   const [mode, setMode] = useState<AtlasLinkMode>('daily');
   const [token, setToken] = useState('');
   const [seed, setSeed] = useState('');
@@ -207,25 +163,23 @@ export default function AtlasLinkPage() {
   const [points, setPoints] = useState(0);
   const [targetCountry, setTargetCountry] = useState<AtlasLinkTargetCountry | null>(null);
   const [isResultDismissed, setIsResultDismissed] = useState(false);
-  const [isPanelOpen, setIsPanelOpen] = useState(() => !isMobile);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const startedAtRef = useRef<number>(Date.now());
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-  const logContainerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setIsPanelOpen(!isMobile);
-  }, [isMobile]);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const helpRef = useRef<HTMLDivElement>(null);
 
   const loadSession = useCallback(async (nextMode: AtlasLinkMode, forceFresh = false) => {
     setLoading(true);
     setError(null);
     setSearchQuery('');
     setSearchOpen(false);
+    setIsHistoryOpen(false);
     setIsResultDismissed(false);
     try {
       const session = await atlasLinkService.getSession(nextMode);
@@ -261,7 +215,7 @@ export default function AtlasLinkPage() {
       setTargetCountry(null);
       startedAtRef.current = Date.now();
     } catch {
-      setError('Could not start Atlas Link right now. Please try again.');
+      setError('Could not start Atlas Link right now.');
     } finally {
       setLoading(false);
     }
@@ -271,26 +225,21 @@ export default function AtlasLinkPage() {
     void loadSession('daily');
   }, [loadSession]);
 
-  // Close search dropdown on outside click
+  // Close popovers on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      if (dockRef.current && !dockRef.current.contains(target)) {
         setSearchOpen(false);
+        setIsHistoryOpen(false);
+      }
+      if (helpRef.current && !helpRef.current.contains(target)) {
+        setIsHelpOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Scroll newest clue into view when panel is open
-  useEffect(() => {
-    if (isPanelOpen && logContainerRef.current) {
-      logContainerRef.current.scrollTop = 0;
-    }
-  }, [records.length, isPanelOpen]);
 
   const persistDaily = useCallback(
     (patch: Partial<StoredDailyState>) => {
@@ -365,7 +314,10 @@ export default function AtlasLinkPage() {
         setWon(response.won);
         setPoints(response.points);
         setTargetCountry(response.target_country);
-        if (response.is_game_over) setIsResultDismissed(false);
+        if (response.is_game_over) {
+          setIsResultDismissed(false);
+          setIsHistoryOpen(false);
+        }
 
         persistDaily({
           records: nextRecords,
@@ -414,6 +366,7 @@ export default function AtlasLinkPage() {
       setPoints(0);
       setTargetCountry(response.target_country);
       setIsResultDismissed(false);
+      setIsHistoryOpen(false);
 
       persistDaily({
         categories: response.categories,
@@ -445,9 +398,9 @@ export default function AtlasLinkPage() {
 
   const filteredCountries = useMemo(() => {
     const q = normalizeLookup(searchQuery);
-    if (!q) return countries.filter((c) => !guessedNormalized.has(normalizeLookup(c.name))).slice(0, 8);
-    return countries
-      .filter((c) => !guessedNormalized.has(normalizeLookup(c.name)))
+    const available = countries.filter((c) => !guessedNormalized.has(normalizeLookup(c.name)));
+    if (!q) return available.slice(0, 7);
+    return available
       .filter((c) => normalizeLookup(c.name).includes(q))
       .sort((a, b) => {
         const aStarts = normalizeLookup(a.name).startsWith(q) ? 0 : 1;
@@ -455,7 +408,7 @@ export default function AtlasLinkPage() {
         if (aStarts !== bStarts) return aStarts - bStarts;
         return a.name.localeCompare(b.name);
       })
-      .slice(0, 8);
+      .slice(0, 7);
   }, [countries, guessedNormalized, searchQuery]);
 
   const handleSearchSubmit = (event: FormEvent) => {
@@ -495,7 +448,6 @@ export default function AtlasLinkPage() {
       entityMarkings,
       activeMarkerColor: 'blue' as MapMarkerColor,
       setActiveMarkerColor: () => {},
-      // Submitting is triggered via onCountryClick; keep manual click handler as a no-op
       handleEntityMapClick: () => {},
       clearMapMarkings: () => {},
       isGameOver,
@@ -518,15 +470,23 @@ export default function AtlasLinkPage() {
     [countries],
   );
 
+  const discoveredSlots = useMemo(
+    () => categories.filter((slot) => slot.clues.length > 0),
+    [categories],
+  );
+  const hasDiscovered = discoveredSlots.length > 0;
   const latestRecord = records.length > 0 ? records[records.length - 1] : null;
   const clicksUsed = records.length;
-  const clicksRemaining = Math.max(0, maxClicks - clicksUsed);
   const showResultModal = isGameOver && Boolean(targetCountry) && !isResultDismissed;
 
   return (
     <div className="relative flex-1 min-h-0 h-full w-full overflow-hidden bg-app-canvas font-sans select-none">
       {/* 1. Full-Screen Map / 3D Globe */}
-      <div className="game-map-layer absolute inset-0 z-0 w-full max-md:!top-[6.25rem]">
+      <div
+        className={`game-map-layer absolute inset-0 z-0 w-full ${
+          hasDiscovered ? 'max-md:!top-[5rem]' : 'max-md:!top-10'
+        }`}
+      >
         <ControlledMapBox
           key={seed || mode}
           eligibleCountries={eligibleMapCountries}
@@ -538,23 +498,18 @@ export default function AtlasLinkPage() {
         />
       </div>
 
-      {/* 2. Top Floating Status HUD Bar (matches /game) */}
-      <div className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1150] w-full md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:w-auto md:-translate-x-1/2 md:px-2 md:max-w-[calc(100vw-2rem)]">
-        <div className="pointer-events-auto flex h-11 w-full items-stretch divide-x divide-app-border/15 border-b border-app-border/20 bg-app-surface/95 text-xs text-app-text shadow-sm backdrop-blur-md md:h-9 md:w-auto md:rounded-sm md:border md:border-app-border/25">
-          {/* Title */}
-          <div className="flex items-center gap-1.5 px-2.5 md:px-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#2a5942] dark:bg-[#6ebd92] shrink-0" />
-            <span className="font-serif text-sm font-semibold tracking-tight text-app-text whitespace-nowrap">
-              Atlas Link.
-            </span>
-          </div>
-
-          {/* Daily / Endless switch */}
+      {/* 2. Slim Top Status Pill */}
+      <div
+        ref={helpRef}
+        className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1150] flex justify-center md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:-translate-x-1/2"
+      >
+        <div className="relative pointer-events-auto flex h-10 w-full items-stretch divide-x divide-app-border/15 border-b border-app-border/20 bg-app-surface/92 text-xs text-app-text shadow-sm backdrop-blur-md md:h-9 md:w-auto md:rounded-sm md:border md:border-app-border/25">
+          {/* Daily / Endless */}
           <div role="group" aria-label="Game mode" className="flex items-stretch">
             <button
               type="button"
               onClick={() => void loadSession('daily')}
-              className={`px-2 text-[11px] font-semibold transition-colors cursor-pointer sm:px-2.5 ${
+              className={`px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
                 mode === 'daily'
                   ? 'bg-[#2a5942] text-white'
                   : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -565,7 +520,7 @@ export default function AtlasLinkPage() {
             <button
               type="button"
               onClick={() => void loadSession('endless', true)}
-              className={`border-l border-app-border/15 px-2 text-[11px] font-semibold transition-colors cursor-pointer sm:px-2.5 ${
+              className={`border-l border-app-border/15 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
                 mode === 'endless'
                   ? 'bg-[#2a5942] text-white'
                   : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -575,30 +530,13 @@ export default function AtlasLinkPage() {
             </button>
           </div>
 
-          {/* Clicks Counter + 10 pips */}
+          {/* Click counter */}
           <div
-            className="flex flex-1 items-center justify-center gap-2 px-2.5 font-mono md:flex-none md:px-3"
+            className="flex flex-1 items-center justify-center px-3 font-mono font-semibold text-app-text md:flex-none"
             aria-label={`Clicks used: ${clicksUsed} of ${maxClicks}`}
           >
-            <span className="font-semibold text-app-text">
-              {clicksUsed}
-              <span className="text-[10px] text-app-text-muted">/{maxClicks}</span>
-            </span>
-            <div className="hidden items-center gap-1 sm:flex" aria-hidden="true">
-              {Array.from({ length: maxClicks }).map((_, idx) => {
-                const rec = records[idx];
-                const bg = rec
-                  ? rec.heat === 'win' || rec.heat === 'border'
-                    ? 'bg-[#2a5942]'
-                    : rec.heat === 'rare'
-                      ? 'bg-[#b88232]'
-                      : rec.heat === 'dry'
-                        ? 'bg-[#a84436]'
-                        : 'bg-[#355c7d]'
-                  : 'bg-app-border/25';
-                return <span key={idx} className={`h-2 w-2 ${bg}`} />;
-              })}
-            </div>
+            <span>{clicksUsed}</span>
+            <span className="text-[11px] font-normal text-app-text-muted">/{maxClicks}</span>
           </div>
 
           {/* Give up / New / Result */}
@@ -607,7 +545,7 @@ export default function AtlasLinkPage() {
               type="button"
               onClick={() => void handleGiveUp()}
               disabled={submitting}
-              className="px-2.5 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="px-3 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               Give up
             </button>
@@ -617,84 +555,115 @@ export default function AtlasLinkPage() {
               type="button"
               onClick={() => void loadSession('endless', true)}
               disabled={loading || submitting}
-              title="Start new endless round"
-              className="flex items-center gap-1 px-2.5 text-[11px] font-medium text-app-text transition-colors hover:bg-app-surface-muted disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              aria-label="New endless round"
+              title="New endless round"
+              className="flex items-center px-2.5 text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text disabled:opacity-50 cursor-pointer"
             >
-              <RefreshCw size={11} aria-hidden="true" />
-              <span className="hidden sm:inline">New</span>
+              <RefreshCw size={13} aria-hidden="true" />
             </button>
           )}
           {isGameOver && (
             <button
               type="button"
               onClick={() => setIsResultDismissed(false)}
-              className="flex items-center gap-1 bg-[#2a5942]/12 px-2.5 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-1 bg-[#2a5942]/12 px-3 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap"
             >
               <Trophy size={12} aria-hidden="true" />
               <span>Result</span>
             </button>
           )}
+
+          {/* Compact Help Toggle */}
+          <button
+            type="button"
+            onClick={() => setIsHelpOpen((prev) => !prev)}
+            aria-label="How Atlas Link works"
+            aria-expanded={isHelpOpen}
+            className={`flex items-center justify-center px-2.5 transition-colors cursor-pointer ${
+              isHelpOpen
+                ? 'bg-app-surface-muted text-app-text'
+                : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+            }`}
+          >
+            <HelpCircle size={14} aria-hidden="true" />
+          </button>
+
+          {/* Clean Help Popover */}
+          {isHelpOpen && (
+            <div className="absolute right-2 top-full z-[1250] mt-2 w-72 rounded-sm border border-app-border/30 bg-app-surface p-3.5 text-left shadow-xl md:right-0">
+              <div className="flex items-center justify-between">
+                <span className="font-serif text-sm font-semibold text-app-text">Atlas Link</span>
+                <button
+                  type="button"
+                  onClick={() => setIsHelpOpen(false)}
+                  aria-label="Close help"
+                  className="p-0.5 text-app-text-muted hover:text-app-text cursor-pointer"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-app-text-secondary">
+                Click countries on the map to uncover the sharpest new link to the hidden target in {maxClicks} clicks.
+              </p>
+              <ol className="mt-2.5 space-y-1 text-[11px] text-app-text-secondary">
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#2a5942]" />
+                  <span>Direct land border</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#b88232]" />
+                  <span>Rare link (region, river, union, org)</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#355c7d]" />
+                  <span>Broader facts, then at most 1 flag clue</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#a84436]" />
+                  <span>Compass direction if no new link exists</span>
+                </li>
+              </ol>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 3. Top Floating Case File Category Strip (8 categories over the map) */}
-      <section
-        aria-label="Case file clues"
-        className="pointer-events-none absolute inset-x-0 top-11 z-[1100] bg-app-canvas/85 px-2 py-1.5 backdrop-blur-sm md:top-14 md:left-1/2 md:right-auto md:w-[min(calc(100vw-2rem),1040px)] md:-translate-x-1/2 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none"
-      >
-        <div className="pointer-events-auto flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-8 md:gap-1.5 md:overflow-visible">
-          {categories.map((slot) => {
-            const Icon = CATEGORY_ICONS[slot.id] || Compass;
-            const hasClues = slot.clues.length > 0;
-            return (
+      {/* 3. Discovered Clues Ribbon (hidden when empty — zero blank boxes!) */}
+      {hasDiscovered && (
+        <section
+          aria-label="Discovered clues"
+          className="pointer-events-none absolute inset-x-0 top-10 z-[1100] bg-app-canvas/85 px-2 py-1.5 backdrop-blur-sm md:top-14 md:left-1/2 md:right-auto md:max-w-[min(calc(100vw-2rem),900px)] md:-translate-x-1/2 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none"
+        >
+          <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:justify-center md:overflow-visible">
+            {discoveredSlots.map((slot) => (
               <div
                 key={slot.id}
                 data-category-slot={slot.id}
-                className={`flex min-w-[104px] shrink-0 flex-col justify-between overflow-hidden rounded-sm border px-2.5 py-1.5 shadow-sm backdrop-blur-md transition-colors md:min-w-0 md:shrink ${slotTopBorderClass(slot.rarity)}`}
+                className="flex shrink-0 items-center gap-1.5 rounded-sm border border-app-border/25 bg-app-surface/92 px-2.5 py-1 text-[11px] shadow-sm backdrop-blur-md"
               >
-                <div className="flex min-w-0 items-center justify-between gap-1">
-                  <div className="flex min-w-0 items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.06em] text-app-text-secondary">
-                    <Icon size={10} aria-hidden="true" className="shrink-0" />
-                    <span className="truncate">{slot.title}</span>
-                  </div>
-                  {slot.id === 'flag' && slot.locked && (
-                    <span
-                      title="Only 1 simple flag clue allowed per game"
-                      className="flex shrink-0 items-center gap-0.5 border border-[#9a6b2f]/40 bg-[#9a6b2f]/10 px-0.5 text-[8px] font-semibold text-[#8c5d20] dark:text-[#e2b068]"
-                    >
-                      <Lock size={7} aria-hidden="true" />
-                      1/1
-                    </span>
-                  )}
-                </div>
-                {hasClues ? (
-                  <div className="mt-0.5 flex flex-wrap gap-x-1 gap-y-0.5">
-                    {slot.clues.map((clueText) => (
-                      <span
-                        key={clueText}
-                        className="text-[10px] font-semibold leading-tight text-app-text"
-                      >
-                        {clueText}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="mt-0.5 font-mono text-[10px] text-app-text-muted/60">—</span>
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${rarityDotClass(slot.rarity)}`}
+                  aria-hidden="true"
+                />
+                <span className="text-app-text-muted">{SHORT_CATEGORY_LABEL[slot.id]}</span>
+                <span className="font-semibold text-app-text">{slot.clues.join(', ')}</span>
+                {slot.id === 'flag' && slot.locked && (
+                  <Lock size={9} className="text-app-text-muted" aria-label="Max 1 flag clue used" />
                 )}
               </div>
-            );
-          })}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* Error Toast Banner (floating center) */}
+      {/* Error Banner */}
       {error && (
-        <div className="pointer-events-auto absolute left-1/2 top-28 z-[1200] flex -translate-x-1/2 items-center gap-3 rounded-sm border border-[#a84436]/45 bg-app-surface/95 px-4 py-2.5 text-xs text-[#9c3b2e] dark:text-[#ea8a7c] shadow-lg backdrop-blur-md">
+        <div className="pointer-events-auto absolute left-1/2 top-24 z-[1200] flex -translate-x-1/2 items-center gap-3 rounded-sm border border-[#a84436]/45 bg-app-surface/95 px-4 py-2 text-xs text-[#9c3b2e] dark:text-[#ea8a7c] shadow-lg backdrop-blur-md">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void loadSession(mode, true)}
-            className="flex items-center gap-1 border border-current px-2 py-1 text-[11px] font-semibold cursor-pointer"
+            className="flex items-center gap-1 border border-current px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
           >
             <RotateCcw size={11} aria-hidden="true" />
             Retry
@@ -702,249 +671,204 @@ export default function AtlasLinkPage() {
         </div>
       )}
 
-      {/* 4. Floating Bottom-Left Detective Panel (Case Log + Dropup Search, like /game Notebook) */}
+      {/* 4. Single Compact Bottom Center Dock */}
       <div
-        className={`pointer-events-none ${
-          isPanelOpen
-            ? 'fixed inset-x-0 bottom-0 z-[1120] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1050] md:w-[23.5rem]'
-            : 'fixed inset-x-0 bottom-0 z-[1120] pb-[env(safe-area-inset-bottom)] md:absolute md:inset-x-auto md:left-4 md:bottom-4 md:z-[1050] md:w-auto md:max-w-[calc(100vw-2rem)] md:pb-0'
-        }`}
+        ref={dockRef}
+        onWheel={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[1120] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:absolute md:bottom-4 md:z-[1050] md:pb-0"
       >
-        {!isPanelOpen ? (
-          <div className="pointer-events-auto flex items-center gap-2 border-t border-app-border/20 bg-app-surface/95 px-2.5 py-2 shadow-lg backdrop-blur-md md:rounded-sm md:border md:border-app-border/25 md:px-2 md:py-1.5">
-            {latestRecord ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="pointer-events-auto relative w-full max-w-[460px] rounded-sm border border-app-border/25 bg-app-surface/94 shadow-lg backdrop-blur-md">
+          {/* History Popover (dropup, closed by default) */}
+          {isHistoryOpen && records.length > 0 && (
+            <div
+              role="region"
+              aria-label="Guess history"
+              className="absolute bottom-full left-0 right-0 z-[1250] mb-1.5 max-h-60 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface/98 shadow-xl backdrop-blur-md custom-scrollbar"
+            >
+              <div className="sticky top-0 flex items-center justify-between border-b border-app-border/15 bg-app-surface px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-app-text-muted">
+                <span>History ({records.length}/{maxClicks})</span>
+                <button
+                  type="button"
+                  onClick={() => setIsHistoryOpen(false)}
+                  aria-label="Close history"
+                  className="p-0.5 hover:text-app-text cursor-pointer"
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </div>
+              <ol className="divide-y divide-app-border/10">
+                {[...records].reverse().map((rec) => (
+                  <li key={rec.click_number} className="flex items-center gap-2 px-3 py-2 text-xs">
+                    <span className="w-5 shrink-0 font-mono text-[10px] text-app-text-muted">
+                      #{rec.click_number}
+                    </span>
+                    {rec.iso2 && (
+                      <img
+                        src={`https://flagcdn.com/w40/${rec.iso2}.png`}
+                        alt=""
+                        className="h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
+                      />
+                    )}
+                    <span className="shrink-0 font-semibold text-app-text">
+                      {rec.country_name}
+                    </span>
+                    <span className="text-app-text-muted">·</span>
+                    <span className="min-w-0 truncate text-app-text-secondary">
+                      {rec.correct ? 'Target found!' : rec.clue?.label}
+                    </span>
+                    {!rec.correct && rec.clue?.shared_count && (
+                      <span className="ml-auto shrink-0 font-mono text-[10px] text-app-text-muted">
+                        {rec.clue.shared_count}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {/* Autocomplete Dropdown (dropup) */}
+          {searchOpen && !isGameOver && filteredCountries.length > 0 && (
+            <ul
+              role="listbox"
+              aria-label="Matching countries"
+              className="absolute bottom-full left-0 right-0 z-[1260] mb-1.5 max-h-56 overflow-y-auto rounded-sm border border-app-border/30 bg-app-surface/98 shadow-xl backdrop-blur-md"
+            >
+              {filteredCountries.map((country) => (
+                <li key={country.name} role="option" aria-selected={false}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      void handleGuess(country.name);
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-app-text transition-colors hover:bg-app-surface-muted cursor-pointer"
+                  >
+                    {country.iso2 && (
+                      <img
+                        src={`https://flagcdn.com/w40/${country.iso2}.png`}
+                        alt=""
+                        className="h-3.5 w-5 border border-app-border/20 object-cover"
+                      />
+                    )}
+                    <span>{country.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Latest Clue Line (only after at least 1 click) */}
+          {latestRecord && (
+            <div
+              aria-live="polite"
+              className="flex items-center justify-between gap-2 border-b border-app-border/15 px-3 py-1.5 text-xs"
+            >
+              <div className="flex min-w-0 items-center gap-2">
                 {latestRecord.iso2 && (
                   <img
                     src={`https://flagcdn.com/w40/${latestRecord.iso2}.png`}
                     alt=""
-                    className="h-4 w-6 shrink-0 border border-app-border/20 object-cover"
+                    className="h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
                   />
                 )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-semibold text-app-text">
-                      {latestRecord.country_name}
-                    </span>
-                    <span
-                      className={`shrink-0 border px-1 py-0.5 text-[9px] font-semibold uppercase leading-none ${
-                        latestRecord.correct
-                          ? 'border-[#2a5942]/45 bg-[#2a5942]/15 text-[#2a5942] dark:text-[#6ebd92]'
-                          : rarityBadgeClass(latestRecord.clue?.rarity)
-                      }`}
-                    >
-                      {tierBadgeLabel(latestRecord)}
-                    </span>
-                  </div>
-                  <p className="truncate text-[11px] text-app-text-secondary">
-                    {latestRecord.correct ? 'Target found!' : latestRecord.clue?.label}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-app-text-secondary">
-                <MapPin size={13} className="shrink-0 text-[#2a5942] dark:text-[#6ebd92]" aria-hidden="true" />
-                <span className="truncate">Tap a country or search…</span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setIsPanelOpen(true)}
-              aria-label="Open Case Log and search"
-              className="flex shrink-0 items-center gap-1.5 rounded-sm border border-app-border/25 bg-app-surface-raised px-2.5 py-2 font-mono text-[11px] font-semibold text-app-text hover:bg-app-surface-muted cursor-pointer"
-            >
-              <Search size={12} className="text-[#2a5942] dark:text-[#6ebd92]" aria-hidden="true" />
-              <span>Log</span>
-              <span className="text-app-text-muted">
-                {clicksUsed}/{maxClicks}
-              </span>
-              <ChevronUp size={13} className="text-app-text-muted" aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
-          <div
-            onWheel={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto flex max-h-[65vh] flex-col overflow-visible border-t border-app-border/25 bg-app-surface/95 shadow-xl backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:max-h-[46vh] md:rounded-sm md:border md:border-app-border/25 md:pb-0"
-          >
-            {/* Panel Header */}
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-app-border/15 bg-app-surface-raised/80 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-app-text">
-                  Case Log ({clicksUsed}/{maxClicks})
+                <span className="shrink-0 font-semibold text-app-text">
+                  {latestRecord.country_name}
                 </span>
-                <div className="hidden items-center gap-1.5 text-[10px] text-app-text-muted sm:flex" aria-hidden="true">
-                  <span className="h-2 w-2 bg-[#2a5942]" title="Border / Match" />
-                  <span className="h-2 w-2 bg-[#b88232]" title="Rare (<=12)" />
-                  <span className="h-2 w-2 bg-[#355c7d]" title="Medium / Broad" />
-                  <span className="h-2 w-2 bg-[#a84436]" title="Compass Fallback" />
-                </div>
+                <span className="text-app-text-muted">→</span>
+                <span className="min-w-0 truncate text-app-text-secondary">
+                  {latestRecord.correct
+                    ? `Found in ${latestRecord.click_number}/${maxClicks}!`
+                    : latestRecord.clue?.label}
+                </span>
+                {!latestRecord.correct && latestRecord.clue?.shared_count && (
+                  <span className="hidden shrink-0 font-mono text-[10px] text-app-text-muted sm:inline">
+                    ({latestRecord.clue.shared_count})
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setIsHistoryOpen((prev) => !prev);
+                }}
+                aria-expanded={isHistoryOpen}
+                className="flex shrink-0 items-center gap-1 font-mono text-[10px] font-medium text-app-text-muted hover:text-app-text cursor-pointer"
+              >
+                <span>History ({records.length})</span>
+                {isHistoryOpen ? (
+                  <ChevronDown size={12} aria-hidden="true" />
+                ) : (
+                  <ChevronUp size={12} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Search Input or Compact Game Over Row */}
+          {!isGameOver ? (
+            <form onSubmit={handleSearchSubmit} className="flex items-stretch">
+              <div className="relative flex-1">
+                <Search
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-app-text-muted"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => {
+                    setIsHistoryOpen(false);
+                    setSearchOpen(true);
+                  }}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  disabled={loading || submitting}
+                  placeholder={
+                    loading
+                      ? 'Loading…'
+                      : 'Click any country or search…'
+                  }
+                  aria-label="Search country to check"
+                  autoComplete="off"
+                  className="h-10 w-full bg-transparent pl-9 pr-2 text-xs text-app-text placeholder:text-app-text-muted focus:outline-none disabled:opacity-60 sm:text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading || submitting || !searchQuery.trim()}
+                className="flex h-10 items-center gap-1 border-l border-app-border/15 bg-[#2a5942] px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#224836] disabled:bg-transparent disabled:text-app-text-muted cursor-pointer"
+              >
+                {submitting ? <Loader2 size={13} className="animate-spin" /> : 'Guess'}
+              </button>
+            </form>
+          ) : (
+            <div className="flex h-10 items-center justify-between gap-2 px-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Trophy
+                  size={14}
+                  className={won ? 'shrink-0 text-[#2a5942] dark:text-[#6ebd92]' : 'shrink-0 text-[#a84436] dark:text-[#ea8a7c]'}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-xs font-semibold text-app-text">
+                  {won ? `Solved in ${clicksUsed}/${maxClicks} · +${points} pts` : `Target: ${targetCountry?.name || '—'}`}
+                </span>
               </div>
               <button
                 type="button"
-                onClick={() => setIsPanelOpen(false)}
-                aria-label="Hide Case Log"
-                className="flex items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] font-medium text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
+                onClick={() => setIsResultDismissed(false)}
+                className="shrink-0 rounded-sm bg-[#2a5942] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#224836] cursor-pointer"
               >
-                <span>Map</span>
-                <ChevronDown size={13} aria-hidden="true" />
+                View Result
               </button>
             </div>
-
-            {/* Scrollable Clue Stream (latest on top) */}
-            <div
-              ref={logContainerRef}
-              aria-live="polite"
-              className="flex-1 min-h-[110px] overflow-y-auto p-2.5 custom-scrollbar overscroll-contain"
-            >
-              {loading ? (
-                <div className="flex items-center justify-center gap-2 py-5 text-xs text-app-text-secondary">
-                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                  Loading today’s Atlas Link…
-                </div>
-              ) : records.length === 0 ? (
-                <div className="px-2 py-4 text-center text-xs leading-relaxed text-app-text-secondary">
-                  <p className="font-semibold text-app-text">Every click reveals a new link</p>
-                  <p className="mt-1 text-[11px] text-app-text-muted">
-                    Tap any country on the globe or search below. Clues run from borders & core facts down to at most 1 simple flag clue, then compass direction.
-                  </p>
-                </div>
-              ) : (
-                <ol className="flex flex-col gap-1.5">
-                  {[...records].reverse().map((rec, idx) => (
-                    <li
-                      key={rec.click_number}
-                      className={`border px-2.5 py-1.5 transition-colors ${
-                        idx === 0
-                          ? 'border-app-border/35 bg-app-surface-raised shadow-sm'
-                          : 'border-app-border/20 bg-app-surface-raised/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="font-mono text-[10px] font-semibold text-app-text-muted">
-                            #{rec.click_number}
-                          </span>
-                          {rec.iso2 && (
-                            <img
-                              src={`https://flagcdn.com/w40/${rec.iso2}.png`}
-                              alt=""
-                              className="h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
-                            />
-                          )}
-                          <span className="truncate text-xs font-semibold text-app-text">
-                            {rec.country_name}
-                          </span>
-                        </div>
-                        <span
-                          className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.04em] ${
-                            rec.correct
-                              ? 'border-[#2a5942]/45 bg-[#2a5942]/15 text-[#2a5942] dark:text-[#6ebd92]'
-                              : rarityBadgeClass(rec.clue?.rarity)
-                          }`}
-                        >
-                          {tierBadgeLabel(rec)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] leading-snug text-app-text-secondary">
-                        {rec.correct
-                          ? `Target found in ${rec.click_number} of ${maxClicks} clicks!`
-                          : rec.clue?.label}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-
-            {/* Bottom Docked Search Input (Dropup!) or Game Over Footer */}
-            {!isGameOver ? (
-              <div ref={searchContainerRef} className="relative shrink-0 border-t border-app-border/15 bg-app-surface-raised/70 p-2">
-                {searchOpen && filteredCountries.length > 0 && (
-                  <ul
-                    role="listbox"
-                    aria-label="Matching countries"
-                    className="absolute bottom-full left-2 right-2 z-[1250] mb-1 max-h-52 overflow-y-auto rounded-sm border border-app-border/35 bg-app-surface shadow-xl"
-                  >
-                    {filteredCountries.map((country) => (
-                      <li key={country.name} role="option" aria-selected={false}>
-                        <button
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            void handleGuess(country.name);
-                          }}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-app-text transition-colors hover:bg-app-surface-muted cursor-pointer"
-                        >
-                          {country.iso2 && (
-                            <img
-                              src={`https://flagcdn.com/w40/${country.iso2}.png`}
-                              alt=""
-                              className="h-3.5 w-5 border border-app-border/20 object-cover"
-                            />
-                          )}
-                          <span>{country.name}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <form onSubmit={handleSearchSubmit} className="flex">
-                  <div className="relative flex-1">
-                    <Search
-                      size={13}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-app-text-muted"
-                    />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onFocus={() => setSearchOpen(true)}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        setSearchOpen(true);
-                      }}
-                      disabled={isGameOver || loading || submitting}
-                      placeholder={`Search country (${clicksRemaining} left)…`}
-                      aria-label="Search country to check"
-                      autoComplete="off"
-                      className="h-9 w-full border border-app-border/30 bg-app-surface pl-8 pr-2 text-xs text-app-text placeholder:text-app-text-muted focus:border-[#2a5942] focus:outline-none disabled:opacity-60"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={isGameOver || loading || submitting || !searchQuery.trim()}
-                    className="flex h-9 items-center gap-1 border border-l-0 border-app-border/30 bg-[#2a5942] px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#224836] disabled:bg-app-surface-muted disabled:text-app-text-muted cursor-pointer"
-                  >
-                    {submitting ? <Loader2 size={12} className="animate-spin" /> : 'Check'}
-                  </button>
-                </form>
-              </div>
-            ) : (
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-app-border/15 bg-app-surface-raised px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Trophy
-                    size={15}
-                    className={won ? 'shrink-0 text-[#2a5942] dark:text-[#6ebd92]' : 'shrink-0 text-[#a84436] dark:text-[#ea8a7c]'}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate font-mono text-xs font-semibold text-app-text">
-                    {won ? `Solved · +${points} pts` : `Target: ${targetCountry?.name || '—'}`}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsResultDismissed(false)}
-                  className="shrink-0 rounded-sm bg-[#2a5942] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#224836] cursor-pointer"
-                >
-                  View Result
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* 5. Dismissible Game-Over Dossier Modal */}

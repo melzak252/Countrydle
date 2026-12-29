@@ -171,7 +171,7 @@ async function setupDom() {
 }
 
 describe('AtlasLinkPage', () => {
-  test('renders Case File categories, submits map clicks, and shows target dossier on win', async () => {
+  test('starts clean with zero empty boxes, reveals discovered clues and history, and shows target dossier on win', async () => {
     lastGuessPayload = null;
     const { container, root, AtlasLinkPage, cleanup } = await setupDom();
 
@@ -181,8 +181,7 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
 
-      expect(container.textContent).toContain('Atlas Link.');
-      expect(container.querySelectorAll('[data-category-slot]').length).toBe(8);
+      expect(container.querySelectorAll('[data-category-slot]').length).toBe(0);
       expect(container.textContent).toContain('0/10');
 
       const clickFrance = Array.from(container.querySelectorAll('button')).find(
@@ -195,7 +194,17 @@ describe('AtlasLinkPage', () => {
 
       expect((lastGuessPayload as { guess: string }).guess).toBe('France');
       expect(container.textContent).toContain('1/10');
+      expect(container.querySelectorAll('[data-category-slot]').length).toBe(1);
       expect(container.textContent).toContain('Borders France!');
+
+      const historyBtn = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent?.includes('History (1)'),
+      )!;
+      await act(async () => {
+        historyBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(container.textContent).toContain('History (1/10)');
 
       const clickSpain = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click Spain',
