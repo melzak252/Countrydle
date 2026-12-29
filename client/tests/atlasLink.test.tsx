@@ -1,0 +1,217 @@
+import { describe, expect, mock, test } from 'bun:test';
+import { act } from 'react';
+import { Window as TestWindow } from 'happy-dom';
+import type { AtlasLinkGuessResponse, AtlasLinkSessionResponse } from '../src/types';
+
+const mockSession: AtlasLinkSessionResponse = {
+  token: 'tok-test-123',
+  seed: 'daily-2026-12-29',
+  mode: 'daily',
+  date: '2026-12-29',
+  max_clicks: 10,
+  categories: [
+    { id: 'region', title: 'Region', clues: [], rarity: null, locked: false },
+    { id: 'language', title: 'Language', clues: [], rarity: null, locked: false },
+    { id: 'religion', title: 'Religion', clues: [], rarity: null, locked: false },
+    { id: 'water', title: 'Water', clues: [], rarity: null, locked: false },
+    { id: 'history', title: 'History / Org', clues: [], rarity: null, locked: false },
+    { id: 'currency', title: 'Currency / Gov', clues: [], rarity: null, locked: false },
+    { id: 'flag', title: 'Flag', clues: [], rarity: null, locked: false },
+    { id: 'geo', title: 'Border / Compass', clues: [], rarity: null, locked: false },
+  ],
+  countries: [
+    { name: 'France', iso2: 'fr' },
+    { name: 'Spain', iso2: 'es' },
+    { name: 'Japan', iso2: 'jp' },
+  ],
+};
+
+let lastGuessPayload: unknown = null;
+
+mock.module('../src/components/MapBox', () => ({
+  ControlledMapBox: ({ onCountryClick }: { onCountryClick?: (name: string) => void }) => (
+    <div data-testid="mock-map">
+      <button type="button" onClick={() => onCountryClick?.('France')}>
+        Click France
+      </button>
+      <button type="button" onClick={() => onCountryClick?.('Spain')}>
+        Click Spain
+      </button>
+    </div>
+  ),
+}));
+
+mock.module('../src/services/api', () => ({
+  timeService: {
+    getServerTime: async () => new Date('2026-12-29T12:00:00Z').toISOString(),
+  },
+  atlasLinkService: {
+    getSession: async () => mockSession,
+    submitGuess: async (payload: { guess: string; previous_guesses: string[] }): Promise<AtlasLinkGuessResponse> => {
+      lastGuessPayload = payload;
+      if (payload.guess === 'France') {
+        return {
+          correct: false,
+          click_number: 1,
+          clicks_remaining: 9,
+          is_game_over: false,
+          won: false,
+          points: 0,
+          flag_clue_used: false,
+          record: {
+            click_number: 1,
+            country_name: 'France',
+            iso2: 'fr',
+            correct: false,
+            heat: 'border',
+            clue: {
+              tier: 'border',
+              tier_rank: 1,
+              category: 'geo',
+              label: 'Borders France!',
+              detail: 'Shares a land border with France.',
+              shared_count: 8,
+              rarity: 'border',
+              is_dry_fallback: false,
+            },
+          },
+          categories: mockSession.categories.map((slot) =>
+            slot.id === 'geo'
+              ? { ...slot, clues: ['Borders France'], rarity: 'border' }
+              : slot,
+          ),
+          target_country: null,
+        };
+      }
+      return {
+        correct: true,
+        click_number: 2,
+        clicks_remaining: 8,
+        is_game_over: true,
+        won: true,
+        points: 900,
+        flag_clue_used: false,
+        record: {
+          click_number: 2,
+          country_name: 'Spain',
+          iso2: 'es',
+          correct: true,
+          heat: 'win',
+          clue: null,
+        },
+        categories: mockSession.categories.map((slot) =>
+          slot.id === 'geo'
+            ? { ...slot, clues: ['Borders France'], rarity: 'border' }
+            : slot,
+        ),
+        target_country: {
+          id: 1,
+          name: 'Spain',
+          official_name: 'Kingdom of Spain',
+          iso2: 'es',
+          summary_facts: {
+            Region: ['Europe', 'Iberia'],
+            Language: ['Spanish'],
+          },
+        },
+      };
+    },
+    giveUp: async (): Promise<AtlasLinkGuessResponse> => {
+      throw new Error('not used');
+    },
+  },
+}));
+
+async function setupDom() {
+  const dom = new TestWindow({ url: 'http://localhost/atlas-link' });
+  Object.defineProperty(dom.HTMLElement.prototype, 'attachEvent', { configurable: true, value: () => undefined });
+  Object.defineProperty(dom.HTMLElement.prototype, 'detachEvent', { configurable: true, value: () => undefined });
+  const globals: Record<string, unknown> = {
+    window: dom,
+    document: dom.document,
+    navigator: dom.navigator,
+    localStorage: dom.localStorage,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    KeyboardEvent: dom.KeyboardEvent,
+    MouseEvent: dom.MouseEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of Object.entries(globals)) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  const { createRoot } = await import('react-dom/client');
+  const { default: AtlasLinkPage } = await import('../src/pages/AtlasLinkPage');
+  const container = dom.document.createElement('div');
+  dom.document.body.appendChild(container);
+  const root = createRoot(container as unknown as HTMLElement);
+  return {
+    dom,
+    container,
+    root,
+    AtlasLinkPage,
+    cleanup: async () => {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+      for (const [name, descriptor] of previous.entries()) {
+        if (descriptor) {
+          Object.defineProperty(globalThis, name, descriptor);
+        } else {
+          delete (globalThis as Record<string, unknown>)[name];
+        }
+      }
+      dom.happyDOM.close();
+    },
+  };
+}
+
+describe('AtlasLinkPage', () => {
+  test('renders Case File categories, submits map clicks, and shows target dossier on win', async () => {
+    lastGuessPayload = null;
+    const { container, root, AtlasLinkPage, cleanup } = await setupDom();
+
+    try {
+      await act(async () => {
+        root.render(<AtlasLinkPage />);
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      expect(container.textContent).toContain('Atlas Link.');
+      expect(container.querySelectorAll('[data-category-slot]').length).toBe(8);
+      expect(container.textContent).toContain('0/10');
+
+      const clickFrance = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Click France',
+      )!;
+      await act(async () => {
+        clickFrance.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      expect((lastGuessPayload as { guess: string }).guess).toBe('France');
+      expect(container.textContent).toContain('1/10');
+      expect(container.textContent).toContain('Borders France!');
+
+      const clickSpain = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Click Spain',
+      )!;
+      await act(async () => {
+        clickSpain.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      expect(container.textContent).toContain('Solved in 2/10: Spain');
+      expect(container.textContent).toContain('+900 pts');
+      expect(container.textContent).toContain('Kingdom of Spain');
+      expect(container.textContent).toContain('Share');
+      expect(container.textContent).toContain('Play Endless');
+    } finally {
+      await cleanup();
+    }
+  });
+});

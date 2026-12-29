@@ -1,0 +1,306 @@
+"""Unit and API tests for Atlas Link (/atlas-link) detective map mode."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import pytest
+
+from atlas_link.engine import (
+    CATEGORY_SLOTS,
+    EXCLUDED_COUNTRY_FEATURES,
+    MAX_CLICKS,
+    _pick_clue_for_click,
+    build_target_dossier,
+    evaluate_turn,
+    generate_atlas_link_token,
+    get_atlas_link_index,
+    replay_state,
+    select_target_country_id,
+    verify_atlas_link_token,
+)
+
+_TEST_DIR = pathlib.Path(__file__).resolve().parent
+_DATA_DIR = (
+    _TEST_DIR.parent / "data"
+    if (_TEST_DIR.parent / "data").exists()
+    else _TEST_DIR.parents[1] / "data"
+)
+DB_PATH = _DATA_DIR / "country_facts.sqlite"
+GEOJSON_PATH = _TEST_DIR.parents[1] / "client" / "public" / "countries_50m.geojson"
+
+pytestmark = pytest.mark.skipif(
+    not DB_PATH.exists(), reason="Countrydle local SQLite KB is missing"
+)
+
+
+def _idx():
+    return get_atlas_link_index(DB_PATH)
+
+
+def test_kb_guardrails_and_min_size():
+    index = _idx()
+    assert len(index.eligible_ids) >= 180
+
+    # Every indexed feature must be shared by at least 3 countries
+    for key, feat in index.features.items():
+        assert len(feat.member_ids) >= 3, f"Feature {key} has < 3 members"
+
+    # Known noisy facts are excluded
+    for cname, fkey in EXCLUDED_COUNTRY_FEATURES:
+        cid = index.resolve_country_id(cname)
+        if cid is not None and fkey in index.features:
+            assert cid not in index.features[fkey].member_ids, (
+                f"{cname} should not have {fkey}"
+            )
+
+
+def test_geojson_country_names_resolve():
+    if not GEOJSON_PATH.exists():
+        pytest.skip("countries_50m.geojson missing")
+    index = _idx()
+    data = json.loads(GEOJSON_PATH.read_text(encoding="utf-8"))
+    missing = []
+    for feat in data["features"]:
+        props = feat.get("properties") or {}
+        sov = props.get("SOVEREIGNT") or props.get("NAME") or ""
+        if not sov:
+            continue
+        if index.resolve_country_id(sov) is None:
+            # Ignore territories/micro-dependencies that are intentionally ineligible
+            from country_eligibility import is_country_eligible
+
+            if is_country_eligible(sov):
+                missing.append(sov)
+    # Allow tiny territories not in country_facts.sqlite (e.g. Hong Kong, Macao, dependencies)
+    assert len(missing) <= 5, f"Unresolved eligible GeoJSON countries: {missing}"
+
+
+def test_border_clue_wins_even_when_only_two_unguessed_candidates_remain():
+    index = _idx()
+    kz = index.resolve_country_id("Kazakhstan")
+    uz = index.resolve_country_id("Uzbekistan")
+    assert kz is not None and uz is not None
+    assert uz in index.borders[kz]
+
+    # Simulate clue_pool containing {Kazakhstan, Uzbekistan} (prior clues already narrowed to 2)
+    # Wrong guess Kazakhstan is removed from rem_unguessed (leaving only Uzbekistan),
+    # BUT clue_pool still contains both -> non-redundant check must still emit Borders Kazakhstan!
+    clue, heat, _short, _cp, _rem, fk, used_flag = _pick_clue_for_click(
+        index,
+        guess_id=kz,
+        target_id=uz,
+        clue_pool={kz, uz},
+        rem_unguessed={uz},
+        used_feats=set(),
+        flag_used=False,
+    )
+    assert clue.tier == "border"
+    assert clue.tier_rank == 1
+    assert heat == "border"
+    assert fk == f"__border__{kz}"
+    assert used_flag is False
+
+
+def test_flag_clue_strictly_capped_at_one_per_game():
+    index = _idx()
+    # Pick Palau vs Ecuador: after exhausting higher tiers, a flag clue is permitted once
+    palau = index.resolve_country_id("Palau")
+    ecuador = index.resolve_country_id("Ecuador")
+    assert palau is not None and ecuador is not None
+
+    # Force only flag features to remain unused by adding all tier 1 & 2 features to used_feats
+    used_non_flag = {
+        k for k, feat in index.features.items() if feat.tier_rank in (1, 2)
+    }
+    used_non_flag.add(f"__border__{ecuador}")
+
+    clue1, _h1, _s1, _cp1, _r1, _fk1, used_flag1 = _pick_clue_for_click(
+        index,
+        guess_id=ecuador,
+        target_id=palau,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {ecuador},
+        used_feats=used_non_flag,
+        flag_used=False,
+    )
+    assert clue1.tier == "flag"
+    assert clue1.tier_rank == 3
+    assert used_flag1 is True
+
+    # On subsequent click with flag_used=True, must NOT return another flag clue — must fall back to compass
+    clue2, heat2, _s2, _cp2, _r2, _fk2, used_flag2 = _pick_clue_for_click(
+        index,
+        guess_id=ecuador,
+        target_id=palau,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {ecuador},
+        used_feats=used_non_flag,
+        flag_used=True,
+    )
+    assert clue2.tier == "compass"
+    assert clue2.tier_rank == 4
+    assert clue2.is_dry_fallback is True
+    assert heat2 == "dry"
+    assert used_flag2 is False
+
+
+def test_tier_hierarchy_prefers_tier1_over_tier2_and_flag():
+    index = _idx()
+    france = index.resolve_country_id("France")
+    spain = index.resolve_country_id("Spain")
+    assert france is not None and spain is not None
+
+    # Direct neighbors -> Tier 1 border beats everything
+    clue, _heat, _short, _cp, _rem, _fk, _uf = _pick_clue_for_click(
+        index,
+        guess_id=france,
+        target_id=spain,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {france},
+        used_feats=set(),
+        flag_used=False,
+    )
+    assert clue.tier_rank == 1
+
+    # Non-neighbors sharing Tier 1 core facts -> must pick Tier 1 core, not Tier 2/3
+    brazil = index.resolve_country_id("Brazil")
+    portugal = index.resolve_country_id("Portugal")
+    assert brazil is not None and portugal is not None
+    clue_np, *_ = _pick_clue_for_click(
+        index,
+        guess_id=brazil,
+        target_id=portugal,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {brazil},
+        used_feats=set(),
+        flag_used=False,
+    )
+    assert clue_np.tier == "core"
+    assert clue_np.tier_rank == 1
+
+
+def test_tokens_deterministic_target_and_tamper_rejection():
+    index = _idx()
+    t1 = select_target_country_id(index, "daily-2026-12-29")
+    t2 = select_target_country_id(index, "daily-2026-12-29")
+    assert t1 == t2
+    assert t1 in index.countries
+
+    tok = generate_atlas_link_token(
+        seed="daily-2026-12-29", mode="daily", target_id=t1, max_clicks=10
+    )
+    parsed = verify_atlas_link_token(tok)
+    assert parsed is not None
+    assert parsed.seed == "daily-2026-12-29"
+    assert parsed.mode == "daily"
+    assert parsed.target_id == t1
+    assert parsed.max_clicks == 10
+
+    # Tampering signature must fail
+    tampered = tok[:-2] + ("AA" if tok[-2:] != "AA" else "BB")
+    assert verify_atlas_link_token(tampered) is None
+
+
+def test_evaluate_turn_win_duplicate_and_loss_reveal():
+    index = _idx()
+    target = index.resolve_country_id("Japan")
+    wrong1 = index.resolve_country_id("Brazil")
+    assert target is not None and wrong1 is not None
+
+    rec1, cats1, over1, won1, pts1, _ = evaluate_turn(
+        index, target, [], "Brazil", max_clicks=MAX_CLICKS
+    )
+    assert rec1.click_number == 1
+    assert rec1.correct is False
+    assert rec1.clue is not None
+    assert over1 is False
+    assert won1 is False
+    assert pts1 == 0
+    assert len(cats1) == len(CATEGORY_SLOTS)
+
+    # Duplicate guess raises ValueError
+    with pytest.raises(ValueError, match="already checked"):
+        evaluate_turn(index, target, ["Brazil"], "Brazil", max_clicks=MAX_CLICKS)
+
+    # Correct guess on click 2 awards 1100 - 2*100 = 900 pts
+    rec2, _cats2, over2, won2, pts2, _ = evaluate_turn(
+        index, target, ["Brazil"], "Japan", max_clicks=MAX_CLICKS
+    )
+    assert rec2.click_number == 2
+    assert rec2.correct is True
+    assert rec2.heat == "win"
+    assert over2 is True
+    assert won2 is True
+    assert pts2 == 900
+
+    # Already-won game rejects further guesses
+    with pytest.raises(ValueError, match="already won"):
+        evaluate_turn(index, target, ["Brazil", "Japan"], "France", max_clicks=MAX_CLICKS)
+
+    # Loss on final click (10)
+    wrong_names = [
+        index.countries[cid].name
+        for cid in index.eligible_ids
+        if cid != target
+    ][:10]
+    rec10, _cats10, over10, won10, pts10, _ = evaluate_turn(
+        index, target, wrong_names[:9], wrong_names[9], max_clicks=MAX_CLICKS
+    )
+    assert rec10.click_number == 10
+    assert over10 is True
+    assert won10 is False
+    assert pts10 == 0
+
+    dossier = build_target_dossier(index, target)
+    assert dossier.name == "Japan"
+    assert dossier.summary_facts
+
+
+def test_atlas_link_api_routes(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import atlas_link.routes as routes
+
+    monkeypatch.setattr(routes, "get_atlas_link_index", lambda: _idx())
+
+    # Override DB dependency so tests don't require Postgres
+    async def dummy_db():
+        yield None
+
+    async def noop_record(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(routes, "_record_daily_completion", noop_record)
+
+    test_app = FastAPI()
+    test_app.include_router(routes.router)
+    test_app.dependency_overrides[routes.get_db] = dummy_db
+
+    client = TestClient(test_app)
+    res = client.get("/atlas-link/session?mode=daily")
+    assert res.status_code == 200
+    sess = res.json()
+    assert sess["mode"] == "daily"
+    assert sess["max_clicks"] == 10
+    assert len(sess["categories"]) == 8
+    assert len(sess["countries"]) >= 180
+
+    # Give up returns full dossier
+    gu = client.post(
+        "/atlas-link/give-up",
+        json={"token": sess["token"], "previous_guesses": ["France"]},
+    )
+    assert gu.status_code == 200
+    data = gu.json()
+    assert data["is_game_over"] is True
+    assert data["won"] is False
+    assert data["target_country"]["name"]
+    assert data["target_country"]["summary_facts"]
+
+    # Bad token rejected with 403
+    bad = client.post(
+        "/atlas-link/guess",
+        json={"token": "invalid.token", "guess": "France", "previous_guesses": []},
+    )
+    assert bad.status_code == 403

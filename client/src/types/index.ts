@@ -761,3 +761,4 @@ export interface AdminUserMessagesResponse {
 }
 
 export * from './worldChallenge';
+export * from './atlasLink';

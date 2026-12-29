@@ -183,6 +183,7 @@ interface MapBoxProps {
   geoJsonUrl?: string;
   eligibleCountries: readonly { name: string }[];
   countryMode?: string;
+  hideMarkerControls?: boolean;
 }
 
 const MARKER_COLOR_CONFIGS: { color: MapMarkerColor; label: string }[] = [
@@ -221,6 +222,7 @@ interface MapControlsProps {
   onFocusCorrectGlobe?: () => void;
   onZoomInGlobe?: () => void;
   onZoomOutGlobe?: () => void;
+  hideMarkerControls?: boolean;
 }
 function MapControls({
   correctCountryName,
@@ -239,6 +241,7 @@ function MapControls({
   onFocusCorrectGlobe,
   onZoomInGlobe,
   onZoomOutGlobe,
+  hideMarkerControls = false,
 }: MapControlsProps) {
   const { isGameOver, activeMarkerColor, setActiveMarkerColor, clearMapMarkings } = interaction;
 
@@ -412,7 +415,7 @@ function MapControls({
               <Compass size={14} aria-hidden="true" />
             </button>
           )}
-          {interaction.onToggleAutoMarkings && (
+          {!hideMarkerControls && interaction.onToggleAutoMarkings && (
             <button
               type="button"
               onClick={(e) => {
@@ -431,18 +434,20 @@ function MapControls({
               <Bot size={14} aria-hidden="true" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              clearMapMarkings();
-            }}
-            title="Clear all map markings"
-            aria-label="Clear all map markings"
-            className={`${utilBtnBase} md:hidden border-l border-[var(--map-control-border)] text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
-          >
-            <Eraser size={14} aria-hidden="true" />
-          </button>
+          {!hideMarkerControls && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                clearMapMarkings();
+              }}
+              title="Clear all map markings"
+              aria-label="Clear all map markings"
+              className={`${utilBtnBase} md:hidden border-l border-[var(--map-control-border)] text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
+            >
+              <Eraser size={14} aria-hidden="true" />
+            </button>
+          )}
           {isGameOver && correctCountryName && (
             <button
               type="button"
@@ -461,6 +466,7 @@ function MapControls({
       </div>
 
       {/* Row 2 (Desktop): Marker colors & Clear */}
+      {!hideMarkerControls && (
       <div
         role="toolbar"
         aria-label="Map markings"
@@ -506,6 +512,7 @@ function MapControls({
           <Eraser size={14} aria-hidden="true" />
         </button>
       </div>
+      )}
     </div>
   );
 }
@@ -607,6 +614,7 @@ export function ControlledMapBox({
   geoJsonUrl = '/countries_50m.geojson',
   eligibleCountries,
   countryMode,
+  hideMarkerControls = false,
 }: MapBoxProps & { interaction: MapInteractionState }) {
   const targetUrl = geoJsonUrl || '/countries_50m.geojson';
   const isWorldMap = targetUrl === '/countries_50m.geojson';
@@ -1085,6 +1093,7 @@ export function ControlledMapBox({
         onFocusCorrectGlobe={() => setFocusCorrectNonce((n) => n + 1)}
         onZoomInGlobe={() => setZoomInNonce((n) => n + 1)}
         onZoomOutGlobe={() => setZoomOutNonce((n) => n + 1)}
+        hideMarkerControls={hideMarkerControls}
       />
     </div>
   );

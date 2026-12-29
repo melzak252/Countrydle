@@ -81,6 +81,7 @@ export const gameCatalog: CatalogGroup[] = [
     { path: '/countydle', name: 'Countydle', geography: 'uk' },
   ] },
   { id: 'daily', title: 'Daily guessing', games: [
+    { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide' },
     { path: '/flagdle', name: 'Flagdle', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 2 },
     { path: '/flag-shades', name: 'Flag Shades', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 3 },
     { path: '/world-plates', name: 'World Plates', geography: 'worldwide' },
