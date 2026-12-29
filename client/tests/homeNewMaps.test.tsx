@@ -61,8 +61,8 @@ test('HomePage renders simplified hero, Featured puzzles with Daily License Plat
       await nextTurn();
     });
 
-    // Minimal hero: Countrydle + Play + Play with a friend + Suggestions, no globe canvas or badge
-    expect(container.querySelector('h1')?.textContent?.trim()).toBe('Countrydle');
+    // Minimal hero: Countrydle. + Play + Play with a friend + Suggestions, no globe canvas or badge
+    expect(container.querySelector('h1')?.textContent?.trim()).toBe('Countrydle.');
     expect(container.querySelector('a[href="/game"]')?.textContent?.trim()).toBe('Play');
     expect(container.querySelector('a[href="/friends"]')?.textContent?.trim()).toBe('Play with a friend');
     expect(container.querySelector('a[href="/contact"]')?.textContent?.trim()).toBe('Suggestions');

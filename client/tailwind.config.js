@@ -40,7 +40,6 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        serif: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
     },
