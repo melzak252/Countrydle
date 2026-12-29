@@ -22,7 +22,7 @@ interface GameWalkthroughDemoProps {
 
 const STAGE_W = 540;
 const STAGE_H = 330;
-const LOOP_MS = 26200;
+const LOOP_MS = 28000;
 const TICK_MS = 50;
 
 const QUESTION_1 = 'Is it in Europe?';
@@ -64,12 +64,12 @@ interface StepDef {
 }
 
 const DEMO_STEPS: readonly StepDef[] = [
-  { id: 'ask', shortLabel: 'Ask', caption: '1. Ask a yes/no question', startMs: 1800, previewMs: 3900 },
-  { id: 'match', shortLabel: 'Match', caption: '2. Matching countries turn blue', startMs: 7000, previewMs: 9600 },
-  { id: 'no', shortLabel: 'No', caption: '3. Ask another to narrow down', startMs: 10400, previewMs: 14500 },
-  { id: 'rule-out', shortLabel: 'Rule out', caption: '4. Ruled-out countries turn orange', startMs: 15200, previewMs: 17800 },
-  { id: 'guess', shortLabel: 'Guess', caption: '5. Switch to Guesses & submit', startMs: 18800, previewMs: 19850 },
-  { id: 'solved', shortLabel: 'Solved', caption: '6. Solved!', startMs: 23200, previewMs: 24200 },
+  { id: 'ask', shortLabel: 'Ask', caption: '1. Ask a yes/no question', startMs: 1400, previewMs: 5700 },
+  { id: 'match', shortLabel: 'Match', caption: '2. Matching countries turn blue', startMs: 8800, previewMs: 11400 },
+  { id: 'no', shortLabel: 'No', caption: '3. Ask another to narrow down', startMs: 12200, previewMs: 16300 },
+  { id: 'rule-out', shortLabel: 'Rule out', caption: '4. Ruled-out countries turn orange', startMs: 17000, previewMs: 19600 },
+  { id: 'guess', shortLabel: 'Guess', caption: '5. Switch to Guesses & submit', startMs: 20600, previewMs: 21650 },
+  { id: 'solved', shortLabel: 'Solved', caption: '6. Solved!', startMs: 25000, previewMs: 26000 },
 ];
 
 const NOOP = () => {};
@@ -81,37 +81,38 @@ function computeCamera(fx: number, fy: number, scale: number) {
 }
 
 function getCameraForTime(ms: number) {
-  if (ms < 1800) return computeCamera(270, 165, 1);
-  if (ms < 4600) return computeCamera(136, 286, 1.78);
-  if (ms < 7000) return computeCamera(136, 204, 1.66);
-  if (ms < 10400) return computeCamera(270, 165, 1);
-  if (ms < 12800) return computeCamera(136, 286, 1.78);
-  if (ms < 15200) return computeCamera(136, 210, 1.66);
-  if (ms < 18800) return computeCamera(270, 165, 1);
-  if (ms < 20600) return computeCamera(136, 142, 1.74);
-  if (ms < 23200) return computeCamera(136, 286, 1.78);
+  if (ms < 1400) return computeCamera(270, 165, 1);
+  if (ms < 2800) return computeCamera(112, 292, 1.78);
+  if (ms < 6400) return computeCamera(136, 286, 1.78);
+  if (ms < 8800) return computeCamera(136, 204, 1.66);
+  if (ms < 12200) return computeCamera(270, 165, 1);
+  if (ms < 14600) return computeCamera(136, 286, 1.78);
+  if (ms < 17000) return computeCamera(136, 210, 1.66);
+  if (ms < 20600) return computeCamera(270, 165, 1);
+  if (ms < 22400) return computeCamera(136, 142, 1.74);
+  if (ms < 25000) return computeCamera(136, 286, 1.78);
   return computeCamera(270, 165, 1);
 }
 
 function getGlobeTargetForTime(ms: number): { center: [number, number]; zoom: number; duration: number } {
-  if (ms < 7000) return { center: [10, 24], zoom: 0.35, duration: 900 };
-  if (ms < 15200) return { center: [14, 51], zoom: 2.35, duration: 1000 };
-  if (ms < 23200) return { center: [12, 49], zoom: 2.45, duration: 850 };
+  if (ms < 8800) return { center: [10, 24], zoom: 0.35, duration: 900 };
+  if (ms < 17000) return { center: [14, 51], zoom: 2.35, duration: 1000 };
+  if (ms < 25000) return { center: [12, 49], zoom: 2.45, duration: 850 };
   return { center: [13, 43], zoom: 2.75, duration: 900 };
 }
 
 function getCaption(ms: number): string {
-  if (ms < 1800) return 'Overview · Ask, rule out, then guess';
-  if (ms < 7000) return DEMO_STEPS[0].caption;
-  if (ms < 10400) return DEMO_STEPS[1].caption;
-  if (ms < 15200) return DEMO_STEPS[2].caption;
-  if (ms < 18800) return DEMO_STEPS[3].caption;
-  if (ms < 23200) return DEMO_STEPS[4].caption;
+  if (ms < 1400) return 'Overview · Ask, rule out, then guess';
+  if (ms < 8800) return DEMO_STEPS[0].caption;
+  if (ms < 12200) return DEMO_STEPS[1].caption;
+  if (ms < 17000) return DEMO_STEPS[2].caption;
+  if (ms < 20600) return DEMO_STEPS[3].caption;
+  if (ms < 25000) return DEMO_STEPS[4].caption;
   return DEMO_STEPS[5].caption;
 }
 
 function getActiveStepIndex(ms: number): number {
-  if (ms < 1800) return -1;
+  if (ms < 1400) return -1;
   for (let i = DEMO_STEPS.length - 1; i >= 0; i--) {
     if (ms >= DEMO_STEPS[i].startMs) return i;
   }
@@ -119,25 +120,27 @@ function getActiveStepIndex(ms: number): number {
 }
 
 function getPointerState(ms: number): { x: number; y: number; visible: boolean; clicking: boolean } {
-  // Q1 typing & send
-  if (ms >= 2000 && ms < 4550) {
-    if (ms < 2550) return { x: 112, y: 294, visible: true, clicking: ms >= 2350 && ms < 2520 };
-    if (ms < 3950) return { x: 112, y: 294, visible: true, clicking: false };
-    return { x: 224, y: 294, visible: true, clicking: ms >= 4250 && ms < 4480 };
+  // Expand collapsed Notebook chip, then Q1 typing & send
+  if (ms >= 1600 && ms < 6350) {
+    if (ms < 1850) return { x: 150, y: 260, visible: true, clicking: false };
+    if (ms < 2450) return { x: 82, y: 308, visible: true, clicking: ms >= 2100 && ms < 2450 };
+    if (ms < 4350) return { x: 112, y: 294, visible: true, clicking: ms >= 4150 && ms < 4320 };
+    if (ms < 5750) return { x: 112, y: 294, visible: true, clicking: false };
+    return { x: 224, y: 294, visible: true, clicking: ms >= 6050 && ms < 6280 };
   }
   // Q2 typing & send
-  if (ms >= 10550 && ms < 12750) {
-    if (ms < 11000) return { x: 112, y: 294, visible: true, clicking: ms >= 10820 && ms < 10960 };
-    if (ms < 12250) return { x: 112, y: 294, visible: true, clicking: false };
-    return { x: 224, y: 294, visible: true, clicking: ms >= 12450 && ms < 12680 };
+  if (ms >= 12350 && ms < 14550) {
+    if (ms < 12800) return { x: 112, y: 294, visible: true, clicking: ms >= 12620 && ms < 12760 };
+    if (ms < 14050) return { x: 112, y: 294, visible: true, clicking: false };
+    return { x: 224, y: 294, visible: true, clicking: ms >= 14250 && ms < 14480 };
   }
   // Animated click onto the Guesses (0/3) tab, then down to input & submit
-  if (ms >= 18900 && ms < 23050) {
-    if (ms < 19200) return { x: 86, y: 155, visible: true, clicking: false };
-    if (ms < 20450) return { x: 126, y: 108, visible: true, clicking: ms >= 19600 && ms < 19950 };
-    if (ms < 21100) return { x: 112, y: 294, visible: true, clicking: ms >= 20900 && ms < 21060 };
-    if (ms < 22350) return { x: 112, y: 294, visible: true, clicking: false };
-    return { x: 224, y: 294, visible: true, clicking: ms >= 22650 && ms < 22920 };
+  if (ms >= 20700 && ms < 24850) {
+    if (ms < 21000) return { x: 86, y: 155, visible: true, clicking: false };
+    if (ms < 22250) return { x: 126, y: 108, visible: true, clicking: ms >= 21400 && ms < 21750 };
+    if (ms < 22900) return { x: 112, y: 294, visible: true, clicking: ms >= 22700 && ms < 22860 };
+    if (ms < 24150) return { x: 112, y: 294, visible: true, clicking: false };
+    return { x: 224, y: 294, visible: true, clicking: ms >= 24450 && ms < 24720 };
   }
   return { x: 112, y: 294, visible: false, clicking: false };
 }
@@ -223,7 +226,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(() => (capture ? 17800 : 0));
+  const [elapsedMs, setElapsedMs] = useState(() => (capture ? 19600 : 0));
   const [geoJson, setGeoJson] = useState<FeatureCollection | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
@@ -314,50 +317,52 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   }, [geoJson]);
 
   const cam = useMemo(() => (reducedMotion ? computeCamera(270, 165, 1) : getCameraForTime(elapsedMs)), [elapsedMs, reducedMotion]);
-  const globePhase = elapsedMs < 7000 ? 0 : elapsedMs < 15200 ? 1 : elapsedMs < 23200 ? 2 : 3;
+  const globePhase = elapsedMs < 8800 ? 0 : elapsedMs < 17000 ? 1 : elapsedMs < 25000 ? 2 : 3;
   const cameraTarget = useMemo(() => getGlobeTargetForTime(elapsedMs), [globePhase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeStep = getActiveStepIndex(elapsedMs);
   const caption = getCaption(elapsedMs);
   const pointer = reducedMotion ? { x: 0, y: 0, visible: false, clicking: false } : getPointerState(elapsedMs);
 
-  const isGuessTab = elapsedMs >= 19800;
-  const isHoveringGuessTab = elapsedMs >= 19350 && elapsedMs < 19950;
-  const isNotebookCollapsed = (elapsedMs >= 7000 && elapsedMs < 10400) || (elapsedMs >= 15200 && elapsedMs < 18800);
+  const isGuessTab = elapsedMs >= 21600;
+  const isHoveringGuessTab = elapsedMs >= 21150 && elapsedMs < 21750;
+  const isHoveringNotebookChip = elapsedMs >= 1850 && elapsedMs < 2350;
+  const isNotebookCollapsed =
+    elapsedMs < 2350 || (elapsedMs >= 8800 && elapsedMs < 12200) || (elapsedMs >= 17000 && elapsedMs < 20600);
 
   const typedQ1 =
-    elapsedMs < 2600 || elapsedMs >= 4600 ? 0 : Math.min(QUESTION_1.length, Math.floor((elapsedMs - 2600) / 80));
+    elapsedMs < 4400 || elapsedMs >= 6400 ? 0 : Math.min(QUESTION_1.length, Math.floor((elapsedMs - 4400) / 80));
   const typedQ2 =
-    elapsedMs < 11050 || elapsedMs >= 12800 ? 0 : Math.min(QUESTION_2.length, Math.floor((elapsedMs - 11050) / 56));
+    elapsedMs < 12850 || elapsedMs >= 14600 ? 0 : Math.min(QUESTION_2.length, Math.floor((elapsedMs - 12850) / 56));
   const typedGuess =
-    elapsedMs < 21150 || elapsedMs >= 23050 ? 0 : Math.min(GUESS_TEXT.length, Math.floor((elapsedMs - 21150) / 115));
+    elapsedMs < 22950 || elapsedMs >= 24850 ? 0 : Math.min(GUESS_TEXT.length, Math.floor((elapsedMs - 22950) / 115));
 
   const composerText = isGuessTab
     ? GUESS_TEXT.slice(0, typedGuess)
-    : elapsedMs >= 10400
+    : elapsedMs >= 12200
       ? QUESTION_2.slice(0, typedQ2)
       : QUESTION_1.slice(0, typedQ1);
 
   const showInputCaret =
     !reducedMotion &&
-    ((elapsedMs >= 2450 && elapsedMs < 4300) ||
-      (elapsedMs >= 10900 && elapsedMs < 12500) ||
-      (elapsedMs >= 21000 && elapsedMs < 22700));
+    ((elapsedMs >= 4250 && elapsedMs < 6100) ||
+      (elapsedMs >= 12700 && elapsedMs < 14300) ||
+      (elapsedMs >= 22800 && elapsedMs < 24500));
 
-  const showQ1Bubble = elapsedMs >= 4600;
-  const showQ1Thinking = elapsedMs >= 4650 && elapsedMs < 5700;
-  const showQ1Answer = elapsedMs >= 5700;
+  const showQ1Bubble = elapsedMs >= 6400;
+  const showQ1Thinking = elapsedMs >= 6450 && elapsedMs < 7500;
+  const showQ1Answer = elapsedMs >= 7500;
 
-  const showQ2Bubble = elapsedMs >= 12800;
-  const showQ2Thinking = elapsedMs >= 12850 && elapsedMs < 13900;
-  const showQ2Answer = elapsedMs >= 13900;
+  const showQ2Bubble = elapsedMs >= 14600;
+  const showQ2Thinking = elapsedMs >= 14650 && elapsedMs < 15700;
+  const showQ2Answer = elapsedMs >= 15700;
 
-  const showEuropeHighlight = elapsedMs >= 7000;
-  const showNegativeHighlight = elapsedMs >= 15200;
-  const showEuropeBadge = elapsedMs >= 7200 && elapsedMs < 10400;
-  const showRuledOutBadge = elapsedMs >= 15400 && elapsedMs < 18800;
-  const showGuessDropdown = isGuessTab && typedGuess >= 1 && elapsedMs < 22750;
-  const showSolved = elapsedMs >= 23200;
+  const showEuropeHighlight = elapsedMs >= 8800;
+  const showNegativeHighlight = elapsedMs >= 17000;
+  const showEuropeBadge = elapsedMs >= 9000 && elapsedMs < 12200;
+  const showRuledOutBadge = elapsedMs >= 17200 && elapsedMs < 20600;
+  const showGuessDropdown = isGuessTab && typedGuess >= 1 && elapsedMs < 24550;
+  const showSolved = elapsedMs >= 25000;
 
   const askedQ = showQ2Bubble ? 2 : showQ1Bubble ? 1 : 0;
   const remainingQ = 10 - askedQ;
@@ -365,7 +370,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   const remainingG = 3 - madeG;
 
   const waveProgress = showEuropeHighlight
-    ? Math.min(WALKTHROUGH_EUROPE_COUNT, ((elapsedMs - 7200) / 2100) * WALKTHROUGH_EUROPE_COUNT)
+    ? Math.min(WALKTHROUGH_EUROPE_COUNT, ((elapsedMs - 9000) / 2100) * WALKTHROUGH_EUROPE_COUNT)
     : -1;
 
   const emptyAuto = useMemo<Record<string, MapMarkerColor>>(() => ({}), []);
@@ -516,7 +521,13 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
 
               {/* Bottom-left real Deduction Notebook (collapsed during globe waves) */}
               {isNotebookCollapsed ? (
-                <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 rounded-sm border border-app-border/45 bg-app-surface-raised px-2.5 py-1.5 text-[8px] shadow-md">
+                <div
+                  className={`absolute bottom-2.5 left-2.5 flex items-center gap-1.5 rounded-sm border bg-app-surface-raised px-2.5 py-1.5 text-[8px] shadow-md transition-all duration-150 ${
+                    isHoveringNotebookChip
+                      ? 'border-app-accent ring-1 ring-app-accent/45'
+                      : 'border-app-border/45'
+                  }`}
+                >
                   <MessageSquare size={9} className="text-app-accent" aria-hidden="true" />
                   <span className="font-medium text-app-text">Notebook</span>
                   <span className="font-semibold tabular-nums text-app-text">Q: {askedQ}/10</span>
