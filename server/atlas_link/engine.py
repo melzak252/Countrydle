@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import json
-import math
 import os
 from pathlib import Path
 import sqlite3
@@ -47,7 +46,7 @@ CATEGORY_SLOTS: tuple[tuple[AtlasLinkCategory, str], ...] = (
     ("history", "History / Org"),
     ("currency", "Currency / Gov"),
     ("flag", "Flag"),
-    ("geo", "Border / Dir"),
+    ("geo", "Border / Geo"),
 )
 
 SUBREGION_CANON: dict[str, str] = {
@@ -533,8 +532,6 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
             if cid not in water_cids:
                 add_feat("geo:landlocked", "water", 2, "simple", "Landlocked country", "Landlocked", cid)
                 add_dossier(cid, "Water", "Landlocked")
-            else:
-                add_feat("geo:coastal", "water", 2, "simple", "Has sea/ocean coastline", "Coastal", cid)
 
         for cid, row in raw_rows.items():
             gov = (row["government_type"] or "").strip()
@@ -555,8 +552,6 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
             is_island = row["is_island"]
             if is_island == 1:
                 add_feat("geo:island", "water", 2, "simple", "Island nation", "Island", cid)
-            elif is_island == 0:
-                add_feat("geo:mainland", "water", 2, "simple", "Not an island nation", "Non-island", cid)
 
         for cid, val in conn.execute(
             "SELECT country_id, hemisphere FROM country_hemispheres"
@@ -678,27 +673,6 @@ def get_atlas_link_index(db_path: Optional[Path] = None) -> AtlasLinkIndex:
     return index
 
 
-def _compass_direction(guess: CountryEntry, target: CountryEntry) -> tuple[str, str]:
-    dlat = target.latitude - guess.latitude
-    dlng = target.longitude - guess.longitude
-    if dlng > 180.0:
-        dlng -= 360.0
-    elif dlng < -180.0:
-        dlng += 360.0
-    angle = math.degrees(math.atan2(dlng, dlat)) % 360.0
-    directions = (
-        ("North", "↑"),
-        ("Northeast", "↗"),
-        ("East", "→"),
-        ("Southeast", "↘"),
-        ("South", "↓"),
-        ("Southwest", "↙"),
-        ("West", "←"),
-        ("Northwest", "↖"),
-    )
-    return directions[int((angle + 22.5) // 45.0) % 8]
-
-
 def _rarity_for_count(count: int) -> tuple[AtlasLinkRarity, AtlasLinkHeat]:
     if count <= 12:
         return "rare", "rare"
@@ -814,34 +788,27 @@ def _pick_clue_for_click(
                 tier_rank == 3,
             )
 
-    # Tier 4: Dry-click compass + population fallback
-    direction, arrow = _compass_direction(guess, target)
-    if target.population >= guess.population:
-        pop_rel = "larger"
-    else:
-        pop_rel = "smaller"
-
-    def _matches_fallback(cid: int) -> bool:
-        entry = index.countries[cid]
-        if _compass_direction(guess, entry)[0] != direction:
-            return False
-        return (
-            entry.population >= guess.population
-            if target.population >= guess.population
-            else entry.population < guess.population
+    # Tier 4: Dry-click fallback (no new narrowing link)
+    has_any_core_or_simple_overlap = target_id in index.borders[guess_id] or any(
+        index.features[fk].tier_rank in (1, 2)
+        for fk in (index.country_features[guess_id] & index.country_features[target_id])
+    )
+    if not has_any_core_or_simple_overlap:
+        label = "Nothing in common (except obvious ones like the UN)"
+        detail = (
+            f"No notable shared traits with {guess.name} beyond universal ones like the UN."
         )
-
-    new_clue_pool = {cid for cid in clue_pool if _matches_fallback(cid)} | {target_id}
-    new_rem = {cid for cid in rem_unguessed if _matches_fallback(cid)} | {target_id}
+    else:
+        label = "No new link found"
+        detail = (
+            f"No new narrowing link with {guess.name} beyond clues you already uncovered."
+        )
     clue = AtlasLinkClue(
-        tier="compass",
+        tier="none",
         tier_rank=4,
         category="geo",
-        label=f"{arrow} {direction} of {guess.name} · {pop_rel} population",
-        detail=(
-            f"No new shared link with {guess.name} — target lies {arrow} {direction} "
-            f"and has a {pop_rel} population."
-        ),
+        label=label,
+        detail=detail,
         shared_count=None,
         rarity="fallback",
         is_dry_fallback=True,
@@ -849,9 +816,9 @@ def _pick_clue_for_click(
     return (
         clue,
         "dry",
-        f"{arrow} {direction} of {guess.name}",
-        new_clue_pool,
-        new_rem,
+        "",
+        clue_pool,
+        rem_unguessed,
         None,
         False,
     )
@@ -971,7 +938,8 @@ def replay_state(
             used_feats.add(used_fk)
         if used_flag_now:
             flag_used = True
-        _apply_clue_to_slots(slots, clue, short_label)
+        if not clue.is_dry_fallback and short_label:
+            _apply_clue_to_slots(slots, clue, short_label)
         if len(guessed_ids) >= max_clicks:
             break
 
@@ -1026,7 +994,8 @@ def evaluate_turn(
         flag_used,
     )
     flag_used_after = flag_used or used_flag_now
-    _apply_clue_to_slots(slots, clue, short_label)
+    if not clue.is_dry_fallback and short_label:
+        _apply_clue_to_slots(slots, clue, short_label)
 
     record = AtlasLinkGuessRecord(
         click_number=click_number,

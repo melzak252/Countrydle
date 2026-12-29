@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-AtlasLinkTier = Literal["border", "core", "simple", "flag", "compass"]
+AtlasLinkTier = Literal["border", "core", "simple", "flag", "none"]
 AtlasLinkCategory = Literal[
     "region",
     "language",

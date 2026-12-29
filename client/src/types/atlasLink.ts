@@ -1,4 +1,4 @@
-export type AtlasLinkTier = 'border' | 'core' | 'simple' | 'flag' | 'compass';
+export type AtlasLinkTier = 'border' | 'core' | 'simple' | 'flag' | 'none';
 
 export type AtlasLinkCategory =
   | 'region'

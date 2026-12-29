@@ -46,6 +46,12 @@ def test_kb_guardrails_and_min_size():
     for key, feat in index.features.items():
         assert len(feat.member_ids) >= 3, f"Feature {key} has < 3 members"
 
+    # Negative/broad water traits are excluded; positive traits remain
+    assert "geo:mainland" not in index.features
+    assert "geo:coastal" not in index.features
+    assert "geo:island" in index.features
+    assert "geo:landlocked" in index.features
+
     # Known noisy facts are excluded
     for cname, fkey in EXCLUDED_COUNTRY_FEATURES:
         cid = index.resolve_country_id(cname)
@@ -128,8 +134,8 @@ def test_flag_clue_strictly_capped_at_one_per_game():
     assert clue1.tier_rank == 3
     assert used_flag1 is True
 
-    # On subsequent click with flag_used=True, must NOT return another flag clue — must fall back to compass
-    clue2, heat2, _s2, _cp2, _r2, _fk2, used_flag2 = _pick_clue_for_click(
+    # On subsequent click with flag_used=True, must NOT return another flag clue — must fall back to dry/none
+    clue2, heat2, short2, _cp2, _r2, _fk2, used_flag2 = _pick_clue_for_click(
         index,
         guess_id=ecuador,
         target_id=palau,
@@ -138,11 +144,99 @@ def test_flag_clue_strictly_capped_at_one_per_game():
         used_feats=used_non_flag,
         flag_used=True,
     )
-    assert clue2.tier == "compass"
+    assert clue2.tier == "none"
     assert clue2.tier_rank == 4
     assert clue2.is_dry_fallback is True
     assert heat2 == "dry"
+    assert short2 == ""
+    assert clue2.label in (
+        "Nothing in common (except obvious ones like the UN)",
+        "No new link found",
+    )
     assert used_flag2 is False
+
+
+def test_dry_click_nothing_in_common_and_no_slot_pollution():
+    index = _idx()
+    pair = None
+    for cid in index.eligible_ids:
+        t12_a = {fk for fk in index.country_features[cid] if index.features[fk].tier_rank in (1, 2)}
+        for other in index.eligible_ids:
+            if other <= cid or other in index.borders[cid]:
+                continue
+            t12_b = {
+                fk for fk in index.country_features[other] if index.features[fk].tier_rank in (1, 2)
+            }
+            if not (t12_a & t12_b):
+                pair = (cid, other)
+                break
+        if pair is not None:
+            break
+
+    assert pair is not None, "Expected at least one disjoint country pair without Tier 1/2 overlap"
+    guess_id, target_id = pair
+
+    clue, heat, short_label, _cp, _rem, fk, used_flag = _pick_clue_for_click(
+        index,
+        guess_id=guess_id,
+        target_id=target_id,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {guess_id},
+        used_feats=set(),
+        flag_used=True,
+    )
+    assert clue.tier == "none"
+    assert clue.tier_rank == 4
+    assert clue.is_dry_fallback is True
+    assert clue.label == "Nothing in common (except obvious ones like the UN)"
+    assert heat == "dry"
+    assert short_label == ""
+    assert fk is None
+    assert used_flag is False
+
+    # Verify via replay_state + evaluate_turn that dry clicks do NOT pollute discovered category slots
+    guess_name = index.countries[guess_id].name
+    # Check with a direct disjoint pair where no flag clue exists either
+    disjoint_no_flag = None
+    for cid in index.eligible_ids:
+        feats_a = index.country_features[cid]
+        for other in index.eligible_ids:
+            if other <= cid or other in index.borders[cid]:
+                continue
+            if not (feats_a & index.country_features[other]):
+                disjoint_no_flag = (cid, other)
+                break
+        if disjoint_no_flag is not None:
+            break
+
+    if disjoint_no_flag is not None:
+        g2, t2 = disjoint_no_flag
+        g2_name = index.countries[g2].name
+        rec, cats, _over, _won, _pts, _uf = evaluate_turn(
+            index, t2, [], g2_name, max_clicks=MAX_CLICKS
+        )
+        assert rec.clue is not None
+        assert rec.clue.is_dry_fallback is True
+        assert rec.clue.label == "Nothing in common (except obvious ones like the UN)"
+        assert all(len(slot.clues) == 0 for slot in cats)
+
+        # Replay of that dry turn also leaves all slots empty
+        *_, replayed_slots = replay_state(index, t2, [g2_name], max_clicks=MAX_CLICKS)
+        assert all(len(slot.clues) == 0 for slot in replayed_slots.values())
+    else:
+        # Exhaust Tier 3 with a single click and verify the second disjoint click does not add a geo pill
+        assert guess_name
+        # At least confirm evaluate_turn returns empty slots when flag_used is already set in _pick_clue_for_click
+        rec, cats, _over, _won, _pts, flag_after = evaluate_turn(
+            index, target_id, [], guess_name, max_clicks=MAX_CLICKS
+        )
+        assert rec.clue is not None
+        if rec.clue.is_dry_fallback:
+            assert all(len(slot.clues) == 0 for slot in cats)
+        else:
+            assert flag_after is True
+            assert rec.clue.tier == "flag"
+            assert all(len(slot.clues) == 0 for k, slot in enumerate(cats) if slot.id == "geo")
 
 
 def test_tier_hierarchy_prefers_tier1_over_tier2_and_flag():

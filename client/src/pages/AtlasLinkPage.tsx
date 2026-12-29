@@ -101,7 +101,7 @@ function heatToEmoji(heat: AtlasLinkHeat): string {
     case 'broad':
       return '🟦';
     case 'dry':
-      return '🧭';
+      return '🟥';
   }
 }
 
@@ -620,7 +620,7 @@ export default function AtlasLinkPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[#a84436]" />
-                  <span>Compass direction if no new link exists</span>
+                  <span>Nothing in common (except obvious ones like the UN)</span>
                 </li>
               </ol>
             </div>
@@ -699,26 +699,24 @@ export default function AtlasLinkPage() {
               </div>
               <ol className="divide-y divide-app-border/10">
                 {[...records].reverse().map((rec) => (
-                  <li key={rec.click_number} className="flex items-center gap-2 px-3 py-2 text-xs">
-                    <span className="w-5 shrink-0 font-mono text-[10px] text-app-text-muted">
+                  <li key={rec.click_number} className="flex items-start gap-2 px-3 py-2 text-xs">
+                    <span className="mt-0.5 w-5 shrink-0 font-mono text-[10px] text-app-text-muted">
                       #{rec.click_number}
                     </span>
                     {rec.iso2 && (
                       <img
                         src={`https://flagcdn.com/w40/${rec.iso2}.png`}
                         alt=""
-                        className="h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
+                        className="mt-0.5 h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
                       />
                     )}
-                    <span className="shrink-0 font-semibold text-app-text">
-                      {rec.country_name}
-                    </span>
-                    <span className="text-app-text-muted">·</span>
-                    <span className="min-w-0 truncate text-app-text-secondary">
-                      {rec.correct ? 'Target found!' : rec.clue?.label}
-                    </span>
+                    <div className="min-w-0 flex-1 leading-snug text-app-text-secondary">
+                      <span className="font-semibold text-app-text">{rec.country_name}</span>
+                      <span className="mx-1.5 text-app-text-muted">·</span>
+                      <span>{rec.correct ? 'Target found!' : rec.clue?.label}</span>
+                    </div>
                     {!rec.correct && rec.clue?.shared_count && (
-                      <span className="ml-auto shrink-0 font-mono text-[10px] text-app-text-muted">
+                      <span className="ml-auto mt-0.5 shrink-0 font-mono text-[10px] text-app-text-muted">
                         {rec.clue.shared_count}
                       </span>
                     )}
@@ -763,30 +761,32 @@ export default function AtlasLinkPage() {
           {latestRecord && (
             <div
               aria-live="polite"
-              className="flex items-center justify-between gap-2 border-b border-app-border/15 px-3 py-1.5 text-xs"
+              className="flex items-start justify-between gap-2 border-b border-app-border/15 px-3 py-1.5 text-xs"
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
                 {latestRecord.iso2 && (
                   <img
                     src={`https://flagcdn.com/w40/${latestRecord.iso2}.png`}
                     alt=""
-                    className="h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
+                    className="mt-0.5 h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
                   />
                 )}
-                <span className="shrink-0 font-semibold text-app-text">
-                  {latestRecord.country_name}
-                </span>
-                <span className="text-app-text-muted">→</span>
-                <span className="min-w-0 truncate text-app-text-secondary">
-                  {latestRecord.correct
-                    ? `Found in ${latestRecord.click_number}/${maxClicks}!`
-                    : latestRecord.clue?.label}
-                </span>
-                {!latestRecord.correct && latestRecord.clue?.shared_count && (
-                  <span className="hidden shrink-0 font-mono text-[10px] text-app-text-muted sm:inline">
-                    ({latestRecord.clue.shared_count})
+                <div className="min-w-0 flex-1 leading-snug text-app-text-secondary">
+                  <span className="font-semibold text-app-text">
+                    {latestRecord.country_name}
                   </span>
-                )}
+                  <span className="mx-1.5 text-app-text-muted">→</span>
+                  <span>
+                    {latestRecord.correct
+                      ? `Found in ${latestRecord.click_number}/${maxClicks}!`
+                      : latestRecord.clue?.label}
+                  </span>
+                  {!latestRecord.correct && latestRecord.clue?.shared_count && (
+                    <span className="ml-1.5 hidden shrink-0 font-mono text-[10px] text-app-text-muted sm:inline">
+                      ({latestRecord.clue.shared_count})
+                    </span>
+                  )}
+                </div>
               </div>
 
               <button
