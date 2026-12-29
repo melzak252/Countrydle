@@ -1,5 +1,3 @@
-
-
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -7,36 +5,45 @@ from fastapi_mail import ConnectionConfig, FastMail
 
 load_dotenv()
 
-EMAIL_USERNAME = os.getenv("EMAIL_USERNAME")
-EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
-NOREPLY_EMAIL = os.getenv("NOREPLY_EMAIL")
 
-conf = ConnectionConfig(
-    MAIL_USERNAME=EMAIL_USERNAME,
-    MAIL_PASSWORD=EMAIL_PASSWORD,  # Use the app password here
-    MAIL_FROM=EMAIL_USERNAME,
-    MAIL_PORT=465,
-    MAIL_SERVER="mail.privateemail.com",
-    MAIL_STARTTLS=False,  # Use False if you're using SSL/TLS on port 465
-    MAIL_SSL_TLS=True,  # Enable SSL/TLS connection (True if you're using port 465)
-    USE_CREDENTIALS=True,  # Use SMTP credentials
-    VALIDATE_CERTS=True,
-    TEMPLATE_FOLDER=Path('templates')
-)
+def _parse_bool_env(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-conf_noreply = ConnectionConfig(
-    MAIL_USERNAME=EMAIL_USERNAME,
-    MAIL_PASSWORD=EMAIL_PASSWORD,  # Use the app password here
-    MAIL_FROM=NOREPLY_EMAIL,
-    MAIL_PORT=465,
-    MAIL_SERVER="mail.privateemail.com",
-    MAIL_STARTTLS=False,  # Use False if you're using SSL/TLS on port 465
-    MAIL_SSL_TLS=True,  # Enable SSL/TLS connection (True if you're using port 465)
-    USE_CREDENTIALS=True,  # Use SMTP credentials
-    VALIDATE_CERTS=True,
-    TEMPLATE_FOLDER=Path('templates')
-)
+def build_mail_configs() -> tuple[ConnectionConfig, ConnectionConfig]:
+    """Build primary and no-reply mail configs from environment variables."""
+    noreply_email = (os.getenv("NOREPLY_EMAIL") or "").strip()
+    email_username = (os.getenv("EMAIL_USERNAME") or noreply_email).strip()
+    noreply_email = noreply_email or email_username
+    email_password = os.getenv("EMAIL_PASSWORD") or ""
+    email_server = (os.getenv("EMAIL_SERVER") or "mail.tafeen.me").strip()
+    email_port = int(os.getenv("EMAIL_PORT") or "465")
+    email_from_name = (os.getenv("EMAIL_FROM_NAME") or "Countrydle").strip()
+    email_ssl_tls = _parse_bool_env("EMAIL_SSL_TLS", email_port == 465)
+    email_starttls = _parse_bool_env("EMAIL_STARTTLS", email_port != 465)
+    template_dir = Path(__file__).resolve().parents[1] / "templates"
 
+    common = {
+        "MAIL_USERNAME": email_username,
+        "MAIL_PASSWORD": email_password,
+        "MAIL_PORT": email_port,
+        "MAIL_SERVER": email_server,
+        "MAIL_STARTTLS": email_starttls,
+        "MAIL_SSL_TLS": email_ssl_tls,
+        "MAIL_FROM_NAME": email_from_name,
+        "USE_CREDENTIALS": True,
+        "VALIDATE_CERTS": True,
+        "TEMPLATE_FOLDER": template_dir,
+    }
+    return (
+        ConnectionConfig(MAIL_FROM=email_username, **common),
+        ConnectionConfig(MAIL_FROM=noreply_email, **common),
+    )
+
+
+conf, conf_noreply = build_mail_configs()
 fm = FastMail(conf)
 fm_noreply = FastMail(conf_noreply)

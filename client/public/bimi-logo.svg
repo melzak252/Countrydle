@@ -1,0 +1,13 @@
+<svg version="1.2" baseProfile="tiny-ps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Countrydle</title>
+  <rect x="0" y="0" width="64" height="64" fill="#f4f1e7" />
+  <circle cx="32" cy="32" r="24" fill="#e6eee7" />
+  <path d="M 14 21 C 17 17 21 17 23 20 C 26 22 25 26 22 28 C 21 30 22 32 24 34 C 27 37 26 44 22 48 C 20 50 17 47 17 42 C 17 38 15 35 13 33 C 11 29 12 24 14 21 Z" fill="#2a5942" fill-opacity="0.32" />
+  <path d="M 33 15 C 39 13 47 15 51 20 C 54 24 53 28 49 30 C 45 31 42 29 39 31 C 36 33 40 36 39 41 C 38 46 34 49 31 45 C 29 43 31 38 29 34 C 28 30 30 25 33 22 C 35 20 31 17 33 15 Z" fill="#2a5942" fill-opacity="0.32" />
+  <path d="M 46 41 C 49 40 51 41 51 43 C 51 46 48 47 46 45 C 44 44 44 42 46 41 Z" fill="#2a5942" fill-opacity="0.32" />
+  <line x1="8" y1="32" x2="56" y2="32" stroke="#4c8a69" stroke-width="2.4" stroke-linecap="round" />
+  <ellipse cx="32" cy="32" rx="11" ry="24" fill="none" stroke="#4c8a69" stroke-width="2.4" />
+  <circle cx="32" cy="32" r="24" fill="none" stroke="#2a5942" stroke-width="3.6" />
+  <circle cx="41" cy="22" r="6.2" fill="#c8963e" />
+  <circle cx="41" cy="22" r="2.6" fill="#f4f1e7" />
+</svg>

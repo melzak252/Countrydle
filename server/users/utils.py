@@ -168,12 +168,15 @@ async def send_verification_email(
 
     verification_url = f"https://countrydle.online/api/verify-email?token={token}"
     message = MessageSchema(
-        subject="Verify Your Email",
+        subject="Verify your Countrydle email address",
         recipients=[user.email],  # List of recipients
         subtype="html",
         template_body={"username": user.username, "verification_url": verification_url},
     )
 
     background_tasks.add_task(
-        fm_noreply.send_message, message, template_name="verification_email.html"
+        fm_noreply.send_message,
+        message,
+        html_template="verification_email.html",
+        plain_template="verification_email.txt",
     )
