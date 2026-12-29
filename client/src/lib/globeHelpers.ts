@@ -239,6 +239,59 @@ export interface GlobeSurfaceCheckMap {
   project: (lngLat: { lng: number; lat: number }) => { x: number; y: number };
 }
 
+export interface MapPerfProfile {
+  isTouch: boolean;
+  isLowEnd: boolean;
+  globePixelRatio: number;
+  globeAntialias: boolean;
+  geoJsonTolerance: number;
+  geoJsonBuffer: number;
+  waveFrameIntervalMs: number;
+  leafletSmoothFactor: number;
+  leafletCanvasPadding: number;
+  leafletCanvasRatio: number;
+}
+
+export interface MapPerfOverrides {
+  isTouch?: boolean;
+  devicePixelRatio?: number;
+  hardwareConcurrency?: number;
+  deviceMemory?: number;
+}
+
+export function getMapPerfProfile(overrides?: MapPerfOverrides): MapPerfProfile {
+  const hasWindow = typeof window !== 'undefined';
+  const isTouch =
+    overrides?.isTouch ??
+    (hasWindow
+      ? (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(hover: none) and (pointer: coarse)').matches) ||
+        window.innerWidth < 768
+      : false);
+  const dpr =
+    overrides?.devicePixelRatio ?? (hasWindow ? window.devicePixelRatio || 1 : 1);
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
+  const cores = overrides?.hardwareConcurrency ?? nav?.hardwareConcurrency;
+  const memory = overrides?.deviceMemory ?? nav?.deviceMemory;
+  const isLowEnd =
+    isTouch &&
+    ((typeof cores === 'number' && cores > 0 && cores <= 4) ||
+      (typeof memory === 'number' && memory > 0 && memory <= 4));
+
+  return {
+    isTouch,
+    isLowEnd,
+    globePixelRatio: isLowEnd ? Math.min(dpr, 1.25) : isTouch ? Math.min(dpr, 1.5) : Math.min(dpr, 2),
+    globeAntialias: !isLowEnd,
+    geoJsonTolerance: isTouch ? 0.75 : 0.45,
+    geoJsonBuffer: 64,
+    waveFrameIntervalMs: isTouch ? 33 : 16,
+    leafletSmoothFactor: isTouch ? 1.6 : 1.1,
+    leafletCanvasPadding: isTouch ? 0.25 : 0.5,
+    leafletCanvasRatio: isTouch ? Math.min(dpr, 1.5) : Math.min(dpr, 2),
+  };
+}
+
 export function isScreenPointOnGlobe(
   map: GlobeSurfaceCheckMap,
   point: { x: number; y: number },

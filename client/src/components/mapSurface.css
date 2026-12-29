@@ -54,6 +54,12 @@
   mix-blend-mode: multiply;
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .map-cartographic-texture {
+    display: none;
+  }
+}
+
 
 .antique-map-surface .leaflet-interactive:focus {
   outline: none;

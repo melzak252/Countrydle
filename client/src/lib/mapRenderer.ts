@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { getMapPerfProfile } from './globeHelpers';
 
 // Leaflet 1.9 renderer internals: updating bounds also redraws its paths. Keep
 // this adapter here rather than reaching into renderers from map components.
@@ -16,8 +17,11 @@ type BufferedCanvas = L.Canvas & {
 };
 
 export function createMapRenderer(): L.Canvas {
+  const perf = getMapPerfProfile();
+  const padding = perf.leafletCanvasPadding;
+  const ratio = perf.leafletCanvasRatio;
   // Animate a bitmap with the tiles instead of repainting SVG strokes per frame.
-  const renderer = L.canvas({ padding: 0.5 }) as BufferedCanvas;
+  const renderer = L.canvas({ padding }) as BufferedCanvas;
   // Leaflet's public typings omit the renderer internals used by this adapter.
   const rendererPrototype = L.Renderer.prototype as unknown as Pick<BufferedCanvas, '_update'>;
   const updateBounds = rendererPrototype._update;
@@ -25,23 +29,26 @@ export function createMapRenderer(): L.Canvas {
     const map = this._map;
     if (map._animatingZoom && this._bounds) return;
     const size = map.getSize();
-    const ratio = L.Browser.retina ? 2 : 1;
+    const expectedWidth = Math.round(size.x * (1 + 2 * padding) * ratio);
+    const expectedHeight = Math.round(size.y * (1 + 2 * padding) * ratio);
     const canvas = this._container;
     // A rebuffer during move already paints the final camera. Leaflet's following
     // moveend must not clear and paint that same bitmap again.
     if (this._bounds && !this._postponeUpdatePaths &&
         this._zoom === map.getZoom() && this._center.equals(map.getCenter()) &&
-        canvas.width === size.x * 2 * ratio && canvas.height === size.y * 2 * ratio) return;
+        Math.abs(canvas.width - expectedWidth) <= 2 && Math.abs(canvas.height - expectedHeight) <= 2) return;
 
     updateBounds.call(this);
     const bounds = this._bounds;
     const width = bounds.max!.x - bounds.min!.x;
     const height = bounds.max!.y - bounds.min!.y;
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
     L.DomUtil.setPosition(canvas, bounds.min!);
     // Setting either dimension, even to the same value, discards the backing
     // store and resets context state. Allocate only when the viewport changes.
-    if (canvas.width !== width * ratio) canvas.width = width * ratio;
-    if (canvas.height !== height * ratio) canvas.height = height * ratio;
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     this._ctx.setTransform(ratio, 0, 0, ratio, -bounds.min!.x * ratio, -bounds.min!.y * ratio);
@@ -49,6 +56,7 @@ export function createMapRenderer(): L.Canvas {
   };
   let map: AnimatedMap | undefined;
   let zooming = false;
+  const marginFactor = perf.isTouch ? 0.08 : 0.25;
 
   const rebuffer = () => {
     if (!map) return;
@@ -74,8 +82,8 @@ export function createMapRenderer(): L.Canvas {
     const origin = map.containerPointToLayerPoint([0, 0]);
     const size = map.getSize();
     const bounds = renderer._bounds;
-    const marginX = size.x * 0.25;
-    const marginY = size.y * 0.25;
+    const marginX = size.x * marginFactor;
+    const marginY = size.y * marginFactor;
     if (origin.x < bounds.min!.x + marginX ||
         origin.y < bounds.min!.y + marginY ||
         origin.x + size.x > bounds.max!.x - marginX ||

@@ -13,6 +13,7 @@ import {
   EOX_SATELLITE_TILE_URL,
   featureFocusBounds,
   getGlobePalette,
+  getMapPerfProfile,
   isScreenPointOnGlobe,
   normalizeGlobeName,
   regionalZoomForSize,
@@ -116,6 +117,7 @@ export default function MapQuizGlobe({
   const lastZoomOutRef = useRef(zoomOutNonce);
   const [tooltip, setTooltip] = useState<HoverTooltipState | null>(null);
   const [isGlobeZoomedOut, setIsGlobeZoomedOut] = useState(true);
+  const perf = useMemo(() => getMapPerfProfile(), []);
   const isDark = useThemeStore((state) => state.theme === 'dark');
   const palette = getGlobePalette(isDark);
 
@@ -245,11 +247,17 @@ export default function MapQuizGlobe({
 
     const durationMs = 520;
     const startTime = performance.now();
+    let lastFrameNow = 0;
     const step = (now: number) => {
       if (!mapReadyRef.current) {
         animRafRef.current = null;
         return;
       }
+      if (lastFrameNow !== 0 && now - lastFrameNow < perf.waveFrameIntervalMs) {
+        animRafRef.current = requestAnimationFrame(step);
+        return;
+      }
+      lastFrameNow = now;
       const t = Math.min(1, (now - startTime) / durationMs);
       const eased = 1 - Math.pow(1 - t, 2.2);
       for (const entry of entries) {
@@ -334,8 +342,14 @@ export default function MapQuizGlobe({
           tileSize: 256,
           maxzoom: 13,
         },
-        graticule: { type: 'geojson', data: graticuleGeoJson },
-        regions: { type: 'geojson', data: initialGeoJsonRef.current },
+        graticule: { type: 'geojson', data: graticuleGeoJson, maxzoom: 6, tolerance: 1, buffer: 32 },
+        regions: {
+          type: 'geojson',
+          data: initialGeoJsonRef.current,
+          maxzoom: Math.min(13, Math.ceil(initialZoomConfigRef.current.maxZoom)),
+          tolerance: perf.isTouch ? 0.6 : 0.375,
+          buffer: perf.geoJsonBuffer,
+        },
       },
       layers: [
         {
@@ -348,7 +362,7 @@ export default function MapQuizGlobe({
           type: 'raster',
           source: 'basemap-light',
           layout: { visibility: initBasemap === 'map' && !initDark ? 'visible' : 'none' },
-          paint: { 'raster-opacity': 0.96 },
+          paint: { 'raster-opacity': 0.96, 'raster-fade-duration': 0 },
         },
         {
           id: 'basemap-dark-layer',
@@ -357,6 +371,7 @@ export default function MapQuizGlobe({
           layout: { visibility: initBasemap === 'map' && initDark ? 'visible' : 'none' },
           paint: {
             'raster-opacity': 0.96,
+            'raster-fade-duration': 0,
             'raster-brightness-min': 0.16,
             'raster-brightness-max': 1.0,
             'raster-contrast': 0.08,
@@ -368,7 +383,7 @@ export default function MapQuizGlobe({
           type: 'raster',
           source: 'basemap-satellite',
           layout: { visibility: initBasemap === 'satellite' ? 'visible' : 'none' },
-          paint: { 'raster-opacity': 0.96 },
+          paint: { 'raster-opacity': 0.96, 'raster-fade-duration': 0 },
         },
         {
           id: 'graticule-lines',
@@ -390,15 +405,19 @@ export default function MapQuizGlobe({
             'fill-opacity': ['coalesce', ['feature-state', 'fillOpacity'], 0.08],
           },
         },
-        {
-          id: 'regions-hover-fill',
-          type: 'fill',
-          source: 'regions',
-          paint: {
-            'fill-color': initHover.fill,
-            'fill-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], initHover.fillOpacity, 0],
-          },
-        },
+        ...(perf.isTouch
+          ? []
+          : [
+              {
+                id: 'regions-hover-fill',
+                type: 'fill' as const,
+                source: 'regions',
+                paint: {
+                  'fill-color': initHover.fill,
+                  'fill-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], initHover.fillOpacity, 0] as maplibregl.ExpressionSpecification,
+                },
+              },
+            ]),
         {
           id: 'regions-line',
           type: 'line',
@@ -425,17 +444,21 @@ export default function MapQuizGlobe({
             ],
           },
         },
-        {
-          id: 'regions-hover-line',
-          type: 'line',
-          source: 'regions',
-          layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: {
-            'line-color': initHover.stroke,
-            'line-width': 2.6,
-            'line-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], 1, 0],
-          },
-        },
+        ...(perf.isTouch
+          ? []
+          : [
+              {
+                id: 'regions-hover-line',
+                type: 'line' as const,
+                source: 'regions',
+                layout: { 'line-join': 'round' as const, 'line-cap': 'round' as const },
+                paint: {
+                  'line-color': initHover.stroke,
+                  'line-width': 2.6,
+                  'line-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], 1, 0] as maplibregl.ExpressionSpecification,
+                },
+              },
+            ]),
       ],
     };
 
@@ -448,13 +471,14 @@ export default function MapQuizGlobe({
         zoom: initialZoom,
         minZoom: initialMinZoom,
         maxZoom: initialZoomConfigRef.current.maxZoom,
-        pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        pixelRatio: perf.globePixelRatio,
+        fadeDuration: 0,
         renderWorldCopies: true,
         pitchWithRotate: false,
         dragRotate: false,
         touchPitch: false,
         attributionControl: false,
-        canvasContextAttributes: { antialias: true },
+        canvasContextAttributes: { antialias: perf.globeAntialias },
       });
     } catch {
       currentRef.current.onWebGLError?.();
@@ -507,7 +531,7 @@ export default function MapQuizGlobe({
       const zoomedOut = map.getZoom() < 4.4;
       setIsGlobeZoomedOut((prev) => (prev === zoomedOut ? prev : zoomedOut));
     };
-    map.on('zoom', handleZoom);
+    map.on('zoomend', handleZoom);
     map.on('zoomstart', clearHover);
     map.on('dragstart', clearHover);
 
@@ -563,9 +587,11 @@ export default function MapQuizGlobe({
     };
 
     map.on('click', 'regions-fill', handleClick);
-    map.on('mousemove', 'regions-fill', handleMouseMove);
-    map.on('mousemove', handleMapMouseMove);
-    map.on('mouseleave', 'regions-fill', clearHover);
+    if (!perf.isTouch) {
+      map.on('mousemove', 'regions-fill', handleMouseMove);
+      map.on('mousemove', handleMapMouseMove);
+      map.on('mouseleave', 'regions-fill', clearHover);
+    }
 
     let lastW = initW;
     let lastH = initH;
@@ -715,18 +741,13 @@ export default function MapQuizGlobe({
 
   return (
     <div
-      className={`globe-map-surface relative h-full w-full max-w-full overflow-hidden${!isDark && isGlobeZoomedOut ? ' globe-light-shade' : ''}`}
+      className="globe-map-surface relative h-full w-full max-w-full overflow-hidden"
       style={{
         background: basemap === 'satellite' && !isDark
           ? 'radial-gradient(circle at 50% 50%, #1d2b3a 0%, #121b26 52%, #090e14 100%)'
           : palette.backdrop,
       }}
     >
-      <style>{`
-        .globe-map-surface.globe-light-shade .maplibregl-canvas {
-          filter: drop-shadow(0 18px 34px rgba(14, 38, 68, 0.34)) drop-shadow(0 5px 12px rgba(14, 38, 68, 0.22));
-        }
-      `}</style>
       <GlobeBackdropArt isDark={isDark || basemap === 'satellite'} visible={isGlobeZoomedOut} />
       <div
         ref={containerRef}

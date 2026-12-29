@@ -4,7 +4,7 @@ import { MapContainer, GeoJSON, Polyline, TileLayer, useMap } from 'react-leafle
 import 'leaflet/dist/leaflet.css';
 import { useGameStore } from '../stores/gameStore';
 import { useThemeStore } from '../stores/themeStore';
-import L, { type PathOptions } from 'leaflet';
+import L, { type PathOptions, type PolylineOptions } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
 import type { MapMarkerColor } from '../stores/gameStore';
 import { Bot, Check, Compass, Eraser, Globe, Home, Map as MapIcon, Minus, Plus } from 'lucide-react';
@@ -26,7 +26,7 @@ import {
   wrapWorldFeatureCollection,
   type MapProjectionMode,
 } from '../lib/mapProjection';
-import { featureCentroidLng } from '../lib/globeHelpers';
+import { featureCentroidLng, getMapPerfProfile } from '../lib/globeHelpers';
 import MapCartographicTexture from './MapCartographicTexture';
 import MapPaperEdge from './MapPaperEdge';
 
@@ -608,6 +608,7 @@ export function ControlledMapBox({
 }: MapBoxProps & { interaction: MapInteractionState }) {
   const targetUrl = geoJsonUrl || '/countries_50m.geojson';
   const isWorldMap = targetUrl === '/countries_50m.geojson';
+  const perf = useMemo(() => getMapPerfProfile(), []);
   const canToggleGlobe = useMemo(() => canUseGlobeMap(), []);
   const isDark = useThemeStore((state) => state.theme === 'dark');
   const { data: geoJsonData, error: mapError, retry: retryMap } = useMapData(targetUrl);
@@ -660,9 +661,9 @@ export function ControlledMapBox({
     showAuto: boolean,
     darkMode: boolean,
     useBasemap: boolean,
-  ): PathOptions => {
+  ): PolylineOptions => {
     const base = getCountryFeatureStyle(feature, eligible, manual, revealed, auto, showAuto);
-    if (!useBasemap) return base;
+    if (!useBasemap) return { ...base, smoothFactor: perf.leafletSmoothFactor };
     const rawName = feature?.properties?.SOVEREIGNT;
     const isAvailable = typeof rawName === 'string' && eligible.has(countryNameKey(rawName));
     const isCorrect = isAvailable && isCorrectCountryFeature(feature, revealed);
@@ -670,13 +671,16 @@ export function ControlledMapBox({
     const upperKey = typeof rawName === 'string' ? rawName.toUpperCase() : '';
     const hasManual = isAvailable && Boolean(manual[upperKey]);
     const hasAuto = isAvailable && showAuto && Boolean(auto?.[normKey] ?? auto?.[upperKey]);
-    return adaptCountryStyleForBasemap(base, {
-      isDark: darkMode,
-      isAvailable,
-      isCorrect,
-      isMarked: hasManual || hasAuto,
-    });
-  }, []);
+    return {
+      ...adaptCountryStyleForBasemap(base, {
+        isDark: darkMode,
+        isAvailable,
+        isCorrect,
+        isMarked: hasManual || hasAuto,
+      }),
+      smoothFactor: perf.leafletSmoothFactor,
+    };
+  }, [perf.leafletSmoothFactor]);
 
   const getStyle = useCallback((feature: Feature | undefined) => (
     computeStyle(
@@ -695,7 +699,7 @@ export function ControlledMapBox({
 
   // Dedicated lightweight SVG overlay for hover so pointer moves don't repaint the entire L.Canvas.
   useEffect(() => {
-    if (!map) return;
+    if (!map || perf.isTouch) return;
     const hoverRenderer = L.svg({ padding: 0.5 });
     const dark = current.current.isDark;
     const hoverLayer = L.geoJSON(undefined, {
@@ -767,6 +771,7 @@ export function ControlledMapBox({
       targetOpacity: number;
       lng: number;
       delayMs: number;
+      lastOpacity: number;
       done: boolean;
     }> = [];
 
@@ -798,6 +803,7 @@ export function ControlledMapBox({
           targetOpacity,
           lng: featureCentroidLng(feature.geometry),
           delayMs: 0,
+          lastOpacity: 0,
           done: false,
         });
       } else {
@@ -825,7 +831,13 @@ export function ControlledMapBox({
 
     const start = performance.now();
     let rafId = 0;
+    let lastFrameNow = 0;
     const step = (now: number) => {
+      if (lastFrameNow !== 0 && now - lastFrameNow < perf.waveFrameIntervalMs) {
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+      lastFrameNow = now;
       const elapsed = now - start;
       let pending = false;
       for (const entry of animatedLayers) {
@@ -837,10 +849,14 @@ export function ControlledMapBox({
         }
         const progress = Math.min(1, localElapsed / durationMs);
         const eased = 1 - Math.pow(1 - progress, 2.2);
-        entry.layer.setStyle({
-          ...entry.style,
-          fillOpacity: progress >= 1 ? entry.targetOpacity : entry.targetOpacity * eased,
-        });
+        const nextOpacity = progress >= 1 ? entry.targetOpacity : entry.targetOpacity * eased;
+        if (progress >= 1 || Math.abs(nextOpacity - entry.lastOpacity) >= 0.03) {
+          entry.lastOpacity = nextOpacity;
+          entry.layer.setStyle({
+            ...entry.style,
+            fillOpacity: nextOpacity,
+          });
+        }
         if (progress >= 1) {
           entry.done = true;
         } else {
@@ -901,7 +917,7 @@ export function ControlledMapBox({
       }
     });
 
-    if (feature.properties) {
+    if (feature.properties && !perf.isTouch) {
       const name = feature.properties.SOVEREIGNT || feature.properties.ADMIN;
       const sub = feature.properties.ADMIN && feature.properties.ADMIN !== feature.properties.SOVEREIGNT
         ? ` (${feature.properties.ADMIN})`
@@ -999,6 +1015,9 @@ export function ControlledMapBox({
             maxNativeZoom={18}
             maxZoom={18}
             opacity={0.96}
+            updateWhenZooming={false}
+            updateWhenIdle={perf.isTouch}
+            keepBuffer={perf.isTouch ? 1 : 2}
           />
           
           <GeoJSON 
