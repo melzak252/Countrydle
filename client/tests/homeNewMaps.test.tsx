@@ -67,6 +67,9 @@ test('HomePage renders simplified hero, Featured puzzles with Daily License Plat
     expect(container.querySelector('a[href="/friends"]')?.textContent?.trim()).toBe('Play with a friend');
     expect(container.querySelector('a[href="/contact"]')?.textContent?.trim()).toBe('Suggestions');
     expect(container.querySelector('canvas')).toBeNull();
+    expect(container.querySelector('[data-testid="game-walkthrough-demo"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-testid="game-walkthrough-demo"] [aria-label^="Jump to step "]')).toHaveLength(5);
+    expect(container.querySelector('[data-testid="game-walkthrough-demo"] button[aria-pressed]')).not.toBeNull();
     expect(container.querySelector('section[aria-labelledby="home-heading"] a[href="#new-maps"]')).toBeNull();
     expect(container.querySelectorAll('a[href="/explore"]')).toHaveLength(1);
 

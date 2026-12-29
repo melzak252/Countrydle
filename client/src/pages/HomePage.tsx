@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Keyboard, MapPin, MessageSquare, Play, Users } from 'lucide-react';
 import ExploreGameArtwork from '../components/ExploreGameArtwork';
+import GameWalkthroughDemo from '../components/GameWalkthroughDemo';
 import { useDailyDate } from '../hooks/useDailyClock';
 import { useAuthStore } from '../stores/authStore';
 import { useCountryGameStore } from '../stores/gameStore';
@@ -138,43 +139,49 @@ export default function HomePage() {
   return (
     <div className="mx-auto min-w-0 max-w-6xl space-y-10 pb-10 text-app-text md:space-y-12 md:pb-14">
       {/* Hero */}
-      <section aria-labelledby="home-heading" className="mx-auto max-w-2xl border-b border-app-border py-6 text-center sm:py-10 md:py-12">
-        <h1 id="home-heading" className="font-serif text-[2.5rem] font-semibold leading-[1.06] tracking-tight text-app-text sm:text-5xl md:text-[3.5rem]">
-          Countrydle<span className="text-app-accent">.</span>
-        </h1>
-        <p className="mt-2 font-serif text-lg font-medium text-app-accent sm:text-xl">
-          One hidden country. 10 questions, 3 guesses.
-        </p>
+      <section aria-labelledby="home-heading" className="grid min-w-0 items-center gap-8 border-b border-app-border py-6 text-center sm:py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:py-12 lg:text-left">
+        <div className="min-w-0">
+          <h1 id="home-heading" className="font-serif text-[2.5rem] font-semibold leading-[1.06] tracking-tight text-app-text sm:text-5xl md:text-[3.5rem]">
+            Countrydle<span className="text-app-accent">.</span>
+          </h1>
+          <p className="mt-2 font-serif text-lg font-medium text-app-accent sm:text-xl">
+            One hidden country. 10 questions, 3 guesses.
+          </p>
 
-        <div className="mx-auto mt-7 grid max-w-2xl grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3">
-          <Link
-            to="/game"
-            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm bg-app-accent px-5 py-3.5 text-[15px] font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px]"
-          >
-            <span>{playLabel}</span>
-            <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
-          </Link>
-          <Link
-            to="/friends"
-            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-5 py-3.5 text-[15px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px]"
-          >
-            <Users size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
-            <span>Play with a friend</span>
-          </Link>
-          <Link
-            to="/contact"
-            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-5 py-3.5 text-[15px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px]"
-          >
-            <MessageSquare size={16} className="shrink-0 text-app-accent" aria-hidden="true" />
-            <span>Suggestions</span>
-          </Link>
+          <div className="mx-auto mt-7 grid max-w-2xl grid-cols-1 gap-2.5 sm:mt-8 sm:grid-cols-3 lg:mx-0 lg:gap-2 xl:gap-2.5">
+            <Link
+              to="/game"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-sm bg-app-accent px-3 py-3.5 text-[14px] font-semibold text-app-canvas shadow-[0_2px_8px_rgba(85,75,57,0.18)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px] xl:px-4 xl:text-[15px]"
+            >
+              <span>{playLabel}</span>
+              <ArrowRight size={16} className="shrink-0" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/friends"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-2.5 py-3.5 text-[13.5px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px] xl:px-4 xl:text-[14.5px]"
+            >
+              <Users size={15} className="shrink-0 text-app-accent" aria-hidden="true" />
+              <span>Play with a friend</span>
+            </Link>
+            <Link
+              to="/contact"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-3 py-3.5 text-[14px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[56px] xl:px-4 xl:text-[15px]"
+            >
+              <MessageSquare size={15} className="shrink-0 text-app-accent" aria-hidden="true" />
+              <span>Suggestions</span>
+            </Link>
+          </div>
+
+          {progressNote && (
+            <p role="status" className="mx-auto mt-4 max-w-md text-xs tabular-nums text-app-text-muted lg:mx-0">
+              {progressNote}
+            </p>
+          )}
         </div>
 
-        {progressNote && (
-          <p role="status" className="mx-auto mt-4 max-w-md text-xs tabular-nums text-app-text-muted">
-            {progressNote}
-          </p>
-        )}
+        <div className="mx-auto w-full max-w-[540px] lg:max-w-none">
+          <GameWalkthroughDemo />
+        </div>
       </section>
 
       {/* Featured Puzzles */}

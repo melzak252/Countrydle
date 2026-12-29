@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
+import GameWalkthroughDemo from './GameWalkthroughDemo';
 
 interface GameInstructionsProps {
   gameName: string;
@@ -93,6 +94,9 @@ const GameInstructions = ({ gameName, scoring, triggerClassName, compact = false
             <X size={16} />
           </button>
         </div>
+
+        {/* Animated Gameplay Walkthrough */}
+        <GameWalkthroughDemo compact />
 
         {/* 3 Core Gameplay Steps */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
