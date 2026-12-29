@@ -65,10 +65,10 @@ interface StepDef {
 
 const DEMO_STEPS: readonly StepDef[] = [
   { id: 'ask', shortLabel: 'Ask', caption: '1. Ask a yes/no question', startMs: 1400, previewMs: 5700 },
-  { id: 'match', shortLabel: 'Match', caption: '2. Matching countries turn blue', startMs: 8800, previewMs: 11400 },
-  { id: 'no', shortLabel: 'No', caption: '3. Ask another to narrow down', startMs: 12200, previewMs: 16300 },
-  { id: 'rule-out', shortLabel: 'Rule out', caption: '4. Ruled-out countries turn orange', startMs: 17000, previewMs: 19600 },
-  { id: 'guess', shortLabel: 'Guess', caption: '5. Switch to Guesses & submit', startMs: 20600, previewMs: 21650 },
+  { id: 'match', shortLabel: 'Match', caption: '2. Matches turn blue', startMs: 8800, previewMs: 11400 },
+  { id: 'no', shortLabel: 'No', caption: '3. Narrow it down', startMs: 12200, previewMs: 16300 },
+  { id: 'rule-out', shortLabel: 'Rule out', caption: '4. Ruled-out turn orange', startMs: 17000, previewMs: 19600 },
+  { id: 'guess', shortLabel: 'Guess', caption: '5. Switch to Guesses', startMs: 20600, previewMs: 21650 },
   { id: 'solved', shortLabel: 'Solved', caption: '6. Solved!', startMs: 25000, previewMs: 26000 },
 ];
 
@@ -102,7 +102,7 @@ function getGlobeTargetForTime(ms: number): { center: [number, number]; zoom: nu
 }
 
 function getCaption(ms: number): string {
-  if (ms < 1400) return 'Overview · Ask, rule out, then guess';
+  if (ms < 1400) return 'Overview · Ask, narrow, guess';
   if (ms < 8800) return DEMO_STEPS[0].caption;
   if (ms < 12200) return DEMO_STEPS[1].caption;
   if (ms < 17000) return DEMO_STEPS[2].caption;
@@ -775,12 +775,12 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
       </div>
 
       {/* Caption & Step Controls */}
-      <figcaption className={`flex flex-wrap items-center justify-between gap-2 bg-app-surface px-3 ${compact ? 'py-1.5' : 'py-2'}`}>
-        <span className="min-w-0 truncate text-xs font-medium text-app-text-secondary">
+      <figcaption className={`flex flex-nowrap items-center justify-between gap-1.5 bg-app-surface px-2.5 sm:gap-2 sm:px-3 ${compact ? 'py-1.5' : 'py-2'}`}>
+        <span title={caption} className="min-w-0 flex-1 truncate text-[11px] font-medium text-app-text-secondary sm:text-xs">
           {caption}
         </span>
-        <div className="flex shrink-0 items-center gap-1">
-          <div role="group" aria-label="Demo steps" className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <div role="group" aria-label="Demo steps" className="flex items-center gap-0.5 sm:gap-1">
             {DEMO_STEPS.map((step, index) => {
               const isActive = index === activeStep;
               return (
