@@ -1,5 +1,5 @@
 {
-  "version": "2.9.2",
-  "title": "Interactive 3D Globe Maps, British Empire Facts & Faster Insights",
-  "body": "- Added an interactive 3D Globe with seamless 2D flat map switching across Countrydle, Continental modes, US Statedle, Friend Duels, and all regional map quizzes.\n- Added smooth west-to-east country coloring animations for question answers, crisp layered borders, light sky and dark starfield backdrops, Home reset buttons, and cursor-anchored 2D map tooltips.\n- Expanded British Empire historical union country facts to 69 countries.\n- Added per-question response time and route-source telemetry to monitor answering speed across templates, cache, planner, and fallback.\n- Upgraded transactional email templates with multipart HTML and plain-text support, configurable SMTP settings, and a BIMI brand logo."
+  "version": "2.9.3",
+  "title": "Cartographic Email Templates & HTML Delivery Fix",
+  "body": "- Redesigned account verification and Google sign-in emails (plus the email-verified confirmation page) to match Countrydle's Cartographer's Atlas theme with dark-mode support and concise copy.\n- Highlighted the security warning in Google sign-in alerts with direct contact guidance.\n- Fixed multipart/alternative MIME part ordering so Gmail and other clients render the full HTML email instead of falling back to plain text."
 }
