@@ -1,13 +1,14 @@
 from datetime import datetime, timedelta
 import re
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Permission, User, AccountUpdate
 from schemas.user import UserCreate, UserUpdate
 from db.models.countrydle import CountrydleState
 from db.models.user import UserPoints
+from utils.email_validation import validate_deliverable_email
 
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -27,8 +28,25 @@ class UserRepository:
         return result.scalars().first()
 
     async def get_by_email(self, email: str) -> User | None:
-        result = await self.session.execute(select(User).where(User.email == email))
+        normalized = (email or "").strip().lower()
+        result = await self.session.execute(
+            select(User).where(func.lower(User.email) == normalized)
+        )
 
+        return result.scalars().first()
+
+    async def get_by_username_or_email(self, identifier: str) -> User | None:
+        cleaned = (identifier or "").strip()
+        if not cleaned:
+            return None
+        result = await self.session.execute(
+            select(User).where(
+                or_(
+                    User.username == cleaned,
+                    func.lower(User.email) == cleaned.lower(),
+                )
+            )
+        )
         return result.scalars().first()
 
     async def get_veified_user(self, uid) -> User | None:
@@ -64,19 +82,23 @@ class UserRepository:
         return result.scalars().first()
 
     async def register_user(self, user: UserCreate) -> User:
-        if EMAIL_PATTERN.fullmatch(user.username):
+        username = user.username.strip()
+        email = str(user.email).strip()
+
+        if EMAIL_PATTERN.fullmatch(username):
             raise HTTPException(
                 status_code=400, detail="Username cannot be an email address!"
             )
 
-        if not EMAIL_PATTERN.fullmatch(user.email):
-
+        if not EMAIL_PATTERN.fullmatch(email):
             raise HTTPException(
                 status_code=400, detail="Email is not valid email address!"
             )
 
+        validate_deliverable_email(email)
+
         result = await self.session.execute(
-            select(User).where(User.username == user.username)
+            select(User).where(User.username == username)
         )
         user_in_db = result.scalars().first()
 
@@ -84,7 +106,7 @@ class UserRepository:
             raise HTTPException(status_code=400, detail="Username already taken!")
 
         result = await self.session.execute(
-            select(User).where(User.email == user.email)
+            select(User).where(func.lower(User.email) == email.lower())
         )
         user_in_db = result.scalars().first()
 
@@ -93,7 +115,11 @@ class UserRepository:
 
         hashed_password = User.hash_password(user.password)
         new_user = User(
-            username=user.username, email=user.email, hashed_password=hashed_password, verified=True
+            username=username,
+            email=email,
+            hashed_password=hashed_password,
+            verified=False,
+            email_update_required=False,
         )
         self.session.add(new_user)
         await self.session.commit()
@@ -107,7 +133,10 @@ class UserRepository:
             raise HTTPException(status_code=400, detail="Email already taken!")
 
         new_user = User(
-            username=None, email=token_info["email"], verified=True
+            username=None,
+            email=token_info["email"],
+            verified=True,
+            email_update_required=False,
         )
         self.session.add(new_user)
         await self.session.commit()
@@ -117,10 +146,16 @@ class UserRepository:
 
 
     async def verify_user_email(self, email: str):
-        result = await self.session.execute(select(User).where(User.email == email))
+        result = await self.session.execute(
+            select(User).where(func.lower(User.email) == (email or "").strip().lower())
+        )
 
-        user = result.scalar_one()
+        user = result.scalars().first()
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
         user.verified = True
+        if hasattr(user, "email_update_required"):
+            user.email_update_required = False
         await self.session.commit()
 
         return user
@@ -164,16 +199,26 @@ class UserRepository:
         self, user_id: int, user_update: UserUpdate
     ) -> User:
         user = await self.get(user_id)
+        new_email = str(user_update.email).strip()
+        needs_email_update = bool(getattr(user, "email_update_required", False))
+        same_email = user.email.strip().lower() == new_email.lower()
 
-        if user.email != user_update.email and await self.get_by_email(
-            user_update.email
-        ):
-            raise HTTPException(status_code=400, detail="Email already taken!")
-
-        if not EMAIL_PATTERN.fullmatch(user_update.email):
+        if not EMAIL_PATTERN.fullmatch(new_email):
             raise HTTPException(
                 status_code=400, detail="Email is not valid email address!"
             )
+
+        if needs_email_update and same_email:
+            raise HTTPException(
+                status_code=400,
+                detail="Please enter a new, permanent email address to replace your current one.",
+            )
+
+        if not same_email or needs_email_update:
+            validate_deliverable_email(new_email)
+
+        if not same_email and await self.get_by_email(new_email):
+            raise HTTPException(status_code=400, detail="Email already taken!")
 
         # Check if username is already taken by another user
         if user_update.username:
@@ -192,9 +237,11 @@ class UserRepository:
             user_id=user_id, username=user.username or "New User", email=user.email
         )
 
-        user.verified = user.email == user_update.email
+        user.verified = same_email and not needs_email_update
+        if hasattr(user, "email_update_required"):
+            user.email_update_required = False
         user.username = user_update.username
-        user.email = user_update.email
+        user.email = new_email
 
         self.session.add(user)
         self.session.add(new_update)

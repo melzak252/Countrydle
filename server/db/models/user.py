@@ -29,6 +29,7 @@ class User(Base):
 
     hashed_password = Column(String, nullable=True)
     verified = Column(Boolean, default=False, nullable=False)
+    email_update_required = Column(Boolean, default=False, server_default="false", nullable=False)
     is_admin = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=func.now())
 

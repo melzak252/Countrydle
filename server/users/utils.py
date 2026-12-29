@@ -172,7 +172,10 @@ async def send_verification_email(
         recipients=[user.email],  # List of recipients
         # fastapi-mail attaches message.subtype first and alternative second; RFC 2046 displays the last part.
         subtype="plain",
-        template_body={"username": user.username, "verification_url": verification_url},
+        template_body={
+            "username": user.username or "Player",
+            "verification_url": verification_url,
+        },
     )
 
     background_tasks.add_task(

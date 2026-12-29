@@ -37,7 +37,7 @@ from world_challenge.routes import router as world_challenge_router
 from db import get_db
 
 from db.repositories.user import UserRepository
-from schemas.user import GoogleSignIn, UserCreate, UserDisplay
+from schemas.user import GoogleSignIn, ResendVerificationRequest, UserCreate, UserDisplay
 from fastapi import (
     BackgroundTasks,
     Depends,
@@ -61,8 +61,12 @@ from users.utils import (
 )
 
 from utils.email import fm_noreply
+from utils.email_validation import is_blocked_email_domain
 from version import SERVER_VERSION
 from utils.guest_session import get_guest_identity
+
+_RESEND_COOLDOWN_SECONDS = 60.0
+_resend_cooldowns: dict[str, float] = {}
 
 app = FastAPI(lifespan=lifespan)
 
@@ -346,11 +350,11 @@ async def login(
     ):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
-    # if not user.verified:
-    #     raise HTTPException(
-    #         status_code=400,
-    #         detail="User's email is not verified! Verify your email before login!",
-    #     )
+    if not user.verified:
+        raise HTTPException(
+            status_code=400,
+            detail="Your email is not verified yet. Please check your inbox and verify your email before logging in.",
+        )
 
     set_access_cookie(response, request, user.email, remember_me=remember_me)
 
@@ -376,7 +380,7 @@ async def google_signin(
             recipients=[user.email],  # List of recipients
             # fastapi-mail attaches message.subtype first and alternative second; RFC 2046 displays the last part.
             subtype="plain",
-            template_body={"username": user.username},
+            template_body={"username": user.username or "there"},
         )
         background_tasks.add_task(
             fm_noreply.send_message,
@@ -384,6 +388,10 @@ async def google_signin(
             html_template="google_login_alert.html",
             plain_template="google_login_alert.txt",
         )
+    elif not user.verified and not getattr(user, "email_update_required", False):
+        # Google has already verified ownership of this email address.
+        user.verified = True
+        await session.commit()
 
     set_access_cookie(response, request, user.email, remember_me=credential.remember_me)
     return user
@@ -403,8 +411,43 @@ async def register(
     session: AsyncSession = Depends(get_db),
 ):
     new_user = await UserRepository(session).register_user(user=user)
-    # await send_verification_email(new_user, background_tasks)
-    return {"message": "User registered successfully!", "ok": True}
+    await send_verification_email(new_user, background_tasks)
+    return {
+        "message": "Account created! Please check your email to verify your address before logging in.",
+        "ok": True,
+        "verification_required": True,
+    }
+
+
+@app.post("/resend-verification")
+async def resend_verification(
+    payload: ResendVerificationRequest,
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_db),
+):
+    generic_response = {
+        "ok": True,
+        "message": "If an unverified account matches that username or email, a verification link has been sent.",
+    }
+    identifier = (payload.identifier or "").strip()
+    if not identifier:
+        return generic_response
+    user = await UserRepository(session).get_by_username_or_email(identifier)
+    if (
+        user is None
+        or user.verified
+        or getattr(user, "email_update_required", False)
+        or is_blocked_email_domain(user.email)
+    ):
+        return generic_response
+    key = user.email.strip().lower()
+    now = time.monotonic()
+    last_sent = _resend_cooldowns.get(key)
+    if last_sent is not None and (now - last_sent) < _RESEND_COOLDOWN_SECONDS:
+        return generic_response
+    _resend_cooldowns[key] = now
+    await send_verification_email(user, background_tasks)
+    return generic_response
 
 
 @app.get("/verify-email")
@@ -414,9 +457,7 @@ async def verify_email(
     email = verify_email_token(token)
     user = await UserRepository(session).verify_user_email(email)
     return templates.TemplateResponse(
+        request,
         "verified_email.html",
-        {
-            "request": request,
-            "username": user.username,
-        },
+        {"username": user.username or "Player"},
     )

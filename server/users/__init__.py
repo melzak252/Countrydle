@@ -166,7 +166,9 @@ async def change_username(
         )
 
 
-    if last_update is not None:
+    is_required_email_update = bool(getattr(user, "email_update_required", False))
+    username_changed = (user.username or "") != updated_user.username
+    if last_update is not None and not (is_required_email_update and not username_changed):
         raise HTTPException(
             status_code=400, detail="Username can only be changed once every 30 days."
         )
@@ -175,12 +177,12 @@ async def change_username(
         user.id, updated_user
     )
     if not up_user.verified:
-
-        await send_verification_email(user, background_tasks)
+        await send_verification_email(up_user, background_tasks)
         clear_access_cookie(response, request)
         return {
             "email_sent": True,
-            "message": "Account updated successfully! You will be logged out!",
+            "email": up_user.email,
+            "message": "Email updated! Check your new inbox to verify your address before logging back in.",
         }
 
 
