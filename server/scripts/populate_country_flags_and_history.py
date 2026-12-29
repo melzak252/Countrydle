@@ -239,7 +239,9 @@ HISTORICAL_UNIONS = {
         "GBR", "CAN", "AUS", "NZL", "IND", "PAK", "BGD", "ZAF", "NGA", "EGY", "KEN", "GHA",
         "JAM", "TTO", "GUY", "MYS", "SGP", "MMR", "LKA", "CYP", "MLT", "IRL", "ZMB", "ZWE",
         "UGA", "TZA", "MWI", "BWA", "FJI", "BRB", "BHS", "BLZ", "MDV", "MUS", "SYC", "KNA",
-        "LCA", "VCT", "ATG", "DMA", "GRD", "SLB", "VUT", "WSM", "TON", "TUV", "KIR", "NRU", "PNG", "KWT"
+        "LCA", "VCT", "ATG", "DMA", "GRD", "SLB", "VUT", "WSM", "TON", "TUV", "KIR", "NRU",
+        "PNG", "KWT", "SDN", "SSD", "USA", "SLE", "GMB", "LSO", "SWZ", "BRN", "BHR", "QAT",
+        "ARE", "IRQ", "JOR", "ISR", "PSE", "YEM", "SOM", "CMR", "OMN"
     ],
     "Spanish Empire": [
         "ESP", "MEX", "ARG", "COL", "PER", "CHL", "VEN", "ECU", "GTM", "CUB", "BOL", "DOM",

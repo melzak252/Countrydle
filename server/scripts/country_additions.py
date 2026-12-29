@@ -386,6 +386,60 @@ def fix_curated_dominant_religions(connection: sqlite3.Connection) -> int:
     return connection.total_changes - before
 
 
+CURATED_HISTORICAL_UNION_ADDITIONS: dict[str, tuple[str, ...]] = {
+    "British Empire": (
+        "SDN",  # Sudan (Anglo-Egyptian Sudan, 1899-1956)
+        "SSD",  # South Sudan (Anglo-Egyptian Sudan, 1899-1956)
+        "USA",  # United States (Thirteen Colonies, 1607-1783)
+        "SLE",  # Sierra Leone (British Colony & Protectorate, 1808-1961)
+        "GMB",  # Gambia (British Colony & Protectorate, 1816-1965)
+        "LSO",  # Lesotho (Basutoland, 1868-1966)
+        "SWZ",  # Eswatini (Swaziland Protectorate, 1903-1968)
+        "BRN",  # Brunei (British Protectorate, 1888-1984)
+        "BHR",  # Bahrain (British Protectorate, 1861-1971)
+        "QAT",  # Qatar (British Protectorate, 1916-1971)
+        "ARE",  # United Arab Emirates (Trucial States, 1820-1971)
+        "IRQ",  # Iraq (British League of Nations Mandate, 1920-1932)
+        "JOR",  # Jordan (Emirate of Transjordan Mandate, 1921-1946)
+        "ISR",  # Israel (Mandatory Palestine, 1920-1948)
+        "PSE",  # Palestine (Mandatory Palestine, 1920-1948)
+        "YEM",  # Yemen (Colony & Protectorate of Aden, 1839-1967)
+        "SOM",  # Somalia (British Somaliland, 1884-1960)
+        "CMR",  # Cameroon (British Cameroons Mandate, 1922-1961)
+        "OMN",  # Oman (Muscat and Oman informal protectorate, 1891-1971)
+    ),
+}
+
+
+def fix_curated_historical_unions(connection: sqlite3.Connection) -> int:
+    """Idempotently ensure curated historical union memberships exist."""
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS country_historical_unions ("
+        "country_id INTEGER NOT NULL, "
+        "union_name TEXT NOT NULL, "
+        "PRIMARY KEY (country_id, union_name), "
+        "FOREIGN KEY (country_id) REFERENCES countries(id))"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_historical_unions "
+        "ON country_historical_unions(union_name)"
+    )
+    before = connection.total_changes
+    for union_name, cca3_codes in CURATED_HISTORICAL_UNION_ADDITIONS.items():
+        for cca3 in cca3_codes:
+            row = connection.execute(
+                "SELECT id FROM countries WHERE cca3 = ?",
+                (cca3,),
+            ).fetchone()
+            if row is not None:
+                connection.execute(
+                    "INSERT OR IGNORE INTO country_historical_unions (country_id, union_name) "
+                    "VALUES (?, ?)",
+                    (row[0], union_name),
+                )
+    return connection.total_changes - before
+
+
 def provision_country_groups(connection: sqlite3.Connection) -> int:
     """Idempotently ensure cultural_group and additional subregion group memberships exist."""
     before = connection.total_changes
@@ -440,6 +494,7 @@ def provision_country_additions(data_dir: Path) -> None:
         add_turkey_sea_of_marmara(connection)
         fix_curated_official_languages(connection)
         fix_curated_dominant_religions(connection)
+        fix_curated_historical_unions(connection)
         provision_country_groups(connection)
 
 
