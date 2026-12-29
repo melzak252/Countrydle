@@ -678,7 +678,7 @@ def get_atlas_link_index(db_path: Optional[Path] = None) -> AtlasLinkIndex:
     return index
 
 
-def _compass_direction(guess: CountryEntry, target: CountryEntry) -> str:
+def _compass_direction(guess: CountryEntry, target: CountryEntry) -> tuple[str, str]:
     dlat = target.latitude - guess.latitude
     dlng = target.longitude - guess.longitude
     if dlng > 180.0:
@@ -687,14 +687,14 @@ def _compass_direction(guess: CountryEntry, target: CountryEntry) -> str:
         dlng += 360.0
     angle = math.degrees(math.atan2(dlng, dlat)) % 360.0
     directions = (
-        "North",
-        "Northeast",
-        "East",
-        "Southeast",
-        "South",
-        "Southwest",
-        "West",
-        "Northwest",
+        ("North", "↑"),
+        ("Northeast", "↗"),
+        ("East", "→"),
+        ("Southeast", "↘"),
+        ("South", "↓"),
+        ("Southwest", "↙"),
+        ("West", "←"),
+        ("Northwest", "↖"),
     )
     return directions[int((angle + 22.5) // 45.0) % 8]
 
@@ -815,7 +815,7 @@ def _pick_clue_for_click(
             )
 
     # Tier 4: Dry-click compass + population fallback
-    direction = _compass_direction(guess, target)
+    direction, arrow = _compass_direction(guess, target)
     if target.population >= guess.population:
         pop_rel = "larger"
     else:
@@ -823,7 +823,7 @@ def _pick_clue_for_click(
 
     def _matches_fallback(cid: int) -> bool:
         entry = index.countries[cid]
-        if _compass_direction(guess, entry) != direction:
+        if _compass_direction(guess, entry)[0] != direction:
             return False
         return (
             entry.population >= guess.population
@@ -837,9 +837,9 @@ def _pick_clue_for_click(
         tier="compass",
         tier_rank=4,
         category="geo",
-        label=f"{direction} of {guess.name} · {pop_rel} population",
+        label=f"{arrow} {direction} of {guess.name} · {pop_rel} population",
         detail=(
-            f"No new shared link with {guess.name} — target lies {direction} "
+            f"No new shared link with {guess.name} — target lies {arrow} {direction} "
             f"and has a {pop_rel} population."
         ),
         shared_count=None,
@@ -849,7 +849,7 @@ def _pick_clue_for_click(
     return (
         clue,
         "dry",
-        f"{direction} of {guess.name} ({pop_rel} pop.)",
+        f"{arrow} {direction} of {guess.name}",
         new_clue_pool,
         new_rem,
         None,
