@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
-import { Check, ChevronUp, Compass, Home, MessageSquare, Minus, Pause, Play, Plus, Send, Target, Trophy } from 'lucide-react';
+import { Check, ChevronUp, Compass, Home, MessageSquare, Minus, Pause, Play, Plus, Send, Target, Trophy, X } from 'lucide-react';
 import { isPrerenderCapture } from '../lib/pageMetadata';
 import { normalizeGlobeName } from '../lib/globeHelpers';
 import type { MapInteractionState } from '../lib/mapMarkings';
@@ -22,11 +22,27 @@ interface GameWalkthroughDemoProps {
 
 const STAGE_W = 540;
 const STAGE_H = 330;
-const LOOP_MS = 17000;
+const LOOP_MS = 26200;
 const TICK_MS = 50;
 
-const QUESTION_TEXT = 'Is it in Europe?';
+const QUESTION_1 = 'Is it in Europe?';
+const QUESTION_2 = 'Does it border Germany?';
 const GUESS_TEXT = 'Italy';
+
+const GERMANY_NEIGHBOR_KEYS = new Set([
+  'FRANCE',
+  'POLAND',
+  'NETHERLANDS',
+  'BELGIUM',
+  'LUXEMBOURG',
+  'SWITZERLAND',
+  'AUSTRIA',
+  'CZECHIA',
+  'CZECH REPUBLIC',
+  'DENMARK',
+]);
+
+const GERMANY_NEIGHBOR_CODES = new Set(['FR', 'PL', 'NL', 'BE', 'LU', 'CH', 'AT', 'CZ', 'DK']);
 
 let cachedWorldGeoJsonPromise: Promise<FeatureCollection> | null = null;
 function loadDemoWorldGeoJson(): Promise<FeatureCollection> {
@@ -48,11 +64,12 @@ interface StepDef {
 }
 
 const DEMO_STEPS: readonly StepDef[] = [
-  { id: 'ask', shortLabel: 'Ask', caption: '1. Ask a yes/no question', startMs: 2000, previewMs: 4100 },
-  { id: 'answer', shortLabel: 'Answer', caption: '2. Get a verified answer', startMs: 5000, previewMs: 6550 },
-  { id: 'map', shortLabel: 'Map', caption: '3. Watch the globe update', startMs: 7400, previewMs: 10200 },
-  { id: 'guess', shortLabel: 'Guess', caption: '4. Guess the country', startMs: 11400, previewMs: 12900 },
-  { id: 'solved', shortLabel: 'Solved', caption: '5. Solved!', startMs: 14000, previewMs: 14800 },
+  { id: 'ask', shortLabel: 'Ask', caption: '1. Ask a yes/no question', startMs: 1800, previewMs: 3900 },
+  { id: 'match', shortLabel: 'Match', caption: '2. Matching countries turn blue', startMs: 7000, previewMs: 9600 },
+  { id: 'no', shortLabel: 'No', caption: '3. Ask another to narrow down', startMs: 10400, previewMs: 14500 },
+  { id: 'rule-out', shortLabel: 'Rule out', caption: '4. Ruled-out countries turn orange', startMs: 15200, previewMs: 17800 },
+  { id: 'guess', shortLabel: 'Guess', caption: '5. Switch to Guesses & submit', startMs: 18800, previewMs: 19850 },
+  { id: 'solved', shortLabel: 'Solved', caption: '6. Solved!', startMs: 23200, previewMs: 24200 },
 ];
 
 const NOOP = () => {};
@@ -64,32 +81,37 @@ function computeCamera(fx: number, fy: number, scale: number) {
 }
 
 function getCameraForTime(ms: number) {
-  if (ms < 2000) return computeCamera(270, 165, 1);
-  if (ms < 5000) return computeCamera(136, 286, 1.78);
-  if (ms < 7400) return computeCamera(136, 198, 1.66);
-  if (ms < 11400) return computeCamera(270, 165, 1);
-  if (ms < 14000) return computeCamera(136, 260, 1.72);
+  if (ms < 1800) return computeCamera(270, 165, 1);
+  if (ms < 4600) return computeCamera(136, 286, 1.78);
+  if (ms < 7000) return computeCamera(136, 204, 1.66);
+  if (ms < 10400) return computeCamera(270, 165, 1);
+  if (ms < 12800) return computeCamera(136, 286, 1.78);
+  if (ms < 15200) return computeCamera(136, 210, 1.66);
+  if (ms < 18800) return computeCamera(270, 165, 1);
+  if (ms < 20600) return computeCamera(136, 142, 1.74);
+  if (ms < 23200) return computeCamera(136, 286, 1.78);
   return computeCamera(270, 165, 1);
 }
 
 function getGlobeTargetForTime(ms: number): { center: [number, number]; zoom: number; duration: number } {
-  if (ms < 7400) return { center: [10, 24], zoom: 0.35, duration: 900 };
-  if (ms < 11400) return { center: [14, 51], zoom: 2.35, duration: 1000 };
-  if (ms < 14000) return { center: [14, 50], zoom: 2.35, duration: 600 };
+  if (ms < 7000) return { center: [10, 24], zoom: 0.35, duration: 900 };
+  if (ms < 15200) return { center: [14, 51], zoom: 2.35, duration: 1000 };
+  if (ms < 23200) return { center: [12, 49], zoom: 2.45, duration: 850 };
   return { center: [13, 43], zoom: 2.75, duration: 900 };
 }
 
 function getCaption(ms: number): string {
-  if (ms < 2000) return 'Overview · Real Countrydle globe & UI';
-  if (ms < 5000) return DEMO_STEPS[0].caption;
-  if (ms < 7400) return DEMO_STEPS[1].caption;
-  if (ms < 11400) return DEMO_STEPS[2].caption;
-  if (ms < 14000) return DEMO_STEPS[3].caption;
-  return DEMO_STEPS[4].caption;
+  if (ms < 1800) return 'Overview · Ask, rule out, then guess';
+  if (ms < 7000) return DEMO_STEPS[0].caption;
+  if (ms < 10400) return DEMO_STEPS[1].caption;
+  if (ms < 15200) return DEMO_STEPS[2].caption;
+  if (ms < 18800) return DEMO_STEPS[3].caption;
+  if (ms < 23200) return DEMO_STEPS[4].caption;
+  return DEMO_STEPS[5].caption;
 }
 
 function getActiveStepIndex(ms: number): number {
-  if (ms < 2000) return -1;
+  if (ms < 1800) return -1;
   for (let i = DEMO_STEPS.length - 1; i >= 0; i--) {
     if (ms >= DEMO_STEPS[i].startMs) return i;
   }
@@ -97,25 +119,37 @@ function getActiveStepIndex(ms: number): number {
 }
 
 function getPointerState(ms: number): { x: number; y: number; visible: boolean; clicking: boolean } {
-  if (ms >= 2200 && ms < 4900) {
-    if (ms < 2750) return { x: 112, y: 294, visible: true, clicking: ms >= 2560 && ms < 2720 };
-    if (ms < 4250) return { x: 112, y: 294, visible: true, clicking: false };
-    return { x: 224, y: 294, visible: true, clicking: ms >= 4500 && ms < 4720 };
+  // Q1 typing & send
+  if (ms >= 2000 && ms < 4550) {
+    if (ms < 2550) return { x: 112, y: 294, visible: true, clicking: ms >= 2350 && ms < 2520 };
+    if (ms < 3950) return { x: 112, y: 294, visible: true, clicking: false };
+    return { x: 224, y: 294, visible: true, clicking: ms >= 4250 && ms < 4480 };
   }
-  if (ms >= 11550 && ms < 13900) {
-    if (ms < 12100) return { x: 118, y: 110, visible: true, clicking: ms >= 11820 && ms < 12020 };
-    if (ms < 13100) return { x: 112, y: 294, visible: true, clicking: false };
-    return { x: 224, y: 294, visible: true, clicking: ms >= 13450 && ms < 13680 };
+  // Q2 typing & send
+  if (ms >= 10550 && ms < 12750) {
+    if (ms < 11000) return { x: 112, y: 294, visible: true, clicking: ms >= 10820 && ms < 10960 };
+    if (ms < 12250) return { x: 112, y: 294, visible: true, clicking: false };
+    return { x: 224, y: 294, visible: true, clicking: ms >= 12450 && ms < 12680 };
+  }
+  // Animated click onto the Guesses (0/3) tab, then down to input & submit
+  if (ms >= 18900 && ms < 23050) {
+    if (ms < 19200) return { x: 86, y: 155, visible: true, clicking: false };
+    if (ms < 20450) return { x: 126, y: 108, visible: true, clicking: ms >= 19600 && ms < 19950 };
+    if (ms < 21100) return { x: 112, y: 294, visible: true, clicking: ms >= 20900 && ms < 21060 };
+    if (ms < 22350) return { x: 112, y: 294, visible: true, clicking: false };
+    return { x: 224, y: 294, visible: true, clicking: ms >= 22650 && ms < 22920 };
   }
   return { x: 112, y: 294, visible: false, clicking: false };
 }
 
 function SvgFallbackMap({
-  showMapHighlight,
+  showEuropeHighlight,
+  showNegativeHighlight,
   showSolved,
   waveProgress,
 }: {
-  showMapHighlight: boolean;
+  showEuropeHighlight: boolean;
+  showNegativeHighlight: boolean;
   showSolved: boolean;
   waveProgress: number;
 }) {
@@ -125,23 +159,27 @@ function SvgFallbackMap({
         viewBox={`0 0 ${WALKTHROUGH_MAP_WIDTH} ${WALKTHROUGH_MAP_HEIGHT}`}
         className="h-full w-full object-cover"
         role="img"
-        aria-label="Simplified world map highlighting Europe and Italy"
+        aria-label="Simplified world map highlighting Europe, ruled-out neighbors of Germany, and Italy"
       >
         {WALKTHROUGH_COUNTRIES.map((country) => {
-          const isLitEurope = showMapHighlight && country.isEurope && country.waveOrder <= waveProgress;
           const isTargetWon = showSolved && country.isTarget;
-          const isDimmed = showMapHighlight && !country.isEurope;
+          const isRuledOut = showNegativeHighlight && country.isEurope && GERMANY_NEIGHBOR_CODES.has(country.code);
+          const isLitEurope = showEuropeHighlight && country.isEurope && country.waveOrder <= waveProgress;
+          const isDimmed = showEuropeHighlight && !country.isEurope;
 
           let fillClass = 'fill-[#efe9d8] dark:fill-[#25323e]';
           if (isTargetWon) fillClass = 'fill-[#2a5942] dark:fill-[#34d399]';
-          else if (isLitEurope) fillClass = 'fill-[#3b82f6] dark:fill-[#60a5fa]';
+          else if (isRuledOut) fillClass = 'fill-[#d96b43] dark:fill-[#e07a52]';
+          else if (isLitEurope) fillClass = 'fill-[#7793a1] dark:fill-[#6f97ab]';
           else if (isDimmed) fillClass = 'fill-[#d4d2c9] dark:fill-[#1b2630]';
 
           const strokeClass = isTargetWon
             ? 'stroke-[#163325] dark:stroke-[#ecfdf5]'
-            : isLitEurope
-              ? 'stroke-[#1d4ed8] dark:stroke-[#1e3a8a]'
-              : 'stroke-[#9e9784] dark:stroke-[#3a4a58]';
+            : isRuledOut
+              ? 'stroke-[#9c3e20] dark:stroke-[#7c2d12]'
+              : isLitEurope
+                ? 'stroke-[#455f6c] dark:stroke-[#38525f]'
+                : 'stroke-[#9e9784] dark:stroke-[#3a4a58]';
 
           return (
             <path
@@ -185,7 +223,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(() => (capture ? 10200 : 0));
+  const [elapsedMs, setElapsedMs] = useState(() => (capture ? 17800 : 0));
   const [geoJson, setGeoJson] = useState<FeatureCollection | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
@@ -249,9 +287,10 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
     return () => window.clearInterval(timer);
   }, [capture, isPaused, isVisible, reducedMotion]);
 
-  const { allCountryNames, europeAutoMarkings } = useMemo(() => {
+  const { allCountryNames, europeAutoMarkings, afterNegativeAutoMarkings } = useMemo(() => {
     const eligible = new Set<string>();
     const europe: Record<string, MapMarkerColor> = {};
+    const afterNeg: Record<string, MapMarkerColor> = {};
     if (geoJson) {
       for (const f of geoJson.features) {
         const props = f.properties ?? {};
@@ -263,49 +302,70 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
         eligible.add(key);
         if (cont === 'Europe' && key !== 'RUSSIA') {
           europe[key] = 'blue';
+          afterNeg[key] = GERMANY_NEIGHBOR_KEYS.has(key) ? 'orange' : 'blue';
         }
       }
     }
-    return { allCountryNames: eligible, europeAutoMarkings: europe };
+    return {
+      allCountryNames: eligible,
+      europeAutoMarkings: europe,
+      afterNegativeAutoMarkings: afterNeg,
+    };
   }, [geoJson]);
 
   const cam = useMemo(() => (reducedMotion ? computeCamera(270, 165, 1) : getCameraForTime(elapsedMs)), [elapsedMs, reducedMotion]);
-  const globePhase = elapsedMs < 7400 ? 0 : elapsedMs < 11400 ? 1 : elapsedMs < 14000 ? 2 : 3;
+  const globePhase = elapsedMs < 7000 ? 0 : elapsedMs < 15200 ? 1 : elapsedMs < 23200 ? 2 : 3;
   const cameraTarget = useMemo(() => getGlobeTargetForTime(elapsedMs), [globePhase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeStep = getActiveStepIndex(elapsedMs);
   const caption = getCaption(elapsedMs);
   const pointer = reducedMotion ? { x: 0, y: 0, visible: false, clicking: false } : getPointerState(elapsedMs);
 
-  const isGuessTab = elapsedMs >= 11900;
-  const isNotebookCollapsed = elapsedMs >= 7400 && elapsedMs < 11400;
-  const typedQuestionCount =
-    elapsedMs < 2800 ? 0 : elapsedMs >= 4800 ? 0 : Math.min(QUESTION_TEXT.length, Math.floor((elapsedMs - 2800) / 88));
-  const typedGuessCount =
-    elapsedMs < 12150 ? 0 : elapsedMs >= 13750 ? 0 : Math.min(GUESS_TEXT.length, Math.floor((elapsedMs - 12150) / 115));
+  const isGuessTab = elapsedMs >= 19800;
+  const isHoveringGuessTab = elapsedMs >= 19350 && elapsedMs < 19950;
+  const isNotebookCollapsed = (elapsedMs >= 7000 && elapsedMs < 10400) || (elapsedMs >= 15200 && elapsedMs < 18800);
+
+  const typedQ1 =
+    elapsedMs < 2600 || elapsedMs >= 4600 ? 0 : Math.min(QUESTION_1.length, Math.floor((elapsedMs - 2600) / 80));
+  const typedQ2 =
+    elapsedMs < 11050 || elapsedMs >= 12800 ? 0 : Math.min(QUESTION_2.length, Math.floor((elapsedMs - 11050) / 56));
+  const typedGuess =
+    elapsedMs < 21150 || elapsedMs >= 23050 ? 0 : Math.min(GUESS_TEXT.length, Math.floor((elapsedMs - 21150) / 115));
 
   const composerText = isGuessTab
-    ? GUESS_TEXT.slice(0, typedGuessCount)
-    : QUESTION_TEXT.slice(0, typedQuestionCount);
+    ? GUESS_TEXT.slice(0, typedGuess)
+    : elapsedMs >= 10400
+      ? QUESTION_2.slice(0, typedQ2)
+      : QUESTION_1.slice(0, typedQ1);
+
   const showInputCaret =
     !reducedMotion &&
-    ((elapsedMs >= 2650 && elapsedMs < 4600) || (elapsedMs >= 12050 && elapsedMs < 13500));
+    ((elapsedMs >= 2450 && elapsedMs < 4300) ||
+      (elapsedMs >= 10900 && elapsedMs < 12500) ||
+      (elapsedMs >= 21000 && elapsedMs < 22700));
 
-  const showQuestionBubble = elapsedMs >= 4800;
-  const showThinkingBubble = elapsedMs >= 4950 && elapsedMs < 6200;
-  const showYesAnswer = elapsedMs >= 6200;
-  const showMapHighlight = elapsedMs >= 7400;
-  const showEuropeBadge = elapsedMs >= 7600 && elapsedMs < 11400;
-  const showGuessDropdown = isGuessTab && typedGuessCount >= 1 && elapsedMs < 13550;
-  const showSolved = elapsedMs >= 14000;
+  const showQ1Bubble = elapsedMs >= 4600;
+  const showQ1Thinking = elapsedMs >= 4650 && elapsedMs < 5700;
+  const showQ1Answer = elapsedMs >= 5700;
 
-  const remainingQ = showQuestionBubble ? 9 : 10;
-  const askedQ = showQuestionBubble ? 1 : 0;
-  const remainingG = showSolved ? 2 : 3;
+  const showQ2Bubble = elapsedMs >= 12800;
+  const showQ2Thinking = elapsedMs >= 12850 && elapsedMs < 13900;
+  const showQ2Answer = elapsedMs >= 13900;
+
+  const showEuropeHighlight = elapsedMs >= 7000;
+  const showNegativeHighlight = elapsedMs >= 15200;
+  const showEuropeBadge = elapsedMs >= 7200 && elapsedMs < 10400;
+  const showRuledOutBadge = elapsedMs >= 15400 && elapsedMs < 18800;
+  const showGuessDropdown = isGuessTab && typedGuess >= 1 && elapsedMs < 22750;
+  const showSolved = elapsedMs >= 23200;
+
+  const askedQ = showQ2Bubble ? 2 : showQ1Bubble ? 1 : 0;
+  const remainingQ = 10 - askedQ;
   const madeG = showSolved ? 1 : 0;
+  const remainingG = 3 - madeG;
 
-  const waveProgress = showMapHighlight
-    ? Math.min(WALKTHROUGH_EUROPE_COUNT, ((elapsedMs - 7600) / 2200) * WALKTHROUGH_EUROPE_COUNT)
+  const waveProgress = showEuropeHighlight
+    ? Math.min(WALKTHROUGH_EUROPE_COUNT, ((elapsedMs - 7200) / 2100) * WALKTHROUGH_EUROPE_COUNT)
     : -1;
 
   const emptyAuto = useMemo<Record<string, MapMarkerColor>>(() => ({}), []);
@@ -314,7 +374,11 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   const demoInteraction = useMemo<MapInteractionState>(
     () => ({
       entityMarkings: emptyManual,
-      autoEntityMarkings: showMapHighlight ? europeAutoMarkings : emptyAuto,
+      autoEntityMarkings: showNegativeHighlight
+        ? afterNegativeAutoMarkings
+        : showEuropeHighlight
+          ? europeAutoMarkings
+          : emptyAuto,
       showAutoMarkings: true,
       activeMarkerColor: 'blue',
       setActiveMarkerColor: NOOP,
@@ -322,7 +386,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
       clearMapMarkings: NOOP,
       isGameOver: showSolved,
     }),
-    [emptyManual, emptyAuto, europeAutoMarkings, showMapHighlight, showSolved],
+    [emptyManual, emptyAuto, europeAutoMarkings, afterNegativeAutoMarkings, showEuropeHighlight, showNegativeHighlight, showSolved],
   );
 
   const jumpToStep = (index: number) => {
@@ -368,7 +432,8 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                 <Suspense
                   fallback={
                     <SvgFallbackMap
-                      showMapHighlight={showMapHighlight}
+                      showEuropeHighlight={showEuropeHighlight}
+                      showNegativeHighlight={showNegativeHighlight}
                       showSolved={showSolved}
                       waveProgress={waveProgress}
                     />
@@ -391,7 +456,8 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                 </Suspense>
               ) : (
                 <SvgFallbackMap
-                  showMapHighlight={showMapHighlight}
+                  showEuropeHighlight={showEuropeHighlight}
+                  showNegativeHighlight={showNegativeHighlight}
                   showSolved={showSolved}
                   waveProgress={waveProgress}
                 />
@@ -448,7 +514,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                 )}
               </div>
 
-              {/* Bottom-left real Deduction Notebook (collapsed during globe wave) */}
+              {/* Bottom-left real Deduction Notebook (collapsed during globe waves) */}
               {isNotebookCollapsed ? (
                 <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 rounded-sm border border-app-border/45 bg-app-surface-raised px-2.5 py-1.5 text-[8px] shadow-md">
                   <MessageSquare size={9} className="text-app-accent" aria-hidden="true" />
@@ -464,7 +530,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                   <div className="flex shrink-0 items-center justify-between border-b border-app-border/25 bg-app-surface-raised px-2 py-1.5">
                     <div className="flex items-center gap-1">
                       <span
-                        className={`flex items-center gap-1 rounded-sm px-1.5 py-1 text-[7.5px] ${
+                        className={`flex items-center gap-1 rounded-sm px-1.5 py-1 text-[7.5px] transition-colors ${
                           !isGuessTab
                             ? 'bg-app-surface-muted font-semibold text-app-text'
                             : 'text-app-text-secondary'
@@ -475,13 +541,15 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                         <span className="text-[7px] tabular-nums text-app-text-muted">({askedQ}/10)</span>
                       </span>
                       <span
-                        className={`flex items-center gap-1 rounded-sm px-1.5 py-1 text-[7.5px] ${
+                        className={`flex items-center gap-1 rounded-sm border px-1.5 py-1 text-[7.5px] transition-all duration-150 ${
                           isGuessTab
-                            ? 'bg-app-surface-muted font-semibold text-app-text'
-                            : 'text-app-text-secondary'
+                            ? 'border-app-accent/35 bg-app-surface-muted font-semibold text-app-text'
+                            : isHoveringGuessTab
+                              ? 'border-app-accent/60 bg-app-surface-muted/80 font-medium text-app-text ring-1 ring-app-accent/40'
+                              : 'border-transparent text-app-text-secondary'
                         }`}
                       >
-                        <Target size={8} className={isGuessTab ? 'text-app-accent' : ''} aria-hidden="true" />
+                        <Target size={8} className={isGuessTab || isHoveringGuessTab ? 'text-app-accent' : ''} aria-hidden="true" />
                         <span>Guesses</span>
                         <span className="text-[7px] tabular-nums text-app-text-muted">({madeG}/3)</span>
                       </span>
@@ -491,75 +559,130 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                     </span>
                   </div>
 
-                  {/* Notebook body */}
-                  <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
-                    {!showQuestionBubble && (
-                      <div className="my-auto flex flex-col items-center text-center">
-                        <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-sm border border-app-accent/25 bg-app-accent/10 text-app-accent">
-                          <MessageSquare size={12} aria-hidden="true" />
-                        </div>
-                        <p className="text-[9px] font-semibold text-app-text">Every question is a clue</p>
-                        <p className="mt-0.5 max-w-[165px] text-[7px] leading-snug text-app-text-secondary">
-                          Ask a yes-or-no question below to narrow it down.
-                        </p>
-                      </div>
-                    )}
-
-                    {showQuestionBubble && (
-                      <div className="flex flex-col items-end">
-                        <span className="mb-0.5 text-[6.5px] font-medium text-app-text-muted">You</span>
-                        <div className="rounded-sm border border-app-accent/30 bg-app-accent/10 px-2 py-1 text-[8.5px] font-medium text-app-text shadow-sm">
-                          {QUESTION_TEXT}
-                        </div>
-                      </div>
-                    )}
-
-                    {showThinkingBubble && (
-                      <div className="flex flex-col items-start">
-                        <span className="mb-0.5 flex items-center gap-0.5 text-[6.5px] font-medium text-app-text-muted">
-                          <Compass size={7} className="text-app-accent" aria-hidden="true" />
-                          <span>Countrydle</span>
-                        </span>
-                        <div className="flex items-center gap-1 rounded-sm border border-app-border/45 bg-app-surface-raised px-2 py-1.5 shadow-sm">
-                          <span className="h-1.5 w-1.5 rounded-full bg-app-accent animate-typing-dot-1" />
-                          <span className="h-1.5 w-1.5 rounded-full bg-app-accent animate-typing-dot-2" />
-                          <span className="h-1.5 w-1.5 rounded-full bg-app-accent animate-typing-dot-3" />
-                          <span className="ml-0.5 text-[7.5px] text-app-text-secondary">Checking facts…</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {showYesAnswer && (
-                      <div className="flex flex-col items-start">
-                        <span className="mb-0.5 flex items-center gap-0.5 text-[6.5px] font-medium text-app-text-muted">
-                          <Compass size={7} className="text-app-accent" aria-hidden="true" />
-                          <span>Countrydle</span>
-                        </span>
-                        <div className="w-full rounded-sm border border-emerald-700/35 bg-emerald-50 px-2 py-1.5 text-emerald-950 shadow-sm dark:border-emerald-500/40 dark:bg-emerald-950/70 dark:text-emerald-100">
-                          <div className="flex items-center gap-1 text-[9px] font-bold text-emerald-800 dark:text-emerald-300">
-                            <Check size={9} strokeWidth={3} aria-hidden="true" />
-                            <span>Yes</span>
+                  {/* Notebook body: Questions tab vs Guesses tab */}
+                  {!isGuessTab ? (
+                    <div className={`flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 ${showQ1Bubble ? 'justify-end' : 'justify-center'}`}>
+                      {!showQ1Bubble && (
+                        <div className="my-auto flex flex-col items-center text-center">
+                          <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-sm border border-app-accent/25 bg-app-accent/10 text-app-accent">
+                            <MessageSquare size={12} aria-hidden="true" />
                           </div>
-                          <p className="mt-0.5 text-[7px] leading-snug text-emerald-900/80 dark:text-emerald-100/80">
-                            Located in Europe · Local KB
+                          <p className="text-[9px] font-semibold text-app-text">Every question is a clue</p>
+                          <p className="mt-0.5 max-w-[165px] text-[7px] leading-snug text-app-text-secondary">
+                            Ask a yes-or-no question below to narrow it down.
                           </p>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {showSolved && (
-                      <div className="mt-auto rounded-sm border border-app-accent/50 bg-app-accent/12 p-2">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="flex items-center gap-1 font-serif text-[10px] font-bold text-app-accent">
-                            <Check size={10} strokeWidth={3} aria-hidden="true" />
-                            <span>Solved! · Italy</span>
-                          </span>
-                          <span className="text-[7px] font-semibold tabular-nums text-app-accent">940 pts</span>
+                      {showQ1Bubble && (
+                        <div className="space-y-1">
+                          <div className="flex flex-col items-end">
+                            <span className="mb-0.5 px-0.5 text-[6px] font-medium text-app-text-secondary">You · 1</span>
+                            <div className="rounded-sm border border-app-accent/25 bg-app-accent/10 px-2 py-1 text-[8px] text-app-text shadow-sm">
+                              {QUESTION_1}
+                            </div>
+                          </div>
+                          {showQ1Thinking && (
+                            <div className="flex flex-col items-start">
+                              <span className="mb-0.5 flex items-center gap-1 px-0.5 text-[6px] font-medium text-app-text-secondary">
+                                <Compass size={7} className="animate-spin-slow text-app-accent" aria-hidden="true" />
+                                <span>Countrydle is thinking...</span>
+                              </span>
+                              <div className="flex w-fit items-center gap-1 rounded-sm border border-app-border/20 bg-app-surface-muted px-2 py-1.5 shadow-inner">
+                                <span className="h-1 w-1 rounded-full bg-app-accent animate-typing-dot-1" />
+                                <span className="h-1 w-1 rounded-full bg-app-accent animate-typing-dot-2" />
+                                <span className="h-1 w-1 rounded-full bg-app-accent animate-typing-dot-3" />
+                              </div>
+                            </div>
+                          )}
+                          {showQ1Answer && (
+                            <div className="flex flex-col items-start">
+                              <span className="mb-0.5 flex items-center gap-1 px-0.5 text-[6px] font-medium text-app-text-secondary">
+                                <Compass size={7} className="text-app-accent" aria-hidden="true" />
+                                <span>Countrydle</span>
+                              </span>
+                              <div className="w-fit max-w-[96%] rounded-sm border border-app-border/30 bg-app-surface-muted p-1 shadow-sm">
+                                <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-emerald-900 dark:border dark:border-emerald-700/50 dark:bg-emerald-950/60 dark:text-emerald-200">
+                                  <Check size={8} strokeWidth={2.5} aria-hidden="true" />
+                                  <span>Yes, it is located in Europe.</span>
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                        <p className="mt-0.5 text-[7px] text-app-text-secondary">1 question · 1 guess</p>
-                      </div>
-                    )}
-                  </div>
+                      )}
+
+                      {showQ2Bubble && (
+                        <div className="space-y-1">
+                          <div className="flex flex-col items-end">
+                            <span className="mb-0.5 px-0.5 text-[6px] font-medium text-app-text-secondary">You · 2</span>
+                            <div className="rounded-sm border border-app-accent/25 bg-app-accent/10 px-2 py-1 text-[8px] text-app-text shadow-sm">
+                              {QUESTION_2}
+                            </div>
+                          </div>
+                          {showQ2Thinking && (
+                            <div className="flex flex-col items-start">
+                              <span className="mb-0.5 flex items-center gap-1 px-0.5 text-[6px] font-medium text-app-text-secondary">
+                                <Compass size={7} className="animate-spin-slow text-app-accent" aria-hidden="true" />
+                                <span>Countrydle is thinking...</span>
+                              </span>
+                              <div className="flex w-fit items-center gap-1 rounded-sm border border-app-border/20 bg-app-surface-muted px-2 py-1.5 shadow-inner">
+                                <span className="h-1 w-1 rounded-full bg-app-accent animate-typing-dot-1" />
+                                <span className="h-1 w-1 rounded-full bg-app-accent animate-typing-dot-2" />
+                                <span className="h-1 w-1 rounded-full bg-app-accent animate-typing-dot-3" />
+                              </div>
+                            </div>
+                          )}
+                          {showQ2Answer && (
+                            <div className="flex flex-col items-start">
+                              <span className="mb-0.5 flex items-center gap-1 px-0.5 text-[6px] font-medium text-app-text-secondary">
+                                <Compass size={7} className="text-app-accent" aria-hidden="true" />
+                                <span>Countrydle</span>
+                              </span>
+                              <div className="w-fit max-w-[96%] rounded-sm border border-app-border/30 bg-app-surface-muted p-1 shadow-sm">
+                                <span className="inline-flex items-center gap-1 rounded-sm bg-rose-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-rose-900 dark:border dark:border-rose-700/50 dark:bg-rose-950/60 dark:text-rose-200">
+                                  <X size={8} strokeWidth={2.5} aria-hidden="true" />
+                                  <span>No, it does not border Germany.</span>
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
+                      {!showSolved ? (
+                        <div className="my-auto flex flex-col items-center text-center">
+                          <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-sm border border-app-accent/25 bg-app-accent/10 text-app-accent">
+                            <Target size={12} aria-hidden="true" />
+                          </div>
+                          <p className="text-[9px] font-semibold text-app-text">Ready to guess?</p>
+                          <p className="mt-0.5 text-[7px] text-app-text-secondary">3 guesses remaining</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between rounded-sm border border-emerald-700/35 bg-emerald-50 px-2 py-1.5 text-[8.5px] font-semibold text-emerald-900 dark:border-emerald-600/45 dark:bg-emerald-950/60 dark:text-emerald-200">
+                            <span className="flex items-center gap-1">
+                              <Check size={9} strokeWidth={3} aria-hidden="true" />
+                              <span>Italy</span>
+                            </span>
+                            <span className="text-[7px] font-medium">Correct!</span>
+                          </div>
+                          <div className="mt-auto rounded-sm border border-app-accent/50 bg-app-accent/10 p-2">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="flex items-center gap-1 font-serif text-[10px] font-bold text-app-accent">
+                                <Trophy size={10} aria-hidden="true" />
+                                <span>Solved!</span>
+                              </span>
+                              <span className="text-[7.5px] font-semibold tabular-nums text-app-accent">910 pts</span>
+                            </div>
+                            <p className="mt-0.5 text-[7px] text-app-text-secondary">2 questions · 1 guess</p>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   {/* Bottom GameActionComposer */}
                   <div className="relative shrink-0 border-t border-app-border/30 bg-app-surface-raised p-2">
@@ -625,9 +748,15 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
 
         {/* Un-clipped floating status badges */}
         {showEuropeBadge && (
-          <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-sm border border-[#2563eb]/45 bg-app-surface px-2 py-1 text-[10px] font-semibold text-[#1d4ed8] shadow-sm dark:border-[#60a5fa]/45 dark:text-[#93c5fd]">
-            <span className="h-2 w-2 rounded-[1px] bg-[#3b82f6] dark:bg-[#60a5fa]" />
+          <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-sm border border-[#455f6c]/45 bg-app-surface px-2 py-1 text-[10px] font-semibold text-[#35515e] shadow-sm dark:border-[#6f97ab]/45 dark:text-[#b2cedc]">
+            <span className="h-2 w-2 rounded-[1px] bg-[#7793a1]" />
             <span>Europe matched</span>
+          </div>
+        )}
+        {showRuledOutBadge && (
+          <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-sm border border-[#9c3e20]/45 bg-app-surface px-2 py-1 text-[10px] font-semibold text-[#9c3e20] shadow-sm dark:border-[#d96b43]/50 dark:text-[#f5b093]">
+            <span className="h-2 w-2 rounded-[1px] bg-[#d96b43]" />
+            <span>9 ruled out</span>
           </div>
         )}
         {showSolved && (
