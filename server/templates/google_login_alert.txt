@@ -1,29 +1,10 @@
-COUNTRYDLE // ACCOUNT DISPATCH
-GOOGLE SIGN-IN // NEW ACCOUNT
+COUNTRYDLE // GOOGLE SIGN-IN
 
-Welcome to Countrydle.
+Hi {{ username }}, your Countrydle account was just signed in to with Google. If this was you, no action is needed.
 
-Hi {{ username }},
+Open Countrydle: https://countrydle.online/
 
-Your account was created and linked via Google Sign-In. If this was you, no action is needed - here is what awaits in your atlas:
+IF THIS WASN'T YOU:
+Revoke Countrydle's access in your Google Account security settings and contact us at contact@countrydle.online.
 
-01  Daily 3D Globe & Map Challenges
-    Guess hidden countries, regions, states, counties, flags & plates.
-
-02  Streaks & Global Leaderboards
-    Every daily win and streak saves automatically to your profile.
-
-03  Head-to-Head Friend Duels
-    Share a room code and race friends on the same secret target.
-
-Open Today's Challenge: https://countrydle.online/
-
-SECURITY NOTICE:
-If you did not authorize this sign-in, revoke third-party access in your Google Account security settings or visit https://countrydle.online/.
-
----
-Play: https://countrydle.online/
-Explore Modes: https://countrydle.online/explore
-How It Works: https://countrydle.online/how-it-works
-Privacy: https://countrydle.online/privacy
-Countrydle - Daily geography guessing games
+Play: https://countrydle.online/ | Explore: https://countrydle.online/explore | Privacy: https://countrydle.online/privacy
