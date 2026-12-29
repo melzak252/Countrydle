@@ -47,7 +47,7 @@ async function setupDom() {
   };
 }
 
-test('HomePage showcases 35 new city & region maps with category tabs and Click/Type links', async () => {
+test('HomePage renders simplified hero, Featured puzzles with Daily License Plates, and Cities & Regions with flags', async () => {
   const { container, root, dispose } = await setupDom();
   const { default: HomePage } = await import('../src/pages/HomePage');
 
@@ -61,55 +61,64 @@ test('HomePage showcases 35 new city & region maps with category tabs and Click/
       await nextTurn();
     });
 
-    // Hero badge links to #new-maps and Explore appears once
-    const badgeLink = container.querySelector('a[href="#new-maps"]');
-    expect(badgeLink).not.toBeNull();
-    expect(badgeLink?.textContent).toContain('35 city & region maps');
+    // Minimal hero: Countrydle + Play + Play with a friend + Suggestions, no globe canvas or badge
+    expect(container.querySelector('h1')?.textContent?.trim()).toBe('Countrydle');
+    expect(container.querySelector('a[href="/game"]')?.textContent?.trim()).toBe('Play');
+    expect(container.querySelector('a[href="/friends"]')?.textContent?.trim()).toBe('Play with a friend');
+    expect(container.querySelector('a[href="/contact"]')?.textContent?.trim()).toBe('Suggestions');
+    expect(container.querySelector('canvas')).toBeNull();
+    expect(container.querySelector('section[aria-labelledby="home-heading"] a[href="#new-maps"]')).toBeNull();
     expect(container.querySelectorAll('a[href="/explore"]')).toHaveLength(1);
 
-    // Featured puzzles trimmed to 4 exact games; "Also popular:" hidden on mobile
+    // Prerender invariants
+    expect(container.querySelectorAll('p, li').length).toBeGreaterThanOrEqual(2);
+    expect(container.textContent?.trim().length ?? 0).toBeGreaterThanOrEqual(160);
+
+    // Featured puzzles: Daily License Plates replaces Powiat Map Quiz, no "Also popular:"
     const featuredSection = container.querySelector('#maps')!;
     expect(featuredSection).not.toBeNull();
-    const featuredLinks = Array.from(
-      featuredSection.querySelectorAll('h3'),
-    ).map((h) => h.textContent?.trim());
-    expect(featuredLinks).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Powiat Map Quiz']);
-    const alsoPopular = Array.from(featuredSection.querySelectorAll('span')).find((el) =>
-      el.textContent?.includes('Also popular:'),
-    )?.parentElement;
-    expect(alsoPopular?.className).toContain('hidden');
-    expect(alsoPopular?.className).toContain('md:flex');
+    const featuredTitles = Array.from(featuredSection.querySelectorAll('h3')).map((h) => h.textContent?.trim());
+    expect(featuredTitles).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Daily License Plates']);
+    expect(featuredSection.querySelector('a[href="/world-plates"]')).not.toBeNull();
+    expect(featuredSection.querySelector('a[href="/powiat-map-quiz"]')).toBeNull();
+    expect(container.textContent).not.toContain('Also popular');
 
+    // Cities & Regions tabs
     const section = container.querySelector('#new-maps')!;
     expect(section).not.toBeNull();
     expect(section.textContent).toContain('World Cities (20)');
-    expect(section.textContent).toContain('Country Regions (15)');
+    expect(section.textContent).toContain('Country Regions (16)');
 
-    // City tab active by default
+    // City tab active by default with flag indicator + blurred flag backdrop
     expect(section.querySelector('a[href="/map-quiz/warsaw-districts"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/warsaw-districts/type"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/olsztyn-districts"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/gdansk-districts"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/poznan-districts"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/lublin-districts"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/silesia-cities"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/tokyo-wards"]')).not.toBeNull();
+    expect(section.querySelector('img[src="https://flagcdn.com/w40/pl.png"]')).not.toBeNull();
+    expect(section.querySelector('img[src="https://flagcdn.com/w160/pl.png"]')).not.toBeNull();
 
     // Switch to Country Regions tab
     const regionTab = Array.from(section.querySelectorAll('[role="tab"]')).find((el) =>
-      el.textContent?.includes('Country Regions (15)'),
+      el.textContent?.includes('Country Regions (16)'),
     ) as HTMLButtonElement;
     await act(async () => {
       regionTab.click();
       await nextTurn();
     });
 
-    expect(section.querySelector('a[href="/map-quiz/france-regions"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/france-regions/type"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/germany-states"]')).not.toBeNull();
+    const regionTitles = Array.from(section.querySelectorAll('h3')).map((h) => h.textContent?.trim());
+    const voivIdx = regionTitles.indexOf('Poland · Voivodeships');
+    const powiatIdx = regionTitles.indexOf('Poland · Powiats');
+    expect(voivIdx).toBeGreaterThanOrEqual(0);
+    expect(powiatIdx).toBe(voivIdx + 1);
+
     expect(section.querySelector('a[href="/map-quiz/poland-voivodeships"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/poland-voivodeships/type"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/powiat-map-quiz"]')).not.toBeNull();
+    expect(section.querySelector('a[href="/powiat-map-quiz/type"]')).toBeNull();
+    expect(section.querySelector('a[href="/map-quiz/france-regions"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/romania-counties"]')).not.toBeNull();
-    expect(section.querySelector('a[href="/map-quiz/romania-counties/type"]')).not.toBeNull();
+    expect(section.querySelector('img[src="https://flagcdn.com/w40/fr.png"]')).not.toBeNull();
+    expect(section.querySelector('img[src="https://flagcdn.com/w160/fr.png"]')).not.toBeNull();
     expect(section.querySelector('a[href="/map-quiz/warsaw-districts"]')).toBeNull();
   } finally {
     await dispose();
