@@ -22,8 +22,24 @@ function LoginPageContent() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const { login } = useAuthStore();
   const navigate = useNavigate();
+
+  const isUnverifiedError = Boolean(error && error.toLowerCase().includes('not verified'));
+
+  const handleResend = async () => {
+    if (!username.trim()) return;
+    setResending(true);
+    try {
+      await authService.resendVerification(username.trim());
+      toast.success('If an unverified account matches, a new link was sent.');
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || 'Could not resend email right now.');
+    } finally {
+      setResending(false);
+    }
+  };
 
   useEffect(() => {
     const sessionExpired = localStorage.getItem('session_expired');
@@ -86,7 +102,18 @@ function LoginPageContent() {
         
         {error && (
           <div role="alert" className="mb-5 rounded-sm border border-red-300 bg-red-50 p-4 text-sm leading-6 text-red-800">
-            {error}
+            <p>{error}</p>
+            {isUnverifiedError && (
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending}
+                className="mt-2 inline-flex items-center gap-1.5 font-semibold text-red-900 underline underline-offset-4 hover:text-red-700 disabled:opacity-50"
+              >
+                {resending ? <Loader2 className="animate-spin" size={14} /> : null}
+                Resend verification email
+              </button>
+            )}
           </div>
         )}
 

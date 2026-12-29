@@ -47,6 +47,8 @@ class UserDisplay(BaseModel):
     id: int
     username: str | None
     email: EmailStr
+    verified: bool = True
+    email_update_required: bool = False
     is_admin: bool = False
 
 
@@ -69,3 +71,7 @@ class ChangePassword(BaseModel):
 class GoogleSignIn(BaseModel):
     credential: str
     remember_me: bool = False
+
+
+class ResendVerificationRequest(BaseModel):
+    identifier: str

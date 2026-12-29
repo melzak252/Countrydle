@@ -176,7 +176,8 @@ async def test_invalid_signature_cannot_enable_remembered_session(session_client
 
 
 @pytest.mark.anyio
-async def test_register_user(async_client):
+async def test_register_user(async_client, monkeypatch):
+    monkeypatch.setattr("app.send_verification_email", AsyncMock())
     random_suffix = str(uuid.uuid4())[:8]
     user_data = {
         "username": f"test_auth_{random_suffix}",
@@ -186,21 +187,37 @@ async def test_register_user(async_client):
     response = await async_client.post("/register", json=user_data)
     assert response.status_code == 200
     assert response.json()["ok"] is True
+    assert response.json()["verification_required"] is True
 
 @pytest.mark.anyio
-async def test_login_user(async_client):
-    # Ensure user exists (if running independently)
-    user_data = {
-        "username": "test_login_user",
-        "email": "test_login@example.com",
-        "password": "Password123!"
-    }
-    await async_client.post("/register", json=user_data)
+async def test_login_user(async_client, monkeypatch):
+    from db.repositories.user import UserRepository
+
+    monkeypatch.setattr("app.send_verification_email", AsyncMock())
+    state = {"verified": False}
+
+    async def fake_get_user(self, username):
+        return SimpleNamespace(
+            id=1,
+            username=username,
+            email="test_login@example.com",
+            hashed_password="test-hash",
+            is_admin=False,
+            verified=state["verified"],
+            email_update_required=False,
+        )
+
+    monkeypatch.setattr(UserRepository, "get_user", fake_get_user)
 
     login_data = {
         "username": "test_login_user",
         "password": "Password123!"
     }
+    blocked = await async_client.post("/login", data=login_data)
+    assert blocked.status_code == 400
+    assert "not verified" in blocked.json()["detail"].lower()
+
+    state["verified"] = True
     response = await async_client.post("/login", data=login_data)
     assert response.status_code == 200
     assert "access_token" in response.cookies

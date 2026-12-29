@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { authService } from '../services/api';
 import { Link, useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MailCheck } from 'lucide-react';
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
 import { toast } from 'react-hot-toast';
 
@@ -22,6 +22,8 @@ function RegisterPageContent() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [resending, setResending] = useState(false);
   const { login } = useAuthStore();
   const navigate = useNavigate();
 
@@ -31,13 +33,30 @@ function RegisterPageContent() {
     setError(null);
 
     try {
-      await authService.register({ username, email, password });
+      const res = await authService.register({ username, email, password });
+      if (res?.verification_required) {
+        setVerificationSent(true);
+        toast.success('Verification email sent! Check your inbox.');
+        return;
+      }
       toast.success('Registration successful. Please login.');
       navigate('/login');
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Registration failed.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setResending(true);
+    try {
+      await authService.resendVerification(email.trim() || username.trim());
+      toast.success('If an unverified account matches, a new link was sent.');
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || 'Could not resend email right now.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -56,6 +75,42 @@ function RegisterPageContent() {
     },
     onError: () => setError('Google Login Failed'),
   });
+
+  if (verificationSent) {
+    return (
+      <div className="mx-auto w-full max-w-md py-8 text-app-text">
+        <div className="rounded-sm border border-app-border border-t-2 border-t-[#c8963e] bg-app-surface p-6 text-center shadow-sm sm:p-8">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-sm border border-app-border bg-app-surface-muted text-app-accent">
+            <MailCheck size={24} aria-hidden="true" />
+          </div>
+          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-app-accent">
+            Email Verification
+          </p>
+          <h1 className="mb-3 font-serif text-3xl text-app-text">Check your inbox.</h1>
+          <p className="mb-6 text-sm leading-6 text-app-text-secondary">
+            We sent a verification link to <strong className="text-app-text">{email}</strong>. Click it to activate your account before logging in.
+          </p>
+          <div className="space-y-3">
+            <Link
+              to="/login"
+              className="flex min-h-11 w-full items-center justify-center rounded-sm bg-app-accent px-5 py-2.5 text-sm font-semibold text-app-canvas transition-colors hover:bg-app-accent-hover"
+            >
+              Go to Login
+            </Link>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={resending}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-sm border border-app-border bg-app-surface-muted px-5 py-2.5 text-sm font-medium text-app-text transition-colors hover:border-app-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {resending ? <Loader2 className="animate-spin" size={16} /> : null}
+              Resend verification email
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-md py-4 text-app-text sm:py-8">

@@ -15,7 +15,12 @@ export default function Layout() {
   const location = useLocation();
 
   useEffect(() => {
-    if (isAuthenticated && user && !user.username && location.pathname !== '/setup-profile') {
+    if (
+      isAuthenticated &&
+      user &&
+      (!user.username || user.email_update_required) &&
+      location.pathname !== '/setup-profile'
+    ) {
       navigate('/setup-profile');
     }
   }, [isAuthenticated, user, navigate, location.pathname]);
