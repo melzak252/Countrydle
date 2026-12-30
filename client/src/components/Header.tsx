@@ -227,6 +227,16 @@ export default function Header() {
                     </NavLink>
                   ))}
                   <NavLink
+                    to="/atlas-link"
+                    className={({ isActive }) =>
+                      `block rounded-sm px-2.5 py-2 text-sm transition-colors ${
+                        isActive ? 'bg-app-accent/12 font-semibold text-app-accent' : 'text-app-text hover:bg-app-surface-muted'
+                      }`
+                    }
+                  >
+                    Atlas Link
+                  </NavLink>
+                  <NavLink
                     to="/world-plates"
                     className={({ isActive }) =>
                       `block rounded-sm px-2.5 py-2 text-sm transition-colors ${
@@ -589,6 +599,9 @@ export default function Header() {
                       {game.name}
                     </NavLink>
                   ))}
+                  <NavLink to="/atlas-link" className={mobileLinkClass}>
+                    Atlas Link
+                  </NavLink>
                   <Link
                     to="/explore"
                     onClick={() => {

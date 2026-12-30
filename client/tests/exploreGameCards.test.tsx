@@ -225,10 +225,10 @@ test('Explore theme hub renders all 6 theme tiles with natural landscape world a
   expect(duelMap?.textContent).toContain('VS');
 });
 
-test('Questions theme view renders all 10 deduction modes and proportional clipped continent maps', () => {
+test('Questions theme view renders all 11 deduction modes and proportional clipped continent maps', () => {
   const container = renderExplore('questions');
-  expect(container.querySelectorAll('[data-theme-view="questions"] a[href^="/"]').length).toBeGreaterThanOrEqual(10);
-  for (const href of ['/game', '/world-challenge', '/europe', '/asia', '/africa', '/americas', '/us-states', '/wojewodztwa', '/powiaty', '/countydle']) {
+  expect(container.querySelectorAll('[data-theme-view="questions"] a[href^="/"]').length).toBeGreaterThanOrEqual(11);
+  for (const href of ['/game', '/atlas-link', '/world-challenge', '/europe', '/asia', '/africa', '/americas', '/us-states', '/wojewodztwa', '/powiaty', '/countydle']) {
     expect(container.querySelector(`[data-theme-view="questions"] a[href="${href}"]`)).not.toBeNull();
   }
 

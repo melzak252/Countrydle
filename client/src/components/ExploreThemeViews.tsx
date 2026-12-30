@@ -74,10 +74,10 @@ const EXPLORE_HUB_TILES: readonly ExploreHubTile[] = [
     to: '/explore/questions',
     title: 'Question Games',
     eyebrow: '01 · Deduction',
-    badge: '10 maps',
+    badge: '11 modes',
     accent: 'border-t-[#2a5942]',
-    description: 'Countrydle-style yes-or-no deduction across the world, continents, and regions.',
-    tags: ['World', 'Continents', 'US States', 'Poland'],
+    description: 'Countrydle yes-or-no deduction and Atlas Link shared-trait detective maps across the world and regions.',
+    tags: ['World', 'Atlas Link', 'Continents', 'Regions'],
     artwork: { name: 'Countrydle', path: '/game', geography: 'worldwide' },
     cta: 'Open Question Games',
     icon: HelpCircle,
@@ -226,6 +226,14 @@ const WORLD_QUESTION_MODES: readonly QuestionModeItem[] = [
     scope: 'Worldwide · 195 countries',
     rules: '10 Q · 3 guesses',
     description: 'Ask yes-or-no questions to uncover today’s hidden world country on the interactive map.',
+    geography: 'worldwide',
+  },
+  {
+    path: '/atlas-link',
+    name: 'Atlas Link',
+    scope: 'Worldwide · 195 countries',
+    rules: '10 clicks · Shared links',
+    description: 'Click countries on the map to uncover their sharpest shared link with the hidden target.',
     geography: 'worldwide',
   },
   {
@@ -498,7 +506,7 @@ function QuestionsThemeView() {
         title="Question Games"
         eyebrow="01 · Yes / No Deduction"
         description="Ask yes-or-no questions to narrow down a secret country, continent nation, US state, Polish region, or English county."
-        countBadge="10 maps"
+        countBadge="11 modes"
         accentClass="border-t-[#2a5942]"
         icon={HelpCircle}
       />
@@ -509,9 +517,9 @@ function QuestionsThemeView() {
           <h2 id="questions-world-heading" className="font-serif text-2xl font-semibold text-app-text">
             World Spotlight
           </h2>
-          <span className="font-mono text-xs text-app-text-muted">2 modes</span>
+          <span className="font-mono text-xs text-app-text-muted">3 modes</span>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {WORLD_QUESTION_MODES.map((item) => (
             <Link
               key={item.path}
@@ -1058,9 +1066,9 @@ function LicensePlatesThemeView() {
           <h2 id="plates-world-heading" className="font-serif text-2xl font-semibold text-app-text">
             World License Plates (76 countries &amp; territories)
           </h2>
-          <span className="font-mono text-xs text-app-text-muted">2 modes</span>
+          <span className="font-mono text-xs text-app-text-muted">3 modes</span>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {WORLD_PLATE_MODES.map((item) => (
             <Link
               key={item.path}

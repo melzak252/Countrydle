@@ -19,7 +19,7 @@ const FEATURED_GAMES = [
   featuredGame('/game', 'Countrydle', 'worldwide'),
   featuredGame('/flagdle', 'Flagdle', 'worldwide'),
   featuredGame('/flag-shades', 'Flag Shades', 'worldwide'),
-  { path: '/world-plates', name: 'Daily License Plates', geography: 'worldwide' as CatalogGeography },
+  { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide' as CatalogGeography },
 ];
 
 const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string }> = {
@@ -37,6 +37,11 @@ const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: str
     tag: 'Grayscale',
     summary: 'Identify the flag without color.',
     stripe: 'border-l-[#355c7d] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#355c7d]',
+  },
+  '/atlas-link': {
+    tag: '10 clicks',
+    summary: 'Click countries to uncover shared links to today’s target.',
+    stripe: 'border-l-[#9a6b2f] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#9a6b2f]',
   },
   '/world-plates': {
     tag: 'Daily plate',
