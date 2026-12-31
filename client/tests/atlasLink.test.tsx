@@ -31,6 +31,7 @@ let lastMapInteraction: {
   entityMarkings?: Record<string, string>;
   autoEntityMarkings?: Record<string, string>;
   showAutoMarkings?: boolean;
+  isMarkMode?: boolean;
   handleEntityMapClick?: (name: string, isSecondary?: boolean) => void;
 } | null = null;
 
@@ -44,6 +45,7 @@ mock.module('../src/components/MapBox', () => ({
       entityMarkings?: Record<string, string>;
       autoEntityMarkings?: Record<string, string>;
       showAutoMarkings?: boolean;
+      isMarkMode?: boolean;
       handleEntityMapClick?: (name: string, isSecondary?: boolean) => void;
     };
   }) => {
@@ -313,8 +315,9 @@ describe('AtlasLinkPage', () => {
         container.querySelector('button[aria-label*="matching countries"]'),
       ).toBeNull();
       expect(lastMapInteraction?.showAutoMarkings).toBe(false);
+      expect(lastMapInteraction?.isMarkMode).toBe(false);
 
-      // Enter Mark mode and verify 4 pencil color buttons
+      // Enter Mark mode and verify 4 pencil color buttons + isMarkMode flag
       lastGuessPayload = null;
       const markToggleBtn = container.querySelector(
         'button[aria-label="Mark countries on map"]',
@@ -324,6 +327,7 @@ describe('AtlasLinkPage', () => {
         markToggleBtn.click();
         await new Promise<void>((r) => setTimeout(r, 10));
       });
+      expect(lastMapInteraction?.isMarkMode).toBe(true);
       const colorToolbar = container.querySelector('[role="toolbar"][aria-label="Map note colors"]');
       expect(colorToolbar).toBeTruthy();
       expect(colorToolbar?.querySelectorAll('button[aria-pressed]').length).toBe(4);
@@ -379,6 +383,7 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
       expect(container.querySelector('[role="toolbar"][aria-label="Map note colors"]')).toBeNull();
+      expect(lastMapInteraction?.isMarkMode).toBe(false);
 
       const rightClickSpain = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Right-click Spain',
@@ -420,7 +425,7 @@ describe('AtlasLinkPage', () => {
       const dialog = dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]');
       expect(dialog).not.toBeNull();
       expect(dialog?.querySelector('[data-testid="atlas-link-walkthrough-demo"]')).not.toBeNull();
-      expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
+      expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(5);
 
       const dismissBtn = Array.from(dialog!.querySelectorAll('button')).find((b) =>
         b.textContent?.includes("Got it, let's play"),

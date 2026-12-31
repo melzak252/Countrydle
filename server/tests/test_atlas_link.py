@@ -9,7 +9,9 @@ import pytest
 from atlas_link.engine import (
     CATEGORY_SLOTS,
     CURATED_FEATURE_GROUPS,
+    CURATED_MAJOR_RIVERS,
     EXCLUDED_COUNTRY_FEATURES,
+    EXCLUDED_RIVERS,
     MAX_CLICKS,
     PROGRESSIVE_EXCLUDED_FEATURES,
     _pick_clue_for_click,
@@ -119,6 +121,45 @@ def test_curated_groups_resolve_cleanly_and_boost_sparse_countries():
             assert cid not in index.features[fkey].member_ids, (
                 f"{cname} should not have {fkey}"
             )
+
+
+def test_curated_rivers_clean_and_homonyms_excluded():
+    index = _idx()
+    for river_name, members in CURATED_MAJOR_RIVERS.items():
+        fkey = f"river:{river_name}"
+        assert fkey in index.features, f"Curated river {fkey} missing from index"
+        actual_names = {index.countries[cid].name for cid in index.features[fkey].member_ids}
+        for name in members:
+            cid = index.resolve_country_id(name)
+            assert cid is not None and cid in index.countries, (
+                f"Curated river {river_name} has unresolved country {name!r}"
+            )
+            assert index.countries[cid].name in actual_names, (
+                f"Expected {name!r} in {fkey}"
+            )
+        assert actual_names == set(members), (
+            f"{fkey} mismatch: got {sorted(actual_names)}, expected {sorted(members)}"
+        )
+
+    danube_names = {index.countries[cid].name for cid in index.features["river:Danube"].member_ids}
+    assert len(danube_names) == 10
+    assert "Moldova" in danube_names
+    assert "Montenegro" not in danube_names
+
+    rhine_names = {index.countries[cid].name for cid in index.features["river:Rhine"].member_ids}
+    assert "Netherlands" in rhine_names and "Austria" in rhine_names
+
+    nile_names = {index.countries[cid].name for cid in index.features["river:Nile"].member_ids}
+    assert {"Uganda", "South Sudan", "Ethiopia"}.issubset(nile_names)
+    assert "Central African Republic" not in nile_names
+
+    amazon_names = {index.countries[cid].name for cid in index.features["river:Amazon"].member_ids}
+    assert "Colombia" in amazon_names and "Venezuela" not in amazon_names
+
+    for excluded in EXCLUDED_RIVERS:
+        assert f"river:{excluded}" not in index.features, (
+            f"Excluded river {excluded!r} should not be indexed"
+        )
 
 
 def test_geojson_country_names_resolve():

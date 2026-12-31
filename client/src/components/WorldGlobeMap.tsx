@@ -67,6 +67,26 @@ interface FeaturePaintState {
   strokeWidth: number;
   strokeOpacity: number;
   isMarked: boolean;
+  isAvailable: boolean;
+}
+
+function createMarkStripeImage(isDark: boolean): { width: number; height: number; data: Uint8Array } {
+  const width = 16;
+  const height = 16;
+  const data = new Uint8Array(width * height * 4);
+  const [r, g, b, a] = isDark ? [148, 197, 173, 100] : [42, 89, 66, 95];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if ((x + y) % 8 < 2) {
+        const idx = (y * width + x) * 4;
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = b;
+        data[idx + 3] = a;
+      }
+    }
+  }
+  return { width, height, data };
 }
 
 function paintStatesEqual(a: FeaturePaintState, b: FeaturePaintState): boolean {
@@ -76,7 +96,8 @@ function paintStatesEqual(a: FeaturePaintState, b: FeaturePaintState): boolean {
     a.strokeColor === b.strokeColor &&
     Math.abs(a.strokeWidth - b.strokeWidth) < 0.01 &&
     Math.abs(a.strokeOpacity - b.strokeOpacity) < 0.002 &&
-    a.isMarked === b.isMarked
+    a.isMarked === b.isMarked &&
+    a.isAvailable === b.isAvailable
   );
 }
 
@@ -176,6 +197,7 @@ function toFeaturePaintState(
     strokeWidth: typeof style.weight === 'number' ? style.weight : 1.15,
     strokeOpacity: typeof style.opacity === 'number' ? style.opacity : 0.85,
     isMarked: hasManual || hasAuto || isCorrect,
+    isAvailable,
   };
 }
 
@@ -480,6 +502,7 @@ export default function WorldGlobeMap({
             strokeWidth: entry.to.strokeWidth,
             strokeOpacity: startStrokeOp + (entry.to.strokeOpacity - startStrokeOp) * eased,
             isMarked: true,
+            isAvailable: entry.to.isAvailable,
           };
         } else {
           frameState = {
@@ -489,6 +512,7 @@ export default function WorldGlobeMap({
             strokeWidth: entry.from.strokeWidth + (entry.to.strokeWidth - entry.from.strokeWidth) * eased,
             strokeOpacity: entry.from.strokeOpacity + (entry.to.strokeOpacity - entry.from.strokeOpacity) * eased,
             isMarked: true,
+            isAvailable: entry.to.isAvailable,
           };
         }
 
@@ -722,13 +746,53 @@ export default function WorldGlobeMap({
       hoveredIdsRef.current = [];
       hoveredKeyRef.current = null;
       setTooltip(null);
-      map.getCanvas().style.cursor = initialInteractiveRef.current ? 'grab' : 'default';
+      map.getCanvas().style.cursor = initialInteractiveRef.current
+        ? currentRef.current.interaction.isMarkMode
+          ? 'crosshair'
+          : 'grab'
+        : 'default';
     };
 
     map.on('load', () => {
       mapReadyRef.current = true;
       if (!initialInteractiveRef.current) {
         map.getCanvas().style.cursor = 'default';
+      } else if (currentRef.current.interaction.isMarkMode) {
+        map.getCanvas().style.cursor = 'crosshair';
+      }
+      if (!map.hasImage('mark-mode-stripes-light')) {
+        map.addImage('mark-mode-stripes-light', createMarkStripeImage(false));
+      }
+      if (!map.hasImage('mark-mode-stripes-dark')) {
+        map.addImage('mark-mode-stripes-dark', createMarkStripeImage(true));
+      }
+      if (!map.getLayer('countries-mark-mode-pattern')) {
+        map.addLayer(
+          {
+            id: 'countries-mark-mode-pattern',
+            type: 'fill',
+            source: 'countries',
+            layout: {
+              visibility: currentRef.current.interaction.isMarkMode ? 'visible' : 'none',
+            },
+            paint: {
+              'fill-pattern': currentRef.current.isDark
+                ? 'mark-mode-stripes-dark'
+                : 'mark-mode-stripes-light',
+              'fill-opacity': [
+                'case',
+                [
+                  'all',
+                  ['boolean', ['feature-state', 'isAvailable'], false],
+                  ['!', ['boolean', ['feature-state', 'isMarked'], false]],
+                ],
+                0.85,
+                0,
+              ],
+            },
+          },
+          'countries-line',
+        );
       }
       if (currentRef.current.cameraTarget) {
         map.jumpTo({
@@ -814,7 +878,7 @@ export default function WorldGlobeMap({
         }
       }
 
-      map.getCanvas().style.cursor = 'pointer';
+      map.getCanvas().style.cursor = currentRef.current.interaction.isMarkMode ? 'crosshair' : 'pointer';
       if (
         currentRef.current.hideUnlistedTooltips &&
         !currentRef.current.visibleNameSet.has(hoverKey)
@@ -934,6 +998,21 @@ export default function WorldGlobeMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReadyRef.current) return;
+    if (map.getLayer('countries-mark-mode-pattern')) {
+      map.setLayoutProperty(
+        'countries-mark-mode-pattern',
+        'visibility',
+        interaction.isMarkMode ? 'visible' : 'none',
+      );
+    }
+    if (initialInteractiveRef.current) {
+      map.getCanvas().style.cursor = interaction.isMarkMode ? 'crosshair' : 'grab';
+    }
+  }, [interaction.isMarkMode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
     const nextPalette = getGlobePalette(isDark);
     if (map.getLayer('basemap-light-layer')) {
       map.setLayoutProperty('basemap-light-layer', 'visibility', isDark ? 'none' : 'visible');
@@ -963,6 +1042,13 @@ export default function WorldGlobeMap({
     }
     if (map.getLayer('countries-hover-line')) {
       map.setPaintProperty('countries-hover-line', 'line-color', nextPalette.hoverStroke);
+    }
+    if (map.getLayer('countries-mark-mode-pattern')) {
+      map.setPaintProperty(
+        'countries-mark-mode-pattern',
+        'fill-pattern',
+        isDark ? 'mark-mode-stripes-dark' : 'mark-mode-stripes-light',
+      );
     }
     if (typeof map.setSky === 'function') {
       const nextSky =

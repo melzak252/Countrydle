@@ -687,6 +687,7 @@ export default function AtlasLinkPage() {
       handleEntityMapClick: handleManualMapMark,
       clearMapMarkings: clearManualMarkings,
       isGameOver,
+      isMarkMode: isHard && isMarkMode && !isGameOver,
     }),
     [
       activeNoteColor,
@@ -696,6 +697,7 @@ export default function AtlasLinkPage() {
       handleManualMapMark,
       isGameOver,
       isHard,
+      isMarkMode,
       showMatchingHighlight,
       toggleMatchingHighlight,
     ],
@@ -777,7 +779,7 @@ export default function AtlasLinkPage() {
         />
       </div>
 
-      {/* 2. Slim Top Status Pill */}
+      {/* 2. Top-Center Game Setup & Progress Pill */}
       <div
         className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1150] flex justify-center md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:-translate-x-1/2"
       >
@@ -840,89 +842,25 @@ export default function AtlasLinkPage() {
 
           {/* Click counter */}
           <div
-            className="flex flex-1 items-center justify-center px-3 font-mono font-semibold text-app-text md:flex-none"
+            className="flex flex-1 items-center justify-center gap-1 px-3 font-mono font-semibold text-app-text md:flex-none"
             aria-label={`Clicks used: ${clicksUsed} of ${maxClicks}`}
           >
-            <span>{clicksUsed}</span>
-            <span className="text-[11px] font-normal text-app-text-muted">/{maxClicks}</span>
+            <span className="hidden text-[10px] font-medium uppercase tracking-wider text-app-text-muted lg:inline">
+              Clicks
+            </span>
+            <span>
+              {clicksUsed}
+              <span className="text-[11px] font-normal text-app-text-muted">/{maxClicks}</span>
+            </span>
           </div>
 
-          {/* Orange matching-countries highlight toggle (hidden in Hard mode) */}
-          {!isGameOver && !isHard && (
-            <button
-              type="button"
-              onClick={toggleMatchingHighlight}
-              aria-pressed={showMatchingHighlight}
-              aria-label={
-                showMatchingHighlight
-                  ? 'Hide blue matching countries'
-                  : 'Show blue matching countries'
-              }
-              title={
-                showMatchingHighlight
-                  ? difficulty === 'easy'
-                    ? 'Combined intersection of all clues highlighted in blue (click to turn off)'
-                    : 'Latest (or clicked) clue highlighted in blue (click to turn off)'
-                  : 'Turn on blue highlight'
-              }
-              className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                showMatchingHighlight
-                  ? 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de] hover:bg-[#355c7d]/25'
-                  : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2.5 w-2.5 shrink-0 rounded-full transition-colors ${
-                  showMatchingHighlight
-                    ? 'bg-[#355c7d] dark:bg-[#86b6de]'
-                    : 'border border-app-text-muted/60 bg-transparent'
-                }`}
-              />
-              <span className="hidden sm:inline">Highlight</span>
-              {showMatchingHighlight && activeBlueCountries.length > 0 && (
-                <span className="font-mono text-[10px] font-semibold">
-                  {activeBlueCountries.length}
-                </span>
-              )}
-            </button>
-          )}
-
-          {/* Sudoku-style manual map coloring toggle (Hard mode) */}
-          {!isGameOver && isHard && (
-            <button
-              type="button"
-              onClick={() => setIsMarkMode((prev) => !prev)}
-              aria-pressed={isMarkMode}
-              aria-label={isMarkMode ? 'Exit map notes mode' : 'Mark countries on map'}
-              title={
-                isMarkMode
-                  ? 'Exit manual note mode (left-click submits guesses again)'
-                  : 'Paint countries with pencil notes (right-click anytime in Hard mode)'
-              }
-              className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                isMarkMode
-                  ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0] hover:bg-[#2a5942]/25'
-                  : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
-              }`}
-            >
-              <Pencil size={12} aria-hidden="true" />
-              <span className="hidden sm:inline">Mark</span>
-              {manualCount > 0 && (
-                <span className="font-mono text-[10px] font-semibold">
-                  {manualCount}
-                </span>
-              )}
-            </button>
-          )}
-
-          {/* Give up / New / Result */}
+          {/* Mobile-only compact session actions inside the full-width top bar */}
           {!isGameOver && !loading && (
             <button
               type="button"
               onClick={() => void handleGiveUp()}
               disabled={submitting}
-              className="px-3 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="px-2.5 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap md:hidden"
             >
               Give up
             </button>
@@ -934,7 +872,7 @@ export default function AtlasLinkPage() {
               disabled={loading || submitting}
               aria-label="New endless round"
               title="New endless round"
-              className="flex items-center px-2.5 text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text disabled:opacity-50 cursor-pointer"
+              className="flex items-center px-2 text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text disabled:opacity-50 cursor-pointer md:hidden"
             >
               <RefreshCw size={13} aria-hidden="true" />
             </button>
@@ -943,20 +881,18 @@ export default function AtlasLinkPage() {
             <button
               type="button"
               onClick={() => setIsResultDismissed(false)}
-              className="flex items-center gap-1 bg-[#2a5942]/15 px-3 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-1 bg-[#2a5942]/15 px-2.5 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap md:hidden"
             >
               <Trophy size={12} aria-hidden="true" />
               <span>Result</span>
             </button>
           )}
-
-          {/* Compact Help Toggle */}
           <button
             type="button"
             onClick={() => (isHelpOpen ? closeHelp() : setIsHelpOpen(true))}
             aria-label="How Atlas Link works"
             aria-expanded={isHelpOpen}
-            className={`flex items-center justify-center px-2.5 transition-colors cursor-pointer ${
+            className={`flex items-center justify-center px-2.5 transition-colors cursor-pointer md:hidden ${
               isHelpOpen
                 ? 'bg-app-surface-muted text-app-text'
                 : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
@@ -965,6 +901,58 @@ export default function AtlasLinkPage() {
             <HelpCircle size={14} aria-hidden="true" />
           </button>
         </div>
+      </div>
+
+      {/* 2b. Desktop Top-Right Session Actions Pill */}
+      <div className="pointer-events-auto hidden md:flex md:absolute md:right-3 md:top-3 md:z-[1000] h-9 items-stretch divide-x divide-app-border/15 overflow-hidden rounded-sm border border-app-border/25 bg-app-surface/95 text-xs text-app-text shadow-sm backdrop-blur-md">
+        {mode === 'endless' && (
+          <button
+            type="button"
+            onClick={() => void loadSession('endless', difficulty, true)}
+            disabled={loading || submitting}
+            aria-label="New endless round"
+            title="New endless round"
+            className="flex items-center gap-1.5 px-2.5 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            <span className="hidden lg:inline">New</span>
+          </button>
+        )}
+        {!isGameOver && !loading && (
+          <button
+            type="button"
+            onClick={() => void handleGiveUp()}
+            disabled={submitting}
+            className="px-2.5 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            Give up
+          </button>
+        )}
+        {isGameOver && (
+          <button
+            type="button"
+            onClick={() => setIsResultDismissed(false)}
+            className="flex items-center gap-1.5 bg-[#2a5942]/15 px-3 text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92] transition-colors hover:bg-[#2a5942]/20 cursor-pointer whitespace-nowrap"
+          >
+            <Trophy size={12} aria-hidden="true" />
+            <span>Result</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => (isHelpOpen ? closeHelp() : setIsHelpOpen(true))}
+          aria-label="How Atlas Link works"
+          aria-expanded={isHelpOpen}
+          title="How to play"
+          className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            isHelpOpen
+              ? 'bg-app-surface-muted text-app-text'
+              : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
+          }`}
+        >
+          <HelpCircle size={14} aria-hidden="true" />
+          <span className="hidden lg:inline">How to play</span>
+        </button>
       </div>
 
       {/* How-to-Play Modal with Animated Walkthrough */}
@@ -1006,8 +994,6 @@ export default function AtlasLinkPage() {
                 </button>
               </div>
 
-              <AtlasLinkWalkthroughDemo compact />
-
               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
                 <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
                   <div className="space-y-2">
@@ -1048,7 +1034,7 @@ export default function AtlasLinkPage() {
                     <p className="text-xs leading-relaxed text-app-text-secondary">
                       <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; combined intersection.{' '}
                       <strong className="text-[#7a5320] dark:text-[#f2c88a]">Mid</strong>: no filler, single-clue blue.{' '}
-                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: no auto-highlights; use <strong>Mark</strong> mode (or right-click) to paint your own notes.
+                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: no auto-highlights; toggle <strong>Mark</strong> (stripes the map) or right-click to paint your own 4-color notes.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1056,6 +1042,8 @@ export default function AtlasLinkPage() {
                   </span>
                 </div>
               </div>
+
+              <AtlasLinkWalkthroughDemo compact />
 
               <div className="flex flex-col items-center justify-between gap-4 border-t border-app-border/15 pt-4 sm:flex-row">
                 <p className="text-center font-mono text-xs text-app-text-muted sm:text-left">
@@ -1201,7 +1189,13 @@ export default function AtlasLinkPage() {
         onPointerDown={(e) => e.stopPropagation()}
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[1120] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:absolute md:bottom-4 md:z-[1050] md:pb-0"
       >
-        <div className="pointer-events-auto relative w-full max-w-[460px] rounded-sm border border-app-border/25 bg-app-surface/95 shadow-lg backdrop-blur-md">
+        <div
+          className={`pointer-events-auto relative w-full max-w-[520px] rounded-sm border bg-app-surface/95 shadow-lg backdrop-blur-md transition-colors ${
+            isHard && !isGameOver && isMarkMode
+              ? 'border-[#2a5942]/60 ring-1 ring-[#2a5942]/25 dark:border-[#6ebd92]/60 dark:ring-[#6ebd92]/25'
+              : 'border-app-border/25'
+          }`}
+        >
           {/* History Popover (dropup, closed by default) */}
           {isHistoryOpen && records.length > 0 && (
             <div
@@ -1288,7 +1282,7 @@ export default function AtlasLinkPage() {
               className="flex items-center justify-between gap-2 border-b border-app-border/15 px-3 py-1.5 text-xs"
             >
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium text-app-text-muted">Mark:</span>
+                <span className="text-[11px] font-medium text-app-text-muted">Paint:</span>
                 <div className="flex items-center gap-1.5">
                   {HARD_NOTE_COLORS.map((opt) => {
                     const isSelected = activeNoteColor === opt.color;
@@ -1392,7 +1386,73 @@ export default function AtlasLinkPage() {
           {/* Search Input or Compact Game Over Row */}
           {!isGameOver ? (
             <form onSubmit={handleSearchSubmit} className="flex items-stretch">
-              <div className="relative flex-1">
+              {/* Map Tool Toggle: Highlight (Easy/Mid) or Mark (Hard) */}
+              {!isHard ? (
+                <button
+                  type="button"
+                  onClick={toggleMatchingHighlight}
+                  aria-pressed={showMatchingHighlight}
+                  aria-label={
+                    showMatchingHighlight
+                      ? 'Hide blue matching countries'
+                      : 'Show blue matching countries'
+                  }
+                  title={
+                    showMatchingHighlight
+                      ? difficulty === 'easy'
+                        ? 'Combined intersection of all clues highlighted in blue (click to turn off)'
+                        : 'Latest (or clicked) clue highlighted in blue (click to turn off)'
+                      : 'Turn on blue highlight'
+                  }
+                  className={`flex h-10 shrink-0 items-center gap-1.5 border-r border-app-border/15 px-3 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    showMatchingHighlight
+                      ? 'bg-[#355c7d]/15 text-[#284966] hover:bg-[#355c7d]/25 dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
+                      : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full transition-colors ${
+                      showMatchingHighlight
+                        ? 'bg-[#355c7d] dark:bg-[#86b6de]'
+                        : 'border border-app-text-muted/60 bg-transparent'
+                    }`}
+                  />
+                  <span className="hidden sm:inline">Highlight</span>
+                  {showMatchingHighlight && activeBlueCountries.length > 0 && (
+                    <span className="font-mono text-[10px] font-semibold">
+                      {activeBlueCountries.length}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsMarkMode((prev) => !prev)}
+                  aria-pressed={isMarkMode}
+                  aria-label={isMarkMode ? 'Exit map notes mode' : 'Mark countries on map'}
+                  title={
+                    isMarkMode
+                      ? 'Exit manual note mode (left-click submits guesses again)'
+                      : 'Paint countries with pencil notes (right-click anytime in Hard mode)'
+                  }
+                  className={`flex h-10 shrink-0 items-center gap-1.5 border-r border-app-border/15 px-3 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    isMarkMode
+                      ? 'bg-[#2a5942]/15 text-[#1f4d36] hover:bg-[#2a5942]/25 dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                      : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+                  }`}
+                >
+                  <Pencil size={13} aria-hidden="true" />
+                  <span className="hidden sm:inline">Mark</span>
+                  {manualCount > 0 && (
+                    <span className="font-mono text-[10px] font-semibold">
+                      {manualCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <div className="relative flex-1 min-w-0">
                 <Search
                   size={14}
                   aria-hidden="true"
@@ -1413,7 +1473,9 @@ export default function AtlasLinkPage() {
                   placeholder={
                     loading
                       ? 'Loading…'
-                      : 'Click any country or search…'
+                      : isHard && isMarkMode
+                        ? 'Paint mode · or search to guess…'
+                        : 'Click any country or search…'
                   }
                   aria-label="Search country to check"
                   autoComplete="off"
@@ -1423,7 +1485,7 @@ export default function AtlasLinkPage() {
               <button
                 type="submit"
                 disabled={loading || submitting || !searchQuery.trim()}
-                className="flex h-10 items-center gap-1 border-l border-app-border/15 bg-[#2a5942] px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#224836] disabled:bg-transparent disabled:text-app-text-muted cursor-pointer"
+                className="flex h-10 shrink-0 items-center gap-1 border-l border-app-border/15 bg-[#2a5942] px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#224836] disabled:bg-transparent disabled:text-app-text-muted cursor-pointer"
               >
                 {submitting ? <Loader2 size={13} className="animate-spin" /> : 'Guess'}
               </button>

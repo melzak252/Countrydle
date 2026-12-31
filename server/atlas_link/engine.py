@@ -87,6 +87,84 @@ EXCLUDED_COUNTRY_FEATURES: set[tuple[str, str]] = {
     ("Italy", "subregion:Western Europe"),
 }
 
+EXCLUDED_RIVERS: frozenset[str] = frozenset(
+    {
+        "Colorado",
+        "San Juan",
+        "Negro",
+        "Congo",
+        "Blue Nile",
+        "White Nile",
+    }
+)
+
+CURATED_MAJOR_RIVERS: dict[str, tuple[str, ...]] = {
+    "Danube": (
+        "Germany", "Austria", "Slovakia", "Hungary", "Croatia",
+        "Serbia", "Romania", "Bulgaria", "Moldova", "Ukraine",
+    ),
+    "Rhine": (
+        "Switzerland", "Liechtenstein", "Austria", "Germany", "France", "Netherlands",
+    ),
+    "Mekong": (
+        "China", "Myanmar", "Laos", "Thailand", "Cambodia", "Vietnam",
+    ),
+    "Zambezi": (
+        "Zambia", "Angola", "Namibia", "Botswana", "Zimbabwe", "Mozambique",
+    ),
+    "Nile": (
+        "Egypt", "Sudan", "South Sudan", "Uganda", "Ethiopia",
+    ),
+    "Niger": (
+        "Guinea", "Mali", "Niger", "Benin", "Nigeria",
+    ),
+    "Tisza": (
+        "Ukraine", "Romania", "Slovakia", "Hungary", "Serbia",
+    ),
+    "Drava": (
+        "Italy", "Austria", "Slovenia", "Croatia", "Hungary",
+    ),
+    "Sava": (
+        "Slovenia", "Croatia", "Bosnia and Herzegovina", "Serbia",
+    ),
+    "Senegal": (
+        "Guinea", "Mali", "Senegal", "Mauritania",
+    ),
+    "Limpopo": (
+        "South Africa", "Botswana", "Zimbabwe", "Mozambique",
+    ),
+    "Amazon": (
+        "Brazil", "Peru", "Colombia",
+    ),
+    "Dnieper": (
+        "Russia", "Belarus", "Ukraine",
+    ),
+    "Brahmaputra": (
+        "China", "India", "Bangladesh",
+    ),
+    "Indus": (
+        "China", "India", "Pakistan",
+    ),
+    "Tigris": (
+        "Turkey", "Syria", "Iraq",
+    ),
+    "Euphrates": (
+        "Turkey", "Syria", "Iraq",
+    ),
+    "Oder": (
+        "Czech Republic", "Poland", "Germany",
+    ),
+    "Paraná": (
+        "Brazil", "Paraguay", "Argentina",
+    ),
+    "Uruguay": (
+        "Brazil", "Argentina", "Uruguay",
+    ),
+    "Orange": (
+        "Lesotho", "South Africa", "Namibia",
+    ),
+}
+
 FAMOUS_ORGS: dict[str, str] = {
     "EU": "EU",
     "NATO": "NATO",
@@ -731,6 +809,8 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
         ):
             if cid in eligible_set and val:
                 val = val.strip()
+                if val in EXCLUDED_RIVERS or val in CURATED_MAJOR_RIVERS:
+                    continue
                 add_feat(
                     f"river:{val}",
                     "water",
@@ -740,6 +820,20 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
                     f"{val} River",
                     cid,
                 )
+
+        for river_name, members in CURATED_MAJOR_RIVERS.items():
+            for raw_name in members:
+                cid = name_to_id.get(normalize_country_key(raw_name))
+                if cid is not None and cid in eligible_set:
+                    add_feat(
+                        f"river:{river_name}",
+                        "water",
+                        1,
+                        "core",
+                        f"River: {river_name}",
+                        f"{river_name} River",
+                        cid,
+                    )
 
         for cid, val in conn.execute(
             "SELECT country_id, union_name FROM country_historical_unions"

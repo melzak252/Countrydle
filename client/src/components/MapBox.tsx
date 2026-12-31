@@ -652,7 +652,7 @@ export function ControlledMapBox({
   const graticuleLines = isWorldMap ? WORLD_GRATICULE_LINES : GRATICULE_LINES;
   const equatorCoords = isWorldMap ? WORLD_EQUATOR_COORDINATES : EQUATOR_COORDINATES;
   const primeMeridianLines = isWorldMap ? WORLD_PRIME_MERIDIAN_LINES : PRIME_MERIDIAN_LINES;
-  const { entityMarkings, autoEntityMarkings, showAutoMarkings = true, isGameOver } = interaction;
+  const { entityMarkings, autoEntityMarkings, showAutoMarkings = true, isGameOver, isMarkMode = false } = interaction;
   const eligibleNames = useMemo(() => new Set(eligibleCountries
     .filter(country => isCountryAvailable(country.name, countryMode))
     .map(country => countryNameKey(country.name))), [eligibleCountries, countryMode]);
@@ -692,6 +692,7 @@ export function ControlledMapBox({
     showAuto: boolean,
     darkMode: boolean,
     useBasemap: boolean,
+    markMode = false,
   ): PolylineOptions => {
     const base = getCountryFeatureStyle(feature, eligible, manual, revealed, auto, showAuto);
     if (!useBasemap) return { ...base, smoothFactor: perf.leafletSmoothFactor };
@@ -702,13 +703,21 @@ export function ControlledMapBox({
     const upperKey = typeof rawName === 'string' ? rawName.toUpperCase() : '';
     const hasManual = isAvailable && Boolean(manual[upperKey]);
     const hasAuto = isAvailable && showAuto && Boolean(auto?.[normKey] ?? auto?.[upperKey]);
+    const isUnmarkedInMarkMode = markMode && isAvailable && !hasManual && !hasAuto && !isCorrect;
+    const adapted = adaptCountryStyleForBasemap(base, {
+      isDark: darkMode,
+      isAvailable,
+      isCorrect,
+      isMarked: hasManual || hasAuto,
+    });
     return {
-      ...adaptCountryStyleForBasemap(base, {
-        isDark: darkMode,
-        isAvailable,
-        isCorrect,
-        isMarked: hasManual || hasAuto,
-      }),
+      ...adapted,
+      ...(isUnmarkedInMarkMode
+        ? {
+            dashArray: '4 3',
+            opacity: Math.max(typeof adapted.opacity === 'number' ? adapted.opacity : 0.85, 0.92),
+          }
+        : { dashArray: undefined }),
       smoothFactor: perf.leafletSmoothFactor,
     };
   }, [perf.leafletSmoothFactor]);
@@ -723,6 +732,7 @@ export function ControlledMapBox({
       current.current.interaction.showAutoMarkings !== false,
       current.current.isDark,
       true,
+      Boolean(current.current.interaction.isMarkMode),
     )
   ), [computeStyle]);
 
@@ -819,6 +829,7 @@ export function ControlledMapBox({
         showAutoMarkings,
         isDark,
         true,
+        isMarkMode,
       );
       const rawName = feature.properties?.SOVEREIGNT;
       const normKey = typeof rawName === 'string' ? countryNameKey(rawName) : '';
@@ -900,7 +911,7 @@ export function ControlledMapBox({
     };
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, eligibleNames, isDark, isWorldMap, computeStyle]);
+  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, eligibleNames, isDark, isWorldMap, isMarkMode, computeStyle]);
   const onEachFeature = (feature: Feature, layer: L.Layer) => {
     const countryName = feature.properties?.SOVEREIGNT;
     
