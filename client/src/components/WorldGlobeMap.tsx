@@ -69,6 +69,7 @@ interface FeaturePaintState {
   strokeOpacity: number;
   isMarked: boolean;
   isAvailable: boolean;
+  isCorrect: boolean;
 }
 
 function createMarkStripeImage(isDark: boolean): { width: number; height: number; data: Uint8Array } {
@@ -122,7 +123,8 @@ function paintStatesEqual(a: FeaturePaintState, b: FeaturePaintState): boolean {
     Math.abs(a.strokeWidth - b.strokeWidth) < 0.01 &&
     Math.abs(a.strokeOpacity - b.strokeOpacity) < 0.002 &&
     a.isMarked === b.isMarked &&
-    a.isAvailable === b.isAvailable
+    a.isAvailable === b.isAvailable &&
+    a.isCorrect === b.isCorrect
   );
 }
 
@@ -223,6 +225,7 @@ function toFeaturePaintState(
     strokeOpacity: typeof style.opacity === 'number' ? style.opacity : 0.85,
     isMarked: hasManual || hasAuto || isCorrect,
     isAvailable,
+    isCorrect,
   };
 }
 
@@ -550,6 +553,7 @@ export default function WorldGlobeMap({
             strokeOpacity: startStrokeOp + (entry.to.strokeOpacity - startStrokeOp) * eased,
             isMarked: true,
             isAvailable: entry.to.isAvailable,
+            isCorrect: entry.to.isCorrect,
           };
         } else {
           frameState = {
@@ -560,6 +564,7 @@ export default function WorldGlobeMap({
             strokeOpacity: entry.from.strokeOpacity + (entry.to.strokeOpacity - entry.from.strokeOpacity) * eased,
             isMarked: true,
             isAvailable: entry.to.isAvailable,
+            isCorrect: entry.to.isCorrect,
           };
         }
 
@@ -671,7 +676,26 @@ export default function WorldGlobeMap({
           source: 'countries',
           paint: {
             'fill-color': ['coalesce', ['feature-state', 'fillColor'], '#d9c9a5'],
-            'fill-opacity': ['coalesce', ['feature-state', 'fillOpacity'], 0.18],
+            'fill-opacity': [
+              'case',
+              ['boolean', ['feature-state', 'isCorrect'], false],
+              0,
+              ['coalesce', ['feature-state', 'fillOpacity'], 0.18],
+            ],
+          },
+        },
+        {
+          id: 'countries-correct-fill',
+          type: 'fill',
+          source: 'countries',
+          paint: {
+            'fill-color': ['coalesce', ['feature-state', 'fillColor'], MAP_THEME.countries.correct.fillColor],
+            'fill-opacity': [
+              'case',
+              ['boolean', ['feature-state', 'isCorrect'], false],
+              ['coalesce', ['feature-state', 'fillOpacity'], 0.78],
+              0,
+            ],
           },
         },
         ...(perf.isTouch
@@ -707,7 +731,11 @@ export default function WorldGlobeMap({
             'line-width': ['coalesce', ['feature-state', 'strokeWidth'], 1.5],
             'line-opacity': [
               'case',
-              ['boolean', ['feature-state', 'isMarked'], false],
+              [
+                'all',
+                ['boolean', ['feature-state', 'isMarked'], false],
+                ['!', ['boolean', ['feature-state', 'isCorrect'], false]],
+              ],
               ['coalesce', ['feature-state', 'strokeOpacity'], 0.95],
               0,
             ],
@@ -728,6 +756,22 @@ export default function WorldGlobeMap({
                 },
               },
             ]),
+        {
+          id: 'countries-correct-line',
+          type: 'line',
+          source: 'countries',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': ['coalesce', ['feature-state', 'strokeColor'], MAP_THEME.countries.correct.color],
+            'line-width': ['coalesce', ['feature-state', 'strokeWidth'], 2.2],
+            'line-opacity': [
+              'case',
+              ['boolean', ['feature-state', 'isCorrect'], false],
+              ['coalesce', ['feature-state', 'strokeOpacity'], 1],
+              0,
+            ],
+          },
+        },
         {
           id: 'reference-lines',
           type: 'line',

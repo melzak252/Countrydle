@@ -816,6 +816,8 @@ export function ControlledMapBox({
       done: boolean;
     }> = [];
 
+    let correctLayer: FeatureLayer | null = null;
+
     geoLayer.eachLayer((item) => {
       const layer = item as FeatureLayer;
       const feature = layer.feature;
@@ -852,9 +854,13 @@ export function ControlledMapBox({
         layer.setStyle(newStyle);
       }
       if (isCorrectCountryFeature(feature, revealedName)) {
-        layer.bringToFront();
+        correctLayer = layer;
       }
     });
+
+    if (correctLayer) {
+      (correctLayer as FeatureLayer).bringToFront();
+    }
 
     prevAutoMarkingsRef.current = { ...(autoEntityMarkings || {}) };
     prevShowAutoRef.current = showAutoMarkings;

@@ -939,10 +939,14 @@ export default function AtlasLinkPage() {
               type="button"
               onClick={() => void handleGiveUp()}
               disabled={submitting}
-              className="flex items-center gap-1 bg-[#a84436]/10 px-2.5 text-[11px] font-medium text-[#9c3226] transition-colors hover:bg-[#a84436]/20 dark:bg-[#ea8a7c]/15 dark:text-[#f2a69b] dark:hover:bg-[#ea8a7c]/25 disabled:opacity-50 cursor-pointer whitespace-nowrap md:hidden"
+              aria-label="Give up"
+              title="Give up"
+              className={`flex items-center gap-1 bg-[#a84436]/10 text-[11px] font-medium text-[#9c3226] transition-colors hover:bg-[#a84436]/20 dark:bg-[#ea8a7c]/15 dark:text-[#f2a69b] dark:hover:bg-[#ea8a7c]/25 disabled:opacity-50 cursor-pointer whitespace-nowrap md:hidden ${
+                mode === 'endless' ? 'px-2' : 'px-2.5'
+              }`}
             >
               <Flag size={12} aria-hidden="true" />
-              <span>Give up</span>
+              <span className={mode === 'endless' ? 'hidden sm:inline' : undefined}>Give up</span>
             </button>
           )}
           {mode === 'endless' && (
@@ -1132,8 +1136,8 @@ export default function AtlasLinkPage() {
               </div>
 
               {helpTab === 'basics' ? (
-                <>
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                <div className="flex flex-col gap-4">
+                  <div className="order-2 grid grid-cols-1 gap-3.5 md:order-1 md:grid-cols-3">
                     <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
@@ -1188,11 +1192,13 @@ export default function AtlasLinkPage() {
                     </div>
                   </div>
 
-                  <AtlasLinkWalkthroughDemo compact />
-                </>
+                  <div className="order-1 md:order-2">
+                    <AtlasLinkWalkthroughDemo compact />
+                  </div>
+                </div>
               ) : helpTab === 'marking' ? (
-                <>
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                <div className="flex flex-col gap-4">
+                  <div className="order-2 grid grid-cols-1 gap-3.5 md:order-1 md:grid-cols-3">
                     <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
@@ -1227,10 +1233,10 @@ export default function AtlasLinkPage() {
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
                           <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
-                          <span>3. Right-click shortcut</span>
+                          <span>3. Quick shortcut</span>
                         </div>
                         <p className="text-xs leading-relaxed text-app-text-secondary">
-                          On desktop, right-click any country to toggle your active note tool immediately—even while Mark mode is off.
+                          Tap <strong>Mark</strong> on mobile, or right-click any country on desktop to toggle your active note tool immediately—even while Mark mode is off.
                         </p>
                       </div>
                       <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1239,11 +1245,13 @@ export default function AtlasLinkPage() {
                     </div>
                   </div>
 
-                  <AtlasLinkHardWalkthroughDemo key="marking-demo" variant="marking" compact />
-                </>
+                  <div className="order-1 md:order-2">
+                    <AtlasLinkHardWalkthroughDemo key="marking-demo" variant="marking" compact />
+                  </div>
+                </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                <div className="flex flex-col gap-4">
+                  <div className="order-2 grid grid-cols-1 gap-3.5 md:order-1 md:grid-cols-3">
                     <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
@@ -1290,8 +1298,10 @@ export default function AtlasLinkPage() {
                     </div>
                   </div>
 
-                  <AtlasLinkHardWalkthroughDemo key="hard-demo" variant="hard" compact />
-                </>
+                  <div className="order-1 md:order-2">
+                    <AtlasLinkHardWalkthroughDemo key="hard-demo" variant="hard" compact />
+                  </div>
+                </div>
               )}
 
               <div className="flex flex-col items-center justify-between gap-4 border-t border-app-border/15 pt-4 sm:flex-row">
@@ -1635,18 +1645,18 @@ export default function AtlasLinkPage() {
                     className="mt-0.5 h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
                   />
                 )}
-                <div className="min-w-0 flex-1 leading-snug text-app-text-secondary">
+                <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug text-app-text-secondary">
                   <span className="font-semibold text-app-text">
                     {latestRecord.country_name}
                   </span>
-                  <span className="mx-1.5 text-app-text-muted">→</span>
+                  <span className="text-app-text-muted">→</span>
                   <span>
                     {latestRecord.correct
                       ? `Found in ${latestRecord.click_number}/${maxClicks}!`
                       : latestRecord.clue?.label}
                   </span>
                   {!latestRecord.correct && latestRecord.clue?.shared_count != null && (
-                    <span className="ml-1.5 hidden shrink-0 font-mono text-[10px] text-app-text-muted sm:inline">
+                    <span className="hidden shrink-0 font-mono text-[10px] text-app-text-muted sm:inline">
                       ({latestRecord.clue.shared_count})
                     </span>
                   )}
@@ -1656,7 +1666,7 @@ export default function AtlasLinkPage() {
                       <span
                         title={`Highlighted countries: ${latestRecord.candidates_before} → ${latestRecord.candidates_after}`}
                         aria-label={`Highlighted countries changed from ${latestRecord.candidates_before} to ${latestRecord.candidates_after}`}
-                        className={`ml-1.5 inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                           latestRecord.correct
                             ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
                             : 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
@@ -1785,8 +1795,8 @@ export default function AtlasLinkPage() {
                     loading
                       ? 'Loading…'
                       : isMarkMode
-                        ? 'Paint mode · or search to guess…'
-                        : 'Click any country or search…'
+                        ? 'Tap to paint or search…'
+                        : 'Tap map or search…'
                   }
                   aria-label="Search country to check"
                   autoComplete="off"

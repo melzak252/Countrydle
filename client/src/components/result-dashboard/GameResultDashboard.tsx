@@ -503,8 +503,8 @@ export default function GameResultDashboard(props: GameResultDashboardProps) {
             }`}
           >
             {statMetrics.map((metric) => (
-              <div key={metric.label} className="px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
-                <dt className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-app-text-muted truncate">
+              <div key={metric.label} className="px-2.5 py-3 sm:px-5 sm:py-3.5 min-w-0">
+                <dt className="font-mono text-[9.5px] sm:text-[11px] uppercase tracking-[0.06em] sm:tracking-[0.12em] text-app-text-muted truncate">
                   {metric.label}
                 </dt>
                 <dd
