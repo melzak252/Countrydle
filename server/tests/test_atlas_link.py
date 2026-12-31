@@ -52,6 +52,16 @@ def test_kb_guardrails_and_min_size():
     assert "geo:island" in index.features
     assert "geo:landlocked" in index.features
 
+    # Duplicate/noisy subregions are excluded; clean canonical counterparts remain
+    assert "subregion:Mediterranean" not in index.features
+    assert "subregion:Transcaucasia" not in index.features
+    assert "subregion:GCC" not in index.features
+    assert "subregion:Southern Asia" not in index.features
+    assert "water:Mediterranean Sea" in index.features
+    assert "subregion:Caucasus" in index.features
+    assert "subregion:South Asia" in index.features
+    assert "org:GCC" in index.features
+
     # Known noisy facts are excluded
     for cname, fkey in EXCLUDED_COUNTRY_FEATURES:
         cid = index.resolve_country_id(cname)
@@ -303,7 +313,9 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     )
     assert clue_med_1.tier != "border"
     assert clue_med_1.tier_rank in (1, 2)
-    assert clue_med_1.shared_count is not None and clue_med_1.shared_count >= 40
+    assert "Hemisphere" not in clue_med_1.label
+    assert clue_med_1.label != "Government: Republic"
+    assert clue_med_1.label != "Drives on the right"
 
     # Deterministic replay: same seed + click_number yields identical clue
     clue_med_1_repeat, *_ = _pick_clue_for_click(
@@ -320,17 +332,22 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     )
     assert clue_med_1_repeat == clue_med_1
 
-    # Hard produces the exact same clue as Medium, but omits matching_countries and candidate_countries
+    # Easy returns combined candidate_countries; Medium returns matching_countries only (no combined intersection);
+    # Hard omits both.
+    _rec_easy, *_ , cand_easy = evaluate_turn(
+        index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="easy"
+    )
     rec_med, *_ , cand_med = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="medium"
     )
     rec_hard, *_ , cand_hard = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="hard"
     )
+    assert cand_easy
     assert rec_med.clue is not None and rec_hard.clue is not None
     assert rec_hard.clue.label == rec_med.clue.label
     assert rec_med.clue.matching_countries
-    assert cand_med
+    assert cand_med == []
     assert rec_hard.clue.matching_countries == []
     assert cand_hard == []
 
@@ -369,7 +386,7 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert target is not None and wrong1 is not None
 
     rec1, cats1, over1, won1, pts1, _, cand1 = evaluate_turn(
-        index, target, [], "Brazil", max_clicks=MAX_CLICKS
+        index, target, [], "Brazil", max_clicks=MAX_CLICKS, difficulty="easy"
     )
     assert rec1.click_number == 1
     assert rec1.correct is False

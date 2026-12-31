@@ -436,10 +436,10 @@ export default function AtlasLinkWalkthroughDemo({
                 <span className="flex items-center border-l border-app-border/20 px-2 text-app-text-secondary">Endless</span>
               </div>
               <div className="flex items-stretch">
-                <span className="flex items-center px-1.5 text-app-text-muted">Easy</span>
-                <span className="flex items-center border-l border-app-border/20 bg-[#9a6b2f]/15 px-1.5 font-semibold text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]">
-                  Mid
+                <span className="flex items-center bg-[#2a5942]/15 px-1.5 font-semibold text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]">
+                  Easy
                 </span>
+                <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Mid</span>
                 <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Hard</span>
               </div>
               <div className="flex items-center px-2 font-mono font-semibold">

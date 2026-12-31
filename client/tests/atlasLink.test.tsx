@@ -105,7 +105,7 @@ mock.module('../src/services/api', () => ({
               ? { ...slot, clues: ['Borders France'], rarity: 'border' }
               : slot,
           ),
-          candidate_countries: ['Spain', 'Italy'],
+          candidate_countries: [],
           target_country: null,
         };
       }

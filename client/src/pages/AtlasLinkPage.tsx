@@ -100,21 +100,21 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
     id: 'easy',
     label: 'Easy',
     shortLabel: 'E',
-    title: 'Easy: sharpest clues from click 1 + blue highlights',
+    title: 'Easy: sharpest clues from click 1 + combined blue intersection',
     activeClass: 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]',
   },
   {
     id: 'medium',
     label: 'Mid',
     shortLabel: 'M',
-    title: 'Medium: broader clues early, sharper each click + blue highlights',
+    title: 'Medium: progressive clues (no filler) + blue highlight for latest clue only',
     activeClass: 'bg-[#9a6b2f]/15 text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]',
   },
   {
     id: 'hard',
     label: 'Hard',
     shortLabel: 'H',
-    title: 'Hard: progressive clues with no blue map highlights',
+    title: 'Hard: progressive clues (no filler) + no blue map highlights',
     activeClass: 'bg-[#a84436]/15 text-[#8c3226] dark:bg-[#ea8a7c]/20 dark:text-[#f2a69b]',
   },
 ];
@@ -593,24 +593,38 @@ export default function AtlasLinkPage() {
     return map;
   }, [records]);
 
-  const activeOrangeCountries = useMemo(() => {
+  const isHard = difficulty === 'hard';
+
+  const latestNonDryMatches = useMemo(() => {
+    for (let i = records.length - 1; i >= 0; i -= 1) {
+      const rec = records[i];
+      if (rec.correct || !rec.clue || rec.clue.is_dry_fallback) continue;
+      if (Array.isArray(rec.clue.matching_countries) && rec.clue.matching_countries.length > 0) {
+        return rec.clue.matching_countries;
+      }
+    }
+    return [];
+  }, [records]);
+
+  const activeBlueCountries = useMemo(() => {
+    if (isHard) return [];
     const source =
       pinnedClueKey && clueMatchesByKey.has(pinnedClueKey)
         ? clueMatchesByKey.get(pinnedClueKey)!.countries
-        : candidateCountries;
+        : difficulty === 'easy'
+          ? candidateCountries
+          : latestNonDryMatches;
     return source.filter((name) => !guessedNormalized.has(normalizeLookup(name)));
-  }, [candidateCountries, clueMatchesByKey, guessedNormalized, pinnedClueKey]);
-
-  const isHard = difficulty === 'hard';
+  }, [candidateCountries, clueMatchesByKey, difficulty, guessedNormalized, isHard, latestNonDryMatches, pinnedClueKey]);
 
   const autoEntityMarkings = useMemo(() => {
     if (isHard) return {};
     const markings: Record<string, MapMarkerColor> = {};
-    for (const name of activeOrangeCountries) {
+    for (const name of activeBlueCountries) {
       markings[normalizeAutoKey(name)] = 'blue';
     }
     return markings;
-  }, [activeOrangeCountries, isHard]);
+  }, [activeBlueCountries, isHard]);
 
   const mapInteraction = useMemo(
     () => ({
@@ -785,8 +799,10 @@ export default function AtlasLinkPage() {
               }
               title={
                 showMatchingHighlight
-                  ? 'Possible countries highlighted in blue (click to turn off)'
-                  : 'Turn on blue highlight for possible countries'
+                  ? difficulty === 'easy'
+                    ? 'Combined intersection of all clues highlighted in blue (click to turn off)'
+                    : 'Latest (or clicked) clue highlighted in blue (click to turn off)'
+                  : 'Turn on blue highlight'
               }
               className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 showMatchingHighlight
@@ -803,9 +819,9 @@ export default function AtlasLinkPage() {
                 }`}
               />
               <span className="hidden sm:inline">Highlight</span>
-              {showMatchingHighlight && activeOrangeCountries.length > 0 && (
+              {showMatchingHighlight && activeBlueCountries.length > 0 && (
                 <span className="font-mono text-[10px] font-semibold">
-                  {activeOrangeCountries.length}
+                  {activeBlueCountries.length}
                 </span>
               )}
             </button>
@@ -926,11 +942,11 @@ export default function AtlasLinkPage() {
                       <span>2. Blue vs. Yellow</span>
                     </div>
                     <p className="text-xs leading-relaxed text-app-text-secondary">
-                      Yellow marks countries you already clicked. Blue highlights remaining possibilities. Click any clue pill to inspect just that trait.
+                      Yellow marks countries you already clicked. Blue highlights matching countries — intersected on <strong>Easy</strong>, latest/clicked clue on <strong>Mid</strong>.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                    Toggle blue shading in top bar
+                    Click any clue pill to inspect it
                   </span>
                 </div>
 
@@ -941,9 +957,9 @@ export default function AtlasLinkPage() {
                       <span>3. Three difficulties</span>
                     </div>
                     <p className="text-xs leading-relaxed text-app-text-secondary">
-                      <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong> gives the sharpest clues &amp; borders immediately.{' '}
-                      <strong className="text-[#7a5320] dark:text-[#f2c88a]">Medium</strong> narrows gradually.{' '}
-                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong> disables blue highlights.
+                      <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; combined intersection.{' '}
+                      <strong className="text-[#7a5320] dark:text-[#f2c88a]">Mid</strong>: no filler, single-clue blue.{' '}
+                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: no filler, no blue highlights.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">

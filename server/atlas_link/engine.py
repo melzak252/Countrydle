@@ -58,7 +58,27 @@ SUBREGION_CANON: dict[str, str] = {
     "Middle Africa": "Central Africa",
     "South-Eastern Asia": "Southeast Asia",
     "Southeastern Asia": "Southeast Asia",
+    "Southern Asia": "South Asia",
 }
+
+EXCLUDED_SUBREGIONS: frozenset[str] = frozenset(
+    {
+        "Mediterranean",
+        "Transcaucasia",
+        "GCC",
+    }
+)
+
+PROGRESSIVE_EXCLUDED_FEATURES: frozenset[str] = frozenset(
+    {
+        "hemi:Northern",
+        "hemi:Eastern",
+        "hemi:Southern",
+        "hemi:Western",
+        "gov:Republic",
+        "drive:right",
+    }
+)
 
 EXCLUDED_COUNTRY_FEATURES: set[tuple[str, str]] = {
     ("Qatar", "org:OPEC"),
@@ -373,6 +393,8 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
         ):
             if cid in eligible_set and val:
                 cval = SUBREGION_CANON.get(val.strip(), val.strip())
+                if cval in EXCLUDED_SUBREGIONS:
+                    continue
                 add_feat(
                     f"subregion:{cval}",
                     "region",
@@ -389,6 +411,8 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
             sval = (row["subregion"] or "").strip()
             if sval:
                 cval = SUBREGION_CANON.get(sval, sval)
+                if cval in EXCLUDED_SUBREGIONS:
+                    continue
                 add_feat(
                     f"subregion:{cval}",
                     "region",
@@ -774,6 +798,8 @@ def _pick_clue_for_click(
         )
 
     shared = (index.country_features[guess_id] & index.country_features[target_id]) - used_feats
+    if progressive:
+        shared = shared - PROGRESSIVE_EXCLUDED_FEATURES
 
     def _build_feature_return(
         fk: str, feat: FeatureDef, is_flag: bool
@@ -848,7 +874,7 @@ def _pick_clue_for_click(
             if len(candidates) == 1:
                 chosen = candidates[0]
             else:
-                progress = min(1.0, max(0.0, (click_number - 1) / 4.0))
+                progress = min(1.0, max(0.0, (click_number - 1) / 3.5))
                 target_r = 0.85 * (1.0 - progress)
                 sigma = 0.36 - 0.18 * progress
                 n = len(candidates)
@@ -939,9 +965,11 @@ def _pick_clue_for_click(
                 return _build_feature_return(fk, feat, tier_rank == 3)
 
     # Tier 4: Dry-click fallback (no new narrowing link)
+    overlap_pool = index.country_features[guess_id] & index.country_features[target_id]
+    if progressive:
+        overlap_pool = overlap_pool - PROGRESSIVE_EXCLUDED_FEATURES
     has_any_core_or_simple_overlap = target_id in index.borders[guess_id] or any(
-        index.features[fk].tier_rank in (1, 2)
-        for fk in (index.country_features[guess_id] & index.country_features[target_id])
+        index.features[fk].tier_rank in (1, 2) for fk in overlap_pool
     )
     if not has_any_core_or_simple_overlap:
         label = "Nothing in common (except obvious ones like the UN)"
@@ -1184,13 +1212,9 @@ def evaluate_turn(
         _apply_clue_to_slots(slots, clue, short_label)
 
     candidate_countries = (
-        []
-        if difficulty == "hard"
-        else (
-            sorted(index.countries[cid].name for cid in new_rem)
-            if len(new_clue_pool) < len(index.eligible_ids)
-            else []
-        )
+        sorted(index.countries[cid].name for cid in new_rem)
+        if difficulty == "easy" and len(new_clue_pool) < len(index.eligible_ids)
+        else []
     )
 
     record = AtlasLinkGuessRecord(
