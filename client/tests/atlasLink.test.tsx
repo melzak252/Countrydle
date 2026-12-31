@@ -229,7 +229,7 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('Borders France!');
       expect(container.textContent).toContain('New');
       expect(lastMapInteraction?.showAutoMarkings).toBe(true);
-      expect(lastMapInteraction?.entityMarkings?.FRANCE).toBe('orange');
+      expect(lastMapInteraction?.entityMarkings?.FRANCE).toBe('yellow');
       expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBe('blue');
       expect(lastMapInteraction?.autoEntityMarkings?.ITALY).toBe('blue');
 

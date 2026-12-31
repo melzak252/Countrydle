@@ -129,7 +129,7 @@ function SvgFallbackMap({
         viewBox={`0 0 ${WALKTHROUGH_MAP_WIDTH} ${WALKTHROUGH_MAP_HEIGHT}`}
         className="h-full w-full object-cover"
         role="img"
-        aria-label="Simplified world map showing clicked orange countries, blue candidate countries, and solved Italy"
+        aria-label="Simplified world map showing clicked yellow countries, blue candidate countries, and solved Italy"
       >
         {WALKTHROUGH_COUNTRIES.map((country) => {
           const isTargetWon = showSolved && country.isTarget;
@@ -151,14 +151,14 @@ function SvgFallbackMap({
 
           let fillClass = 'fill-[#efe9d8] dark:fill-[#25323e]';
           if (isTargetWon) fillClass = 'fill-[#2a5942] dark:fill-[#34d399]';
-          else if (isClicked) fillClass = 'fill-[#d96b43] dark:fill-[#e07a52]';
+          else if (isClicked) fillClass = 'fill-[#e7cf6f] dark:fill-[#d6b94c]';
           else if (isCandidate) fillClass = 'fill-[#7793a1] dark:fill-[#6f97ab]';
           else if (clickedFrance && !showSolved) fillClass = 'fill-[#d4d2c9] dark:fill-[#1b2630]';
 
           const strokeClass = isTargetWon
             ? 'stroke-[#163325] dark:stroke-[#ecfdf5]'
             : isClicked
-              ? 'stroke-[#9c3e20] dark:stroke-[#f5b093]'
+              ? 'stroke-[#66501f] dark:stroke-[#f3e199]'
               : 'stroke-[#8a7d65]/45 dark:stroke-[#3e5060]/70';
 
           return (
@@ -316,9 +316,9 @@ export default function AtlasLinkWalkthroughDemo({
 
   const entityMarkings = useMemo<Record<string, MapMarkerColor>>(() => {
     const map: Record<string, MapMarkerColor> = {};
-    if (clickedFrance) map.FRANCE = 'orange';
-    if (clickedGreece) map.GREECE = 'orange';
-    if (clickedAustria) map.AUSTRIA = 'orange';
+    if (clickedFrance) map.FRANCE = 'yellow';
+    if (clickedGreece) map.GREECE = 'yellow';
+    if (clickedAustria) map.AUSTRIA = 'yellow';
     return map;
   }, [clickedFrance, clickedGreece, clickedAustria]);
 
@@ -400,7 +400,7 @@ export default function AtlasLinkWalkthroughDemo({
     <figure
       ref={rootRef}
       data-testid="atlas-link-walkthrough-demo"
-      aria-label="Animated Atlas Link walkthrough showing orange clicked countries, blue candidate narrowing, and solving the target"
+      aria-label="Animated Atlas Link walkthrough showing yellow clicked countries, blue candidate narrowing, and solving the target"
       className={`mx-auto w-full min-w-0 overflow-hidden rounded-sm border border-app-border bg-app-surface shadow-[1px_3px_12px_rgba(85,75,57,0.1)] ${className}`}
     >
       <div
@@ -582,7 +582,7 @@ export default function AtlasLinkWalkthroughDemo({
               className="pointer-events-none absolute left-0 top-0 z-40"
             >
               {pointer.clicking && (
-                <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full border-2 border-[#d96b43] bg-[#d96b43]/25" />
+                <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full border-2 border-[#c9a838] bg-[#e7cf6f]/35" />
               )}
               <svg width="13" height="15" viewBox="0 0 13 15" fill="none" aria-hidden="true">
                 <path

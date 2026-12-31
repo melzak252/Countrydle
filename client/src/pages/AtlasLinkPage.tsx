@@ -134,7 +134,7 @@ function difficultyDisplayLabel(difficulty: AtlasLinkDifficulty): string {
 }
 
 function heatToMarkerColor(heat: AtlasLinkHeat): MapMarkerColor {
-  return heat === 'win' ? 'green' : 'orange';
+  return heat === 'win' ? 'green' : 'yellow';
 }
 
 function heatToEmoji(heat: AtlasLinkHeat): string {
@@ -923,10 +923,10 @@ export default function AtlasLinkPage() {
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
                       <Palette size={15} className="shrink-0" aria-hidden="true" />
-                      <span>2. Blue vs. Orange</span>
+                      <span>2. Blue vs. Yellow</span>
                     </div>
                     <p className="text-xs leading-relaxed text-app-text-secondary">
-                      Orange marks countries you already clicked. Blue highlights remaining possibilities. Click any clue pill to inspect just that trait.
+                      Yellow marks countries you already clicked. Blue highlights remaining possibilities. Click any clue pill to inspect just that trait.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">
