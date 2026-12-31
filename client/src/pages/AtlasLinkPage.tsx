@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
+  ArrowRight,
   ChevronDown,
   ChevronUp,
   Copy,
   HelpCircle,
   Loader2,
   Lock,
+  MousePointerClick,
+  Palette,
   RefreshCw,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Trophy,
   X,
 } from 'lucide-react';
+import AtlasLinkWalkthroughDemo from '../components/AtlasLinkWalkthroughDemo';
 import { ControlledMapBox } from '../components/MapBox';
 import { useDailyDate } from '../hooks/useDailyClock';
 import { normalizeAutoKey } from '../lib/mapMarkings';
+import { isPrerenderCapture } from '../lib/pageMetadata';
 import { atlasLinkService } from '../services/api';
 import type { MapMarkerColor } from '../stores/gameStore';
 import type {
@@ -80,6 +87,7 @@ function normalizeLookup(value: string): string {
 
 const HIGHLIGHT_STORAGE_KEY = 'atlas_link_highlight_matches';
 const DIFFICULTY_STORAGE_KEY = 'atlas_link_difficulty';
+const GUIDE_SEEN_KEY = 'atlas_link_guide_seen';
 
 const DIFFICULTY_OPTIONS: ReadonlyArray<{
   id: AtlasLinkDifficulty;
@@ -217,7 +225,14 @@ export default function AtlasLinkPage() {
   const [targetCountry, setTargetCountry] = useState<AtlasLinkTargetCountry | null>(null);
   const [isResultDismissed, setIsResultDismissed] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState<boolean>(() => {
+    if (isPrerenderCapture()) return false;
+    try {
+      return window.localStorage.getItem(GUIDE_SEEN_KEY) !== 'true';
+    } catch {
+      return false;
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -225,8 +240,16 @@ export default function AtlasLinkPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const startedAtRef = useRef<number>(Date.now());
   const dockRef = useRef<HTMLDivElement>(null);
-  const helpRef = useRef<HTMLDivElement>(null);
   const ribbonScrollRef = useRef<HTMLDivElement>(null);
+
+  const closeHelp = useCallback(() => {
+    setIsHelpOpen(false);
+    try {
+      window.localStorage.setItem(GUIDE_SEEN_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const toggleMatchingHighlight = useCallback(() => {
     setShowMatchingHighlight((prev) => {
@@ -314,7 +337,7 @@ export default function AtlasLinkPage() {
     void loadSession('daily', readStoredDifficulty());
   }, [loadSession]);
 
-  // Close popovers on outside click
+  // Close dock popovers on outside click and How-to-Play modal on Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -322,13 +345,19 @@ export default function AtlasLinkPage() {
         setSearchOpen(false);
         setIsHistoryOpen(false);
       }
-      if (helpRef.current && !helpRef.current.contains(target)) {
-        setIsHelpOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isHelpOpen) {
+        closeHelp();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isHelpOpen, closeHelp]);
 
   const persistDaily = useCallback(
     (patch: Partial<StoredDailyState>) => {
@@ -675,7 +704,6 @@ export default function AtlasLinkPage() {
 
       {/* 2. Slim Top Status Pill */}
       <div
-        ref={helpRef}
         className="game-status-bar pointer-events-none absolute inset-x-0 top-0 z-[1150] flex justify-center md:inset-x-auto md:left-1/2 md:top-3 md:z-[1000] md:-translate-x-1/2"
       >
         <div className="relative pointer-events-auto flex h-10 w-full items-stretch divide-x divide-app-border/15 border-b border-app-border/20 bg-app-surface/95 text-xs text-app-text shadow-sm backdrop-blur-md md:h-9 md:w-auto md:rounded-sm md:border md:border-app-border/25">
@@ -820,7 +848,7 @@ export default function AtlasLinkPage() {
           {/* Compact Help Toggle */}
           <button
             type="button"
-            onClick={() => setIsHelpOpen((prev) => !prev)}
+            onClick={() => (isHelpOpen ? closeHelp() : setIsHelpOpen(true))}
             aria-label="How Atlas Link works"
             aria-expanded={isHelpOpen}
             className={`flex items-center justify-center px-2.5 transition-colors cursor-pointer ${
@@ -831,57 +859,116 @@ export default function AtlasLinkPage() {
           >
             <HelpCircle size={14} aria-hidden="true" />
           </button>
-
-          {/* Clean Help Popover */}
-          {isHelpOpen && (
-            <div className="absolute right-2 top-full z-[1250] mt-2 w-72 rounded-sm border border-app-border/30 bg-app-surface p-3.5 text-left shadow-xl md:right-0">
-              <div className="flex items-center justify-between">
-                <span className="font-serif text-sm font-semibold text-app-text">Atlas Link</span>
-                <button
-                  type="button"
-                  onClick={() => setIsHelpOpen(false)}
-                  aria-label="Close help"
-                  className="p-0.5 text-app-text-muted hover:text-app-text cursor-pointer"
-                >
-                  <X size={13} aria-hidden="true" />
-                </button>
-              </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-app-text-secondary">
-                Click countries on the map to uncover the sharpest new link to the hidden target in {maxClicks} clicks.
-              </p>
-              <ol className="mt-2.5 space-y-1 text-[11px] text-app-text-secondary">
-                <li className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#2a5942]" />
-                  <span>Direct land border</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#b88232]" />
-                  <span>Rare link (region, river, union, org)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#355c7d]" />
-                  <span>Broader facts, then at most 1 flag clue</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#a84436]" />
-                  <span>Nothing in common (except obvious ones like the UN)</span>
-                </li>
-              </ol>
-              <div className="mt-2.5 space-y-1 border-t border-app-border/15 pt-2 text-[11px] leading-relaxed text-app-text-secondary">
-                <p>
-                  <span className="font-semibold text-[#1f4d36] dark:text-[#8be0b0]">Easy</span>: Sharpest clues from click 1 + blue highlights.
-                </p>
-                <p>
-                  <span className="font-semibold text-[#7a5320] dark:text-[#f2c88a]">Medium</span>: Broader clues early, sharper each click + blue highlights.
-                </p>
-                <p>
-                  <span className="font-semibold text-[#8c3226] dark:text-[#f2a69b]">Hard</span>: Same progressive clues as Medium, no blue highlights.
-                </p>
-              </div>
-            </div>
-          )}
         </div>
       </div>
+
+      {/* How-to-Play Modal with Animated Walkthrough */}
+      {isHelpOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto p-2 sm:p-6 animate-in fade-in duration-200"
+            style={{ maxHeight: 'var(--app-height, 100dvh)' }}
+          >
+            <div
+              className="fixed inset-0 bg-app-canvas/85 backdrop-blur-sm cursor-pointer"
+              onClick={closeHelp}
+              aria-hidden="true"
+            />
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="How to play Atlas Link"
+              className="relative z-10 my-auto w-full max-w-3xl max-h-full sm:max-h-[calc(var(--app-height,100dvh)-3rem)] overflow-y-auto rounded-sm border border-app-border/20 bg-app-surface-raised p-4 sm:p-8 shadow-xl space-y-4 sm:space-y-6 text-app-text"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-app-border/15 pb-4 text-left">
+                <div>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-app-text">
+                    How to play Atlas Link
+                  </h2>
+                  <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-app-text-secondary">
+                    Click countries on the map to uncover shared links with the hidden target and pinpoint it in {maxClicks} clicks.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeHelp}
+                  aria-label="Close help"
+                  title="Close"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-app-surface-muted text-app-text-secondary transition-colors hover:bg-app-canvas hover:text-app-text cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <AtlasLinkWalkthroughDemo compact />
+
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                      <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
+                      <span>1. Click to uncover links</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-app-text-secondary">
+                      Click any country on the map (or search) to reveal a shared fact with the hidden target in {maxClicks} clicks.
+                    </p>
+                  </div>
+                  <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                    Newest clue appears leftmost
+                  </span>
+                </div>
+
+                <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                      <Palette size={15} className="shrink-0" aria-hidden="true" />
+                      <span>2. Blue vs. Orange</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-app-text-secondary">
+                      Orange marks countries you already clicked. Blue highlights remaining possibilities. Click any clue pill to inspect just that trait.
+                    </p>
+                  </div>
+                  <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                    Toggle blue shading in top bar
+                  </span>
+                </div>
+
+                <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                      <SlidersHorizontal size={15} className="shrink-0" aria-hidden="true" />
+                      <span>3. Three difficulties</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-app-text-secondary">
+                      <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong> gives the sharpest clues &amp; borders immediately.{' '}
+                      <strong className="text-[#7a5320] dark:text-[#f2c88a]">Medium</strong> narrows gradually.{' '}
+                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong> disables blue highlights.
+                    </p>
+                  </div>
+                  <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                    Separate daily puzzle per level
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center justify-between gap-4 border-t border-app-border/15 pt-4 sm:flex-row">
+                <p className="text-center font-mono text-xs text-app-text-muted sm:text-left">
+                  New daily puzzle at 00:00 UTC · Reopen anytime via (?)
+                </p>
+                <button
+                  type="button"
+                  onClick={closeHelp}
+                  className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-sm bg-app-accent px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-app-accent-hover cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus sm:w-auto"
+                >
+                  <span>Got it, let&apos;s play</span>
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
 
       {/* 3. Discovered Clues Ribbon (single clean horizontal row, newest leftmost) */}
       {hasDiscovered && (

@@ -149,8 +149,11 @@ mock.module('../src/services/api', () => ({
   },
 }));
 
-async function setupDom() {
+async function setupDom(guideSeen = true) {
   const dom = new TestWindow({ url: 'http://localhost/atlas-link' });
+  if (guideSeen) {
+    dom.localStorage.setItem('atlas_link_guide_seen', 'true');
+  }
   Object.defineProperty(dom.HTMLElement.prototype, 'attachEvent', { configurable: true, value: () => undefined });
   Object.defineProperty(dom.HTMLElement.prototype, 'detachEvent', { configurable: true, value: () => undefined });
   const globals: Record<string, unknown> = {
@@ -288,6 +291,44 @@ describe('AtlasLinkPage', () => {
         container.querySelector('button[aria-label*="matching countries"]'),
       ).toBeNull();
       expect(lastMapInteraction?.showAutoMarkings).toBe(false);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  test('opens How-to-Play modal with animated walkthrough and persists dismissal', async () => {
+    const { dom, container, root, AtlasLinkPage, cleanup } = await setupDom(false);
+
+    try {
+      await act(async () => {
+        root.render(<AtlasLinkPage />);
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      const dialog = dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.querySelector('[data-testid="atlas-link-walkthrough-demo"]')).not.toBeNull();
+      expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
+
+      const dismissBtn = Array.from(dialog!.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes("Got it, let's play"),
+      ) as HTMLButtonElement;
+      expect(dismissBtn).toBeTruthy();
+      await act(async () => {
+        dismissBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      expect(dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]')).toBeNull();
+      expect(dom.localStorage.getItem('atlas_link_guide_seen')).toBe('true');
+
+      // Reopen via ? button
+      const helpBtn = container.querySelector('button[aria-label="How Atlas Link works"]') as HTMLButtonElement;
+      await act(async () => {
+        helpBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]')).not.toBeNull();
     } finally {
       await cleanup();
     }
