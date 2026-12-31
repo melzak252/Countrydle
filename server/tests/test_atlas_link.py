@@ -15,6 +15,7 @@ from atlas_link.engine import (
     MAX_CLICKS,
     PROGRESSIVE_EXCLUDED_FEATURES,
     _pick_clue_for_click,
+    _true_power_tier,
     build_target_dossier,
     evaluate_turn,
     generate_atlas_link_token,
@@ -160,6 +161,64 @@ def test_curated_rivers_clean_and_homonyms_excluded():
         assert f"river:{excluded}" not in index.features, (
             f"Excluded river {excluded!r} should not be indexed"
         )
+
+
+def test_true_tier_ladder_progresses_cleanly_and_avoids_click1_op_or_rw_flag():
+    index = _idx()
+    assert "subregion:South America" not in index.features
+    assert "continent:South America" in index.features
+
+    assert _true_power_tier("flag_color:red", index.features["flag_color:red"]) == 0
+    assert _true_power_tier("flag_color:white", index.features["flag_color:white"]) == 0
+    assert _true_power_tier("continent:Europe", index.features["continent:Europe"]) == 1
+    assert _true_power_tier("org:EU", index.features["org:EU"]) == 2
+    assert _true_power_tier("river:Danube", index.features["river:Danube"]) == 3
+    assert _true_power_tier("mtn:carpathians", index.features["mtn:carpathians"]) == 4
+
+    poland = index.resolve_country_id("Poland")
+    assert poland is not None
+
+    # Poland click-1 against countries sharing only red/white flags never emits red/white on Normal
+    for other_name in ("China", "Japan"):
+        other = index.resolve_country_id(other_name)
+        assert other is not None
+        clue, *_ = _pick_clue_for_click(
+            index,
+            guess_id=poland,
+            target_id=other,
+            clue_pool=set(index.eligible_ids),
+            rem_unguessed=set(index.eligible_ids) - {poland},
+            used_feats=set(),
+            flag_used=False,
+            click_number=1,
+            seed=f"rw-check-{other_name}",
+            difficulty="normal",
+        )
+        assert clue.label not in ("Flag contains red", "Flag contains white")
+
+    # Poland click-1 across European targets returns diverse categories & never OP (<=7) when broader clues exist
+    eu_targets = [
+        cid for cid in index.features["continent:Europe"].member_ids if cid != poland
+    ]
+    seen_labels: set[str] = set()
+    for tid in eu_targets:
+        clue, *_ = _pick_clue_for_click(
+            index,
+            guess_id=poland,
+            target_id=tid,
+            clue_pool=set(index.eligible_ids),
+            rem_unguessed=set(index.eligible_ids) - {poland},
+            used_feats=set(),
+            flag_used=False,
+            click_number=1,
+            seed=f"eu-var-{tid}",
+            difficulty="normal",
+        )
+        seen_labels.add(clue.label)
+        assert clue.tier != "border"
+        if clue.shared_count is not None:
+            assert clue.shared_count >= 10, f"Unexpected OP click-1 clue: {clue.label} ({clue.shared_count})"
+    assert len(seen_labels) >= 4, f"Expected diverse Poland click-1 clues, got {seen_labels}"
 
 
 def test_geojson_country_names_resolve():

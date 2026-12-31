@@ -66,6 +66,7 @@ EXCLUDED_SUBREGIONS: frozenset[str] = frozenset(
         "Mediterranean",
         "Transcaucasia",
         "GCC",
+        "South America",
     }
 )
 
@@ -1124,6 +1125,26 @@ def _build_border_clue(
     )
 
 
+def _true_power_tier(fk: str, feat: FeatureDef) -> int:
+    """True gameplay power tier based on board size (0 = excluded on Normal/Hard)."""
+    if fk in PROGRESSIVE_EXCLUDED_FEATURES or fk in PROGRESSIVE_UNIFIED_EXCLUDED_FLAGS:
+        return 0
+    size = len(feat.member_ids)
+    if feat.tier_rank == 3:
+        if size >= 40:
+            return 1
+        if size >= 16:
+            return 2
+        return 3
+    if size >= 36:
+        return 1
+    if size >= 18:
+        return 2
+    if size >= 8:
+        return 3
+    return 4
+
+
 def _pick_clue_for_click(
     index: AtlasLinkIndex,
     guess_id: int,
@@ -1136,6 +1157,7 @@ def _pick_clue_for_click(
     click_number: int = 1,
     seed: str = "",
     difficulty: AtlasLinkDifficulty = "normal",
+    used_cats: Optional[set[AtlasLinkCategory]] = None,
 ) -> tuple[AtlasLinkClue, AtlasLinkHeat, str, set[int], set[int], Optional[str], bool]:
     guess = index.countries[guess_id]
     progressive = difficulty in ("normal", "hard")
@@ -1191,77 +1213,115 @@ def _pick_clue_for_click(
         )
 
     if progressive:
-        # Unified Tier 1 + Tier 2 (+ non-universal Tier 3 flag colors/symbols when flag not yet used)
-        # so games pull from rich historical/geo/script/sports/flag links while strictly capping flags at 1/game.
-        candidates: list[tuple[int, int, int, int, str, Optional[FeatureDef]]] = []
+        # 4-Tier Progressive Clue Ladder based on true global size:
+        #   Tier 1 (Broad, 36+ / large non-R/W flags): Click 1 openers
+        #   Tier 2 (Mid, 18-35 / mid flags):         Click 2 funnel
+        #   Tier 3 (Sharp, 8-17 / rare flags):       Click 3 tactical
+        #   Tier 4 (OP, 3-7 + direct borders):       Click 4+ closers (border unlocks Click 3 if pool<=15)
+        used_categories = used_cats or set()
+        candidates: list[
+            tuple[int, str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool]
+        ] = []
         for fk in shared:
             feat = index.features[fk]
-            if feat.tier_rank in (1, 2):
-                pass
-            elif (
-                feat.tier_rank == 3
-                and not flag_used
-                and fk not in PROGRESSIVE_UNIFIED_EXCLUDED_FLAGS
-            ):
-                pass
-            else:
+            tier_num = _true_power_tier(fk, feat)
+            if tier_num <= 0:
+                continue
+            if feat.tier_rank == 3 and flag_used:
                 continue
             after_clue = len(clue_pool & feat.member_ids)
             if 1 <= after_clue < len(clue_pool):
                 after_rem = len(rem_unguessed & feat.member_ids)
-                narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
                 candidates.append(
                     (
-                        narrows_rem_pen,
-                        after_clue,
-                        len(feat.member_ids),
-                        after_rem,
+                        tier_num,
                         fk,
                         feat,
+                        len(feat.member_ids),
+                        after_clue,
+                        after_rem,
+                        feat.category,
+                        feat.tier_rank == 3,
                     )
                 )
-        # Unlock direct land borders into the unified pool starting click 4+
-        if click_number >= 4 and border_members is not None:
+
+        if border_members is not None and (
+            click_number >= 4 or (click_number == 3 and len(clue_pool) <= 15)
+        ):
             after_clue = len(clue_pool & border_members)
             after_rem = len(rem_unguessed & border_members)
-            narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
             candidates.append(
-                (
-                    narrows_rem_pen,
-                    after_clue,
-                    len(border_members),
-                    after_rem,
-                    border_key,
-                    None,
-                )
+                (4, border_key, None, len(border_members), after_clue, after_rem, "geo", False)
             )
+
         if candidates:
-            candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
-            if len(candidates) == 1:
-                chosen = candidates[0]
-            else:
-                progress = min(1.0, max(0.0, (click_number - 1) / 3.5))
-                target_r = 0.85 * (1.0 - progress)
-                sigma = 0.36 - 0.18 * progress
-                n = len(candidates)
-                weights = [
-                    math.exp(-(((i / (n - 1)) - target_r) ** 2) / (2.0 * sigma * sigma))
-                    for i in range(n)
+            rem_size = len(rem_unguessed)
+            pool_size = len(clue_pool)
+
+            if click_number == 1:
+                pool_c1 = [
+                    c for c in candidates if c[0] == 1 or (c[0] == 2 and c[3] >= 25 and not c[7])
                 ]
-                digest = hashlib.sha256(
-                    f"atlas-link:pick:{seed}:{target_id}:{click_number}:{guess_id}".encode(
-                        "utf-8"
+                if not pool_c1:
+                    pool_c1 = (
+                        [c for c in candidates if c[0] == 2]
+                        or [c for c in candidates if c[0] == 3]
+                        or candidates
                     )
+                non_flag = [c for c in pool_c1 if not c[7]]
+                if non_flag:
+                    pool_c1 = non_flag
+                # Uniformly pick a category first so Religion/Catholic doesn't dominate Poland openers
+                cats = sorted({c[6] for c in pool_c1})
+                digest = hashlib.sha256(
+                    f"atlas-link:c1:{seed}:{target_id}:{guess_id}".encode("utf-8")
                 ).digest()
-                u = (int.from_bytes(digest[:8], "big") / float(1 << 64)) * sum(weights)
-                acc = 0.0
-                chosen = candidates[-1]
-                for cand, w in zip(candidates, weights):
-                    acc += w
-                    if u <= acc:
-                        chosen = cand
-                        break
-            _, _, _, _, fk, feat = chosen
+                picked_cat = cats[int.from_bytes(digest[:4], "big") % len(cats)]
+                cat_pool = sorted((c for c in pool_c1 if c[6] == picked_cat), key=lambda x: x[1])
+                chosen = cat_pool[int.from_bytes(digest[4:8], "big") % len(cat_pool)]
+            elif click_number == 2:
+                band = (
+                    [c for c in candidates if c[0] == 2 and not c[7]]
+                    or [c for c in candidates if c[0] == 1 and not c[7]]
+                    or [c for c in candidates if c[0] == 3]
+                    or candidates
+                )
+                fresh = [c for c in band if c[6] not in used_categories and c[5] < rem_size]
+                if fresh:
+                    band = fresh
+                band.sort(
+                    key=lambda c: (
+                        0 if c[5] < rem_size else 1,
+                        abs((c[4] / pool_size) - 0.45),
+                        c[1],
+                    )
+                )
+                top = band[: min(2, len(band))]
+                digest = hashlib.sha256(
+                    f"atlas-link:c2:{seed}:{target_id}:{guess_id}".encode("utf-8")
+                ).digest()
+                chosen = top[int.from_bytes(digest[:4], "big") % len(top)]
+            elif click_number == 3:
+                band = (
+                    [c for c in candidates if c[0] == 3]
+                    or [c for c in candidates if c[0] == 2]
+                    or [c for c in candidates if c[0] == 4]
+                    or candidates
+                )
+                fresh = [c for c in band if c[6] not in used_categories and c[5] < rem_size]
+                if fresh:
+                    band = fresh
+                band.sort(key=lambda c: (0 if c[5] < rem_size else 1, c[4], c[3], c[1]))
+                chosen = band[0]
+            elif click_number == 4:
+                band = [c for c in candidates if c[0] in (3, 4)] or candidates
+                band.sort(key=lambda c: (0 if c[5] < rem_size else 1, c[4], c[3], c[1]))
+                chosen = band[0]
+            else:
+                candidates.sort(key=lambda c: (0 if c[5] < rem_size else 1, c[4], c[3], c[1]))
+                chosen = candidates[0]
+
+            _, fk, feat, _, _, _, _, is_flag = chosen
             if feat is None:
                 assert border_members is not None
                 return _build_border_clue(
@@ -1273,32 +1333,13 @@ def _pick_clue_for_click(
                     rem_unguessed,
                     hide_matches,
                 )
-            return _build_feature_return(fk, feat, feat.tier_rank == 3)
+            return _build_feature_return(fk, feat, is_flag)
 
-        # If border was held back on clicks 1-3 and no Tier 1/2 clue narrowed, reveal border instead of dry
+        # If border was held back on clicks 1-3 and no other clue narrowed, reveal border instead of dry
         if border_members is not None:
             return _build_border_clue(
                 index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
             )
-
-        # Tier 3 simple flag clue (strictly after unified Tier 1+2 pool, max 1 per game)
-        if not flag_used:
-            flag_candidates: list[tuple[int, int, int, str, FeatureDef]] = []
-            for fk in shared:
-                feat = index.features[fk]
-                if feat.tier_rank != 3:
-                    continue
-                after_clue = len(clue_pool & feat.member_ids)
-                if 1 <= after_clue < len(clue_pool):
-                    after_rem = len(rem_unguessed & feat.member_ids)
-                    narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
-                    flag_candidates.append(
-                        (narrows_rem_pen, after_rem, after_clue, fk, feat)
-                    )
-            if flag_candidates:
-                flag_candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
-                _, _, _, fk, feat = flag_candidates[0]
-                return _build_feature_return(fk, feat, True)
     else:
         # Easy mode: strict Tier 1 -> Tier 2 -> Tier 3, narrowest first
         for tier_rank in (1, 2, 3):
@@ -1463,6 +1504,7 @@ def replay_state(
     clue_pool = set(index.eligible_ids)
     rem_unguessed = set(index.eligible_ids)
     used_feats: set[str] = set()
+    used_cats: set[AtlasLinkCategory] = set()
     guessed_ids: set[int] = set()
     flag_used = False
     already_won = False
@@ -1489,6 +1531,7 @@ def replay_state(
                 click_number=len(guessed_ids),
                 seed=seed,
                 difficulty=difficulty,
+                used_cats=used_cats,
             )
         )
         if used_fk is not None:
@@ -1496,6 +1539,7 @@ def replay_state(
         if used_flag_now:
             flag_used = True
         if not clue.is_dry_fallback and short_label:
+            used_cats.add(clue.category)
             _apply_clue_to_slots(slots, clue, short_label)
         if len(guessed_ids) >= max_clicks:
             break
@@ -1559,6 +1603,7 @@ def evaluate_turn(
         return record, ordered_slots, True, True, points, flag_used, []
 
     rem_unguessed.discard(guess_id)
+    used_cats = {cat for cat, slot in slots.items() if slot.clues}
     clue, heat, short_label, new_clue_pool, new_rem, _fk, used_flag_now = (
         _pick_clue_for_click(
             index,
@@ -1571,6 +1616,7 @@ def evaluate_turn(
             click_number=click_number,
             seed=seed,
             difficulty=difficulty,
+            used_cats=used_cats,
         )
     )
     flag_used_after = flag_used or used_flag_now

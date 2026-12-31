@@ -21,6 +21,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
+import AtlasLinkHardWalkthroughDemo from '../components/AtlasLinkHardWalkthroughDemo';
 import AtlasLinkWalkthroughDemo from '../components/AtlasLinkWalkthroughDemo';
 import { ControlledMapBox } from '../components/MapBox';
 import { useDailyDate } from '../hooks/useDailyClock';
@@ -92,6 +93,7 @@ function normalizeLookup(value: string): string {
 const HIGHLIGHT_STORAGE_KEY = 'atlas_link_highlight_matches';
 const DIFFICULTY_STORAGE_KEY = 'atlas_link_difficulty';
 const GUIDE_SEEN_KEY = 'atlas_link_guide_seen';
+const HARD_GUIDE_SEEN_KEY = 'atlas_link_hard_guide_seen';
 
 const HARD_NOTE_COLORS: ReadonlyArray<{
   color: MapMarkerColor;
@@ -252,6 +254,7 @@ export default function AtlasLinkPage() {
       return false;
     }
   });
+  const [helpTab, setHelpTab] = useState<'basics' | 'hard'>('basics');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -261,14 +264,26 @@ export default function AtlasLinkPage() {
   const dockRef = useRef<HTMLDivElement>(null);
   const ribbonScrollRef = useRef<HTMLDivElement>(null);
 
+  const openHelp = useCallback(
+    (tab?: 'basics' | 'hard') => {
+      setHelpTab(tab ?? (difficulty === 'hard' ? 'hard' : 'basics'));
+      setIsHelpOpen(true);
+    },
+    [difficulty],
+  );
+
   const closeHelp = useCallback(() => {
     setIsHelpOpen(false);
     try {
-      window.localStorage.setItem(GUIDE_SEEN_KEY, 'true');
+      if (helpTab === 'hard') {
+        window.localStorage.setItem(HARD_GUIDE_SEEN_KEY, 'true');
+      } else {
+        window.localStorage.setItem(GUIDE_SEEN_KEY, 'true');
+      }
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [helpTab]);
 
   const toggleMatchingHighlight = useCallback(() => {
     setShowMatchingHighlight((prev) => {
@@ -287,6 +302,7 @@ export default function AtlasLinkPage() {
       nextMode: AtlasLinkMode,
       nextDifficulty: AtlasLinkDifficulty,
       forceFresh = false,
+      userSelectedDifficulty = false,
     ) => {
       setLoading(true);
       setError(null);
@@ -311,6 +327,19 @@ export default function AtlasLinkPage() {
         setSessionDate(session.date);
         setMaxClicks(session.max_clicks);
         setCountries(session.countries);
+
+        if (resolvedDiff === 'hard' && !isPrerenderCapture()) {
+          try {
+            const hardSeen = window.localStorage.getItem(HARD_GUIDE_SEEN_KEY) === 'true';
+            const basicsSeen = window.localStorage.getItem(GUIDE_SEEN_KEY) === 'true';
+            if (!hardSeen && (basicsSeen || userSelectedDifficulty)) {
+              setHelpTab('hard');
+              setIsHelpOpen(true);
+            }
+          } catch {
+            // Ignore storage errors
+          }
+        }
 
         if (nextMode === 'daily' && !forceFresh) {
           const saved = readStoredDaily(session.date, resolvedDiff);
@@ -810,7 +839,7 @@ export default function AtlasLinkPage() {
                   title={opt.title}
                   onClick={() => {
                     if (opt.id !== difficulty || mode === 'endless') {
-                      void loadSession(mode, opt.id, mode === 'endless');
+                      void loadSession(mode, opt.id, mode === 'endless', true);
                     }
                   }}
                   className={`px-2 text-[11px] transition-colors cursor-pointer whitespace-nowrap sm:px-2.5 ${
@@ -878,7 +907,7 @@ export default function AtlasLinkPage() {
           )}
           <button
             type="button"
-            onClick={() => (isHelpOpen ? closeHelp() : setIsHelpOpen(true))}
+            onClick={() => (isHelpOpen ? closeHelp() : openHelp())}
             aria-label="How Atlas Link works"
             aria-expanded={isHelpOpen}
             className={`flex items-center justify-center px-2.5 transition-colors cursor-pointer md:hidden ${
@@ -930,7 +959,7 @@ export default function AtlasLinkPage() {
         )}
         <button
           type="button"
-          onClick={() => (isHelpOpen ? closeHelp() : setIsHelpOpen(true))}
+          onClick={() => (isHelpOpen ? closeHelp() : openHelp())}
           aria-label="How Atlas Link works"
           aria-expanded={isHelpOpen}
           title="How to play"
@@ -967,10 +996,12 @@ export default function AtlasLinkPage() {
               <div className="flex items-start justify-between gap-4 border-b border-app-border/15 pb-4 text-left">
                 <div>
                   <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-app-text">
-                    How to play Atlas Link
+                    {helpTab === 'hard' ? 'Hard Mode & Map Marking' : 'How to play Atlas Link'}
                   </h2>
                   <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-app-text-secondary">
-                    Click countries on the map to uncover shared links with the hidden target and pinpoint it in {maxClicks} clicks.
+                    {helpTab === 'hard'
+                      ? 'No auto-highlights in Hard mode — use Mark mode to stripe the map and paint your own clues.'
+                      : `Click countries on the map to uncover shared links with the hidden target and pinpoint it in ${maxClicks} clicks.`}
                   </p>
                 </div>
                 <button
@@ -984,56 +1015,151 @@ export default function AtlasLinkPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-                <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
-                      <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
-                      <span>1. Click to uncover links</span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-app-text-secondary">
-                      Click any country on the map (or search) to reveal a shared fact with the hidden target in {maxClicks} clicks.
-                    </p>
-                  </div>
-                  <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                    Newest clue appears leftmost
-                  </span>
-                </div>
-
-                <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
-                      <Palette size={15} className="shrink-0" aria-hidden="true" />
-                      <span>2. Blue vs. Yellow</span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-app-text-secondary">
-                      Yellow marks countries you already clicked. Blue highlights countries matching all your clues so far on <strong>Easy</strong> &amp; <strong>Normal</strong>.
-                    </p>
-                  </div>
-                  <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                    Click any clue pill to inspect it
-                  </span>
-                </div>
-
-                <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
-                      <SlidersHorizontal size={15} className="shrink-0" aria-hidden="true" />
-                      <span>3. Three difficulties</span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-app-text-secondary">
-                      <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; blue intersection.{' '}
-                      <strong className="text-[#7a5320] dark:text-[#f2c88a]">Normal</strong>: progressive clues &amp; blue intersection.{' '}
-                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: progressive clues &amp; no auto-highlights; toggle <strong>Mark</strong> (stripes the map) or right-click to paint your own 4-color notes.
-                    </p>
-                  </div>
-                  <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                    Separate daily puzzle per level
-                  </span>
-                </div>
+              <div
+                role="tablist"
+                aria-label="Guide sections"
+                className="flex items-center gap-1 border-b border-app-border/15"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={helpTab === 'basics'}
+                  onClick={() => setHelpTab('basics')}
+                  className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    helpTab === 'basics'
+                      ? 'border-app-accent text-app-text'
+                      : 'border-transparent text-app-text-muted hover:text-app-text'
+                  }`}
+                >
+                  How to Play
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={helpTab === 'hard'}
+                  onClick={() => setHelpTab('hard')}
+                  className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    helpTab === 'hard'
+                      ? 'border-[#a84436] text-[#8c3226] dark:border-[#ea8a7c] dark:text-[#f2a69b]'
+                      : 'border-transparent text-app-text-muted hover:text-app-text'
+                  }`}
+                >
+                  <Pencil size={12} aria-hidden="true" />
+                  <span>Hard Mode &amp; Marking</span>
+                </button>
               </div>
 
-              <AtlasLinkWalkthroughDemo compact />
+              {helpTab === 'basics' ? (
+                <>
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
+                          <span>1. Click to uncover links</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          Click any country on the map (or search) to reveal a shared fact with the hidden target in {maxClicks} clicks.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Newest clue appears leftmost
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <Palette size={15} className="shrink-0" aria-hidden="true" />
+                          <span>2. Blue vs. Yellow</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          Yellow marks countries you already clicked. Blue highlights countries matching all your clues so far on <strong>Easy</strong> &amp; <strong>Normal</strong>.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Click any clue pill to inspect it
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <SlidersHorizontal size={15} className="shrink-0" aria-hidden="true" />
+                          <span>3. Three difficulties</span>
+                        </div>
+                        <ul className="space-y-1 text-xs leading-relaxed text-app-text-secondary">
+                          <li>
+                            <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; blue intersection.
+                          </li>
+                          <li>
+                            <strong className="text-[#7a5320] dark:text-[#f2c88a]">Normal</strong>: progressive clues &amp; blue intersection.
+                          </li>
+                          <li>
+                            <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: progressive clues, no auto-blue + Mark paint tool.
+                          </li>
+                        </ul>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Separate daily puzzle per level
+                      </span>
+                    </div>
+                  </div>
+
+                  <AtlasLinkWalkthroughDemo compact />
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <SlidersHorizontal size={15} className="shrink-0" aria-hidden="true" />
+                          <span>1. No auto-blue</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          Hard mode gives the same progressive clue ladder as Normal, without highlighting possible countries for you.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Pure map deduction
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <Pencil size={15} className="shrink-0" aria-hidden="true" />
+                          <span>2. Mark mode (stripes)</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          Click <strong>Mark</strong> in the bottom bar to stripe unmarked countries. Pick one of 4 colors and paint freely without using clicks.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Click Done to guess again
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
+                          <span>3. Right-click anytime</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          On desktop, right-click any country to toggle your active note color immediately—even while Mark mode is off.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Notes save automatically
+                      </span>
+                    </div>
+                  </div>
+
+                  <AtlasLinkHardWalkthroughDemo compact />
+                </>
+              )}
 
               <div className="flex flex-col items-center justify-between gap-4 border-t border-app-border/15 pt-4 sm:flex-row">
                 <p className="text-center font-mono text-xs text-app-text-muted sm:text-left">
@@ -1044,7 +1170,7 @@ export default function AtlasLinkPage() {
                   onClick={closeHelp}
                   className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-sm bg-app-accent px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-app-accent-hover cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus sm:w-auto"
                 >
-                  <span>Got it, let&apos;s play</span>
+                  <span>{helpTab === 'hard' ? "Got it, let's play Hard" : "Got it, let's play"}</span>
                   <ArrowRight size={16} />
                 </button>
               </div>

@@ -173,10 +173,13 @@ mock.module('../src/services/api', () => ({
   },
 }));
 
-async function setupDom(guideSeen = true) {
+async function setupDom(guideSeen = true, hardGuideSeen = true) {
   const dom = new TestWindow({ url: 'http://localhost/atlas-link' });
   if (guideSeen) {
     dom.localStorage.setItem('atlas_link_guide_seen', 'true');
+  }
+  if (hardGuideSeen) {
+    dom.localStorage.setItem('atlas_link_hard_guide_seen', 'true');
   }
   Object.defineProperty(dom.HTMLElement.prototype, 'attachEvent', { configurable: true, value: () => undefined });
   Object.defineProperty(dom.HTMLElement.prototype, 'detachEvent', { configurable: true, value: () => undefined });
@@ -426,7 +429,7 @@ describe('AtlasLinkPage', () => {
       const dialog = dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]');
       expect(dialog).not.toBeNull();
       expect(dialog?.querySelector('[data-testid="atlas-link-walkthrough-demo"]')).not.toBeNull();
-      expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(5);
+      expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
 
       const dismissBtn = Array.from(dialog!.querySelectorAll('button')).find((b) =>
         b.textContent?.includes("Got it, let's play"),
@@ -447,6 +450,63 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
       expect(dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]')).not.toBeNull();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  test('auto-opens Hard Mode & Marking guide on first switch to Hard and persists dismissal', async () => {
+    const { dom, container, root, AtlasLinkPage, cleanup } = await setupDom(true, false);
+
+    try {
+      await act(async () => {
+        root.render(<AtlasLinkPage />);
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      expect(dom.document.querySelector('[role="dialog"]')).toBeNull();
+
+      // First switch to Hard opens the dedicated Hard Mode & Marking guide
+      const hardBtn = Array.from(
+        container.querySelectorAll('[role="group"][aria-label="Difficulty"] button'),
+      ).find((b) => b.textContent?.includes('Hard')) as HTMLButtonElement;
+      expect(hardBtn).toBeTruthy();
+      await act(async () => {
+        hardBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      const dialog = dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.querySelector('[data-testid="atlas-link-hard-walkthrough-demo"]')).not.toBeNull();
+      expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
+      expect(dialog?.textContent).toContain('Hard Mode & Map Marking');
+
+      const dismissBtn = Array.from(dialog!.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes("Got it, let's play Hard"),
+      ) as HTMLButtonElement;
+      expect(dismissBtn).toBeTruthy();
+      await act(async () => {
+        dismissBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      expect(dom.document.querySelector('[role="dialog"]')).toBeNull();
+      expect(dom.localStorage.getItem('atlas_link_hard_guide_seen')).toBe('true');
+
+      // Switching away and back to Hard does not reopen the guide
+      const easyBtn = Array.from(
+        container.querySelectorAll('[role="group"][aria-label="Difficulty"] button'),
+      ).find((b) => b.textContent?.includes('Easy')) as HTMLButtonElement;
+      await act(async () => {
+        easyBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      await act(async () => {
+        hardBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(dom.document.querySelector('[role="dialog"]')).toBeNull();
     } finally {
       await cleanup();
     }
