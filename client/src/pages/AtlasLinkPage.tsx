@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Copy,
   Eraser,
+  Flag,
   HelpCircle,
   Loader2,
   Lock,
@@ -847,9 +848,10 @@ export default function AtlasLinkPage() {
               type="button"
               onClick={() => void handleGiveUp()}
               disabled={submitting}
-              className="px-2.5 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap md:hidden"
+              className="flex items-center gap-1 bg-[#a84436]/10 px-2.5 text-[11px] font-medium text-[#9c3226] transition-colors hover:bg-[#a84436]/20 dark:bg-[#ea8a7c]/15 dark:text-[#f2a69b] dark:hover:bg-[#ea8a7c]/25 disabled:opacity-50 cursor-pointer whitespace-nowrap md:hidden"
             >
-              Give up
+              <Flag size={12} aria-hidden="true" />
+              <span>Give up</span>
             </button>
           )}
           {mode === 'endless' && (
@@ -910,9 +912,10 @@ export default function AtlasLinkPage() {
             type="button"
             onClick={() => void handleGiveUp()}
             disabled={submitting}
-            className="px-2.5 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-[#a84436] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1.5 bg-[#a84436]/10 px-2.5 text-[11px] font-medium text-[#9c3226] transition-colors hover:bg-[#a84436]/20 dark:bg-[#ea8a7c]/15 dark:text-[#f2a69b] dark:hover:bg-[#ea8a7c]/25 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
-            Give up
+            <Flag size={12} aria-hidden="true" />
+            <span>Give up</span>
           </button>
         )}
         {isGameOver && (
