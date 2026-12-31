@@ -129,7 +129,7 @@ mock.module('../src/services/api', () => ({
               ? { ...slot, clues: ['Borders France'], rarity: 'border' }
               : slot,
           ),
-          candidate_countries: [],
+          candidate_countries: ['Spain', 'Italy'],
           target_country: null,
         };
       }
@@ -238,6 +238,7 @@ describe('AtlasLinkPage', () => {
       expect(container.querySelectorAll('[data-category-slot]').length).toBe(0);
       expect(container.textContent).toContain('0/8');
       expect(container.querySelector('[role="group"][aria-label="Difficulty"]')).toBeTruthy();
+      expect(container.querySelector('[role="group"][aria-label="Difficulty"]')?.textContent).toContain('Normal');
 
       const clickFrance = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click France',

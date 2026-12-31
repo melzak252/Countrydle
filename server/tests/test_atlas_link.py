@@ -423,8 +423,7 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     )
     assert clue_med_1_repeat == clue_med_1
 
-    # Easy returns combined candidate_countries; Medium returns matching_countries only (no combined intersection);
-    # Hard omits both.
+    # Easy and Normal (medium) both return combined candidate_countries; Hard omits both.
     _rec_easy, *_ , cand_easy = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="easy"
     )
@@ -438,7 +437,7 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     assert rec_med.clue is not None and rec_hard.clue is not None
     assert rec_hard.clue.label == rec_med.clue.label
     assert rec_med.clue.matching_countries
-    assert cand_med == []
+    assert cand_med
     assert rec_hard.clue.matching_countries == []
     assert cand_hard == []
 

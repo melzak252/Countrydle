@@ -120,9 +120,9 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
   },
   {
     id: 'medium',
-    label: 'Mid',
-    shortLabel: 'M',
-    title: 'Medium: progressive clues (no filler) + blue highlight for latest clue only',
+    label: 'Normal',
+    shortLabel: 'N',
+    title: 'Normal: progressive clues (no filler) + combined blue intersection',
     activeClass: 'bg-[#9a6b2f]/15 text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]',
   },
   {
@@ -145,7 +145,7 @@ function readStoredDifficulty(): AtlasLinkDifficulty {
 }
 
 function difficultyDisplayLabel(difficulty: AtlasLinkDifficulty): string {
-  return difficulty === 'easy' ? 'Easy' : difficulty === 'hard' ? 'Hard' : 'Medium';
+  return difficulty === 'easy' ? 'Easy' : difficulty === 'hard' ? 'Hard' : 'Normal';
 }
 
 function heatToMarkerColor(heat: AtlasLinkHeat): MapMarkerColor {
@@ -645,27 +645,14 @@ export default function AtlasLinkPage() {
     return map;
   }, [records]);
 
-  const latestNonDryMatches = useMemo(() => {
-    for (let i = records.length - 1; i >= 0; i -= 1) {
-      const rec = records[i];
-      if (rec.correct || !rec.clue || rec.clue.is_dry_fallback) continue;
-      if (Array.isArray(rec.clue.matching_countries) && rec.clue.matching_countries.length > 0) {
-        return rec.clue.matching_countries;
-      }
-    }
-    return [];
-  }, [records]);
-
   const activeBlueCountries = useMemo(() => {
     if (isHard) return [];
     const source =
       pinnedClueKey && clueMatchesByKey.has(pinnedClueKey)
         ? clueMatchesByKey.get(pinnedClueKey)!.countries
-        : difficulty === 'easy'
-          ? candidateCountries
-          : latestNonDryMatches;
+        : candidateCountries;
     return source.filter((name) => !guessedNormalized.has(normalizeLookup(name)));
-  }, [candidateCountries, clueMatchesByKey, difficulty, guessedNormalized, isHard, latestNonDryMatches, pinnedClueKey]);
+  }, [candidateCountries, clueMatchesByKey, guessedNormalized, isHard, pinnedClueKey]);
 
   const autoEntityMarkings = useMemo(() => {
     if (isHard) return {};
@@ -1017,7 +1004,7 @@ export default function AtlasLinkPage() {
                       <span>2. Blue vs. Yellow</span>
                     </div>
                     <p className="text-xs leading-relaxed text-app-text-secondary">
-                      Yellow marks countries you already clicked. Blue highlights matching countries — intersected on <strong>Easy</strong>, latest/clicked clue on <strong>Mid</strong>.
+                      Yellow marks countries you already clicked. Blue highlights countries matching all your clues so far on <strong>Easy</strong> &amp; <strong>Normal</strong>.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1032,9 +1019,9 @@ export default function AtlasLinkPage() {
                       <span>3. Three difficulties</span>
                     </div>
                     <p className="text-xs leading-relaxed text-app-text-secondary">
-                      <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; combined intersection.{' '}
-                      <strong className="text-[#7a5320] dark:text-[#f2c88a]">Mid</strong>: no filler, single-clue blue.{' '}
-                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: no auto-highlights; toggle <strong>Mark</strong> (stripes the map) or right-click to paint your own 4-color notes.
+                      <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; blue intersection.{' '}
+                      <strong className="text-[#7a5320] dark:text-[#f2c88a]">Normal</strong>: progressive clues &amp; blue intersection.{' '}
+                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: progressive clues &amp; no auto-highlights; toggle <strong>Mark</strong> (stripes the map) or right-click to paint your own 4-color notes.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1399,9 +1386,7 @@ export default function AtlasLinkPage() {
                   }
                   title={
                     showMatchingHighlight
-                      ? difficulty === 'easy'
-                        ? 'Combined intersection of all clues highlighted in blue (click to turn off)'
-                        : 'Latest (or clicked) clue highlighted in blue (click to turn off)'
+                      ? 'Countries matching all clues so far are highlighted in blue (click to turn off)'
                       : 'Turn on blue highlight'
                   }
                   className={`flex h-10 shrink-0 items-center gap-1.5 border-r border-app-border/15 px-3 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${

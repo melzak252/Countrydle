@@ -1579,7 +1579,7 @@ def evaluate_turn(
 
     candidate_countries = (
         sorted(index.countries[cid].name for cid in new_rem)
-        if difficulty == "easy" and len(new_clue_pool) < len(index.eligible_ids)
+        if difficulty != "hard" and len(new_clue_pool) < len(index.eligible_ids)
         else []
     )
 

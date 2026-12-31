@@ -512,7 +512,7 @@ export default function AtlasLinkWalkthroughDemo({
                 >
                   Easy
                 </span>
-                <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Mid</span>
+                <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Normal</span>
                 <span
                   className={`flex items-center border-l border-app-border/20 px-1.5 ${
                     isMarkStep
