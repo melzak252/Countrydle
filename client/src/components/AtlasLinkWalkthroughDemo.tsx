@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureCollection } from 'geojson';
 import { Check, Pause, Play, Search, Trophy } from 'lucide-react';
+import { useMapData } from '../hooks/useMapData';
 import { isPrerenderCapture } from '../lib/pageMetadata';
-import { normalizeGlobeName } from '../lib/globeHelpers';
+import { getGlobePalette, normalizeGlobeName } from '../lib/globeHelpers';
 import type { MapInteractionState } from '../lib/mapMarkings';
 import type { MapMarkerColor } from '../stores/gameStore';
+import { useThemeStore } from '../stores/themeStore';
 import {
   WALKTHROUGH_COUNTRIES,
   WALKTHROUGH_MAP_HEIGHT,
@@ -41,15 +42,10 @@ const MED_EUROPE_CODES = new Set(['ES', 'IT', 'HR', 'SI', 'BA', 'ME', 'AL']);
 const BORDER_AUSTRIA_KEYS = new Set(['ITALY', 'SLOVENIA']);
 const BORDER_AUSTRIA_CODES = new Set(['IT', 'SI']);
 
-let cachedWorldGeoJsonPromise: Promise<FeatureCollection> | null = null;
-function loadDemoWorldGeoJson(): Promise<FeatureCollection> {
-  if (!cachedWorldGeoJsonPromise) {
-    cachedWorldGeoJsonPromise = fetch('/countries_50m.geojson').then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json() as Promise<FeatureCollection>;
-    });
-  }
-  return cachedWorldGeoJsonPromise;
+function GlobeBackdropPlaceholder() {
+  const isDark = useThemeStore((state) => state.theme === 'dark');
+  const palette = getGlobePalette(isDark);
+  return <div className="h-full w-full" style={{ background: palette.backdrop }} aria-hidden="true" />;
 }
 
 interface StepDef {
@@ -201,7 +197,7 @@ export default function AtlasLinkWalkthroughDemo({
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(() => (capture ? 14200 : 0));
-  const [geoJson, setGeoJson] = useState<FeatureCollection | null>(null);
+  const { data: geoJson, error: mapError } = useMapData('/countries_50m.geojson', !capture);
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
@@ -212,21 +208,6 @@ export default function AtlasLinkWalkthroughDemo({
     mq.addEventListener?.('change', sync);
     return () => mq.removeEventListener?.('change', sync);
   }, []);
-
-  useEffect(() => {
-    if (capture) return;
-    let active = true;
-    loadDemoWorldGeoJson()
-      .then((data) => {
-        if (active) setGeoJson(data);
-      })
-      .catch(() => {
-        if (active) setWebglFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [capture]);
 
   useEffect(() => {
     const el = stageOuterRef.current;
@@ -257,12 +238,12 @@ export default function AtlasLinkWalkthroughDemo({
   }, []);
 
   useEffect(() => {
-    if (capture || isPaused || !isVisible || reducedMotion) return;
+    if (capture || isPaused || !isVisible || reducedMotion || (!geoJson && !webglFailed && !mapError)) return;
     const timer = window.setInterval(() => {
       setElapsedMs((prev) => (prev + TICK_MS) % LOOP_MS);
     }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [capture, isPaused, isVisible, reducedMotion]);
+  }, [capture, isPaused, isVisible, reducedMotion, geoJson, webglFailed, mapError]);
 
   const { allCountryNames, europePool, medEuropePool, austriaBorderPool } = useMemo(() => {
     const eligible = new Set<string>();
@@ -394,7 +375,7 @@ export default function AtlasLinkWalkthroughDemo({
     );
   };
 
-  const useLiveGlobe = !capture && !webglFailed && Boolean(geoJson);
+  const useFallbackMap = capture || webglFailed || mapError;
 
   return (
     <figure
@@ -418,17 +399,15 @@ export default function AtlasLinkWalkthroughDemo({
         >
           {/* Full-screen Map Layer */}
           <div className="absolute inset-0 z-0">
-            {useLiveGlobe && geoJson ? (
-              <Suspense
-                fallback={
-                  <SvgFallbackMap
-                    clickedFrance={clickedFrance}
-                    clickedGreece={clickedGreece}
-                    clickedAustria={clickedAustria}
-                    showSolved={showSolved}
-                  />
-                }
-              >
+            {useFallbackMap ? (
+              <SvgFallbackMap
+                clickedFrance={clickedFrance}
+                clickedGreece={clickedGreece}
+                clickedAustria={clickedAustria}
+                showSolved={showSolved}
+              />
+            ) : geoJson ? (
+              <Suspense fallback={<GlobeBackdropPlaceholder />}>
                 <WorldGlobeMap
                   geoJsonData={geoJson}
                   eligibleNames={allCountryNames}
@@ -445,12 +424,7 @@ export default function AtlasLinkWalkthroughDemo({
                 />
               </Suspense>
             ) : (
-              <SvgFallbackMap
-                clickedFrance={clickedFrance}
-                clickedGreece={clickedGreece}
-                clickedAustria={clickedAustria}
-                showSolved={showSolved}
-              />
+              <GlobeBackdropPlaceholder />
             )}
           </div>
 

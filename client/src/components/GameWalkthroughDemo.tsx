@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureCollection } from 'geojson';
 import { Check, ChevronUp, Compass, Home, MessageSquare, Minus, Pause, Play, Plus, Send, Target, Trophy, X } from 'lucide-react';
+import { useMapData } from '../hooks/useMapData';
 import { isPrerenderCapture } from '../lib/pageMetadata';
-import { normalizeGlobeName } from '../lib/globeHelpers';
+import { getGlobePalette, normalizeGlobeName } from '../lib/globeHelpers';
 import type { MapInteractionState } from '../lib/mapMarkings';
 import type { MapMarkerColor } from '../stores/gameStore';
+import { useThemeStore } from '../stores/themeStore';
 import {
   WALKTHROUGH_COUNTRIES,
   WALKTHROUGH_EUROPE_COUNT,
@@ -44,15 +45,10 @@ const GERMANY_NEIGHBOR_KEYS = new Set([
 
 const GERMANY_NEIGHBOR_CODES = new Set(['FR', 'PL', 'NL', 'BE', 'LU', 'CH', 'AT', 'CZ', 'DK']);
 
-let cachedWorldGeoJsonPromise: Promise<FeatureCollection> | null = null;
-function loadDemoWorldGeoJson(): Promise<FeatureCollection> {
-  if (!cachedWorldGeoJsonPromise) {
-    cachedWorldGeoJsonPromise = fetch('/countries_50m.geojson').then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json() as Promise<FeatureCollection>;
-    });
-  }
-  return cachedWorldGeoJsonPromise;
+function GlobeBackdropPlaceholder() {
+  const isDark = useThemeStore((state) => state.theme === 'dark');
+  const palette = getGlobePalette(isDark);
+  return <div className="h-full w-full" style={{ background: palette.backdrop }} aria-hidden="true" />;
 }
 
 interface StepDef {
@@ -227,7 +223,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(() => (capture ? 19600 : 0));
-  const [geoJson, setGeoJson] = useState<FeatureCollection | null>(null);
+  const { data: geoJson, error: mapError } = useMapData('/countries_50m.geojson', !capture);
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
@@ -238,21 +234,6 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
     mq.addEventListener?.('change', sync);
     return () => mq.removeEventListener?.('change', sync);
   }, []);
-
-  useEffect(() => {
-    if (capture) return;
-    let active = true;
-    loadDemoWorldGeoJson()
-      .then((data) => {
-        if (active) setGeoJson(data);
-      })
-      .catch(() => {
-        if (active) setWebglFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [capture]);
 
   useEffect(() => {
     const el = stageOuterRef.current;
@@ -283,12 +264,12 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   }, []);
 
   useEffect(() => {
-    if (capture || isPaused || !isVisible || reducedMotion) return;
+    if (capture || isPaused || !isVisible || reducedMotion || (!geoJson && !webglFailed && !mapError)) return;
     const timer = window.setInterval(() => {
       setElapsedMs((prev) => (prev + TICK_MS) % LOOP_MS);
     }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [capture, isPaused, isVisible, reducedMotion]);
+  }, [capture, isPaused, isVisible, reducedMotion, geoJson, webglFailed, mapError]);
 
   const { allCountryNames, europeAutoMarkings, afterNegativeAutoMarkings } = useMemo(() => {
     const eligible = new Set<string>();
@@ -398,7 +379,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
     setElapsedMs(isPaused || reducedMotion ? DEMO_STEPS[index].previewMs : DEMO_STEPS[index].startMs + 100);
   };
 
-  const useLiveGlobe = !capture && !webglFailed && Boolean(geoJson);
+  const useFallbackMap = capture || webglFailed || mapError;
 
   return (
     <figure
@@ -433,17 +414,15 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
           >
             {/* Map / Real 3D Globe background */}
             <div className="pointer-events-none absolute inset-0">
-              {useLiveGlobe && geoJson ? (
-                <Suspense
-                  fallback={
-                    <SvgFallbackMap
-                      showEuropeHighlight={showEuropeHighlight}
-                      showNegativeHighlight={showNegativeHighlight}
-                      showSolved={showSolved}
-                      waveProgress={waveProgress}
-                    />
-                  }
-                >
+              {useFallbackMap ? (
+                <SvgFallbackMap
+                  showEuropeHighlight={showEuropeHighlight}
+                  showNegativeHighlight={showNegativeHighlight}
+                  showSolved={showSolved}
+                  waveProgress={waveProgress}
+                />
+              ) : geoJson ? (
+                <Suspense fallback={<GlobeBackdropPlaceholder />}>
                   <WorldGlobeMap
                     geoJsonData={geoJson}
                     eligibleNames={allCountryNames}
@@ -460,12 +439,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
                   />
                 </Suspense>
               ) : (
-                <SvgFallbackMap
-                  showEuropeHighlight={showEuropeHighlight}
-                  showNegativeHighlight={showNegativeHighlight}
-                  showSolved={showSolved}
-                  waveProgress={waveProgress}
-                />
+                <GlobeBackdropPlaceholder />
               )}
             </div>
 
