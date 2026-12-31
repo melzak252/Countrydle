@@ -1,5 +1,5 @@
 {
-  "version": "2.12.0",
-  "title": "Atlas Link Game Mode & Redesigned Geography Blog",
-  "body": "- Launched Atlas Link, a new map-based deduction game mode with Daily (Normal) and Endless (Easy, Normal, Hard) challenges, progressive clues, client-side map marking, interactive walkthrough guides, and community result sharing.\n- Redesigned daily Blog recaps to highlight Country at a Glance dossiers and an interactive Where Players Missed comparison map right at the top.\n- Replaced the single-question blog quiz with 4 to 5 categorized Wikipedia curiosities featuring verified section links, and upgraded the recap generator model for more reliable daily articles."
+  "version": "2.12.1",
+  "title": "Countrydle Question Accuracy & Spoiler Protection Fixes",
+  "body": "- Fixed fallback clarifications so property questions (such as flag colors or dominant language) restate the player's question cleanly without leaking unasked clues.\n- Added fast local templates for majority religion, spoken language, Slavic/Romance/Germanic language group, and surrounded-by-water island phrasing.\n- Prevented internal planner placeholders from leaking into clarification prompts, stopped fallback rewrites from distorting spoken or main language questions into official language checks, and stripped internal context phrasing from explanations."
 }
