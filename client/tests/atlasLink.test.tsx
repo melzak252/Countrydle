@@ -62,7 +62,12 @@ mock.module('../src/services/api', () => ({
     getServerTime: async () => new Date('2026-12-29T12:00:00Z').toISOString(),
   },
   atlasLinkService: {
-    getSession: async () => mockSession,
+    getSession: async (mode = 'daily', difficulty = 'medium') => ({
+      ...mockSession,
+      mode,
+      difficulty,
+      seed: `${mockSession.seed}-${difficulty}`,
+    }),
     submitGuess: async (payload: { guess: string; previous_guesses: string[] }): Promise<AtlasLinkGuessResponse> => {
       lastGuessPayload = payload;
       if (payload.guess === 'France') {
@@ -203,6 +208,7 @@ describe('AtlasLinkPage', () => {
 
       expect(container.querySelectorAll('[data-category-slot]').length).toBe(0);
       expect(container.textContent).toContain('0/10');
+      expect(container.querySelector('[role="group"][aria-label="Difficulty"]')).toBeTruthy();
 
       const clickFrance = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click France',
@@ -264,6 +270,21 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('Kingdom of Spain');
       expect(container.textContent).toContain('Share');
       expect(container.textContent).toContain('Play Endless');
+
+      // Switch to Hard difficulty: orange highlight toggle disappears and showAutoMarkings is false
+      const hardBtn = Array.from(
+        container.querySelectorAll('[role="group"][aria-label="Difficulty"] button'),
+      ).find((b) => b.textContent?.includes('Hard')) as HTMLButtonElement;
+      expect(hardBtn).toBeTruthy();
+      await act(async () => {
+        hardBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(hardBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(
+        container.querySelector('button[aria-label*="orange matching countries"]'),
+      ).toBeNull();
+      expect(lastMapInteraction?.showAutoMarkings).toBe(false);
     } finally {
       await cleanup();
     }

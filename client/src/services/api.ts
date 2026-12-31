@@ -1250,9 +1250,10 @@ export const worldChallengeService = {
 export const atlasLinkService = {
   getSession: async (
     mode: import('../types').AtlasLinkMode = 'daily',
+    difficulty: import('../types').AtlasLinkDifficulty = 'medium',
     seed?: string,
   ): Promise<import('../types').AtlasLinkSessionResponse> => {
-    const params: Record<string, string> = { mode };
+    const params: Record<string, string> = { mode, difficulty };
     if (seed) params.seed = seed;
     const response = await api.get<import('../types').AtlasLinkSessionResponse>(
       '/atlas-link/session',

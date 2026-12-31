@@ -100,6 +100,7 @@ def test_border_clue_wins_even_when_only_two_unguessed_candidates_remain():
         rem_unguessed={uz},
         used_feats=set(),
         flag_used=False,
+        difficulty="easy",
     )
     assert clue.tier == "border"
     assert clue.tier_rank == 1
@@ -249,7 +250,7 @@ def test_tier_hierarchy_prefers_tier1_over_tier2_and_flag():
     spain = index.resolve_country_id("Spain")
     assert france is not None and spain is not None
 
-    # Direct neighbors -> Tier 1 border beats everything
+    # Direct neighbors -> Tier 1 border beats everything on Easy
     clue, _heat, _short, _cp, _rem, _fk, _uf = _pick_clue_for_click(
         index,
         guess_id=france,
@@ -258,7 +259,9 @@ def test_tier_hierarchy_prefers_tier1_over_tier2_and_flag():
         rem_unguessed=set(index.eligible_ids) - {france},
         used_feats=set(),
         flag_used=False,
+        difficulty="easy",
     )
+    assert clue.tier == "border"
     assert clue.tier_rank == 1
 
     # Non-neighbors sharing Tier 1 core facts -> must pick Tier 1 core, not Tier 2/3
@@ -273,9 +276,62 @@ def test_tier_hierarchy_prefers_tier1_over_tier2_and_flag():
         rem_unguessed=set(index.eligible_ids) - {brazil},
         used_feats=set(),
         flag_used=False,
+        difficulty="easy",
     )
     assert clue_np.tier == "core"
     assert clue_np.tier_rank == 1
+
+
+def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_highlights():
+    index = _idx()
+    france = index.resolve_country_id("France")
+    spain = index.resolve_country_id("Spain")
+    assert france is not None and spain is not None
+
+    # Click 1 on Medium holds back direct land border and returns a broader Tier 1 clue
+    clue_med_1, *_ = _pick_clue_for_click(
+        index,
+        guess_id=france,
+        target_id=spain,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {france},
+        used_feats=set(),
+        flag_used=False,
+        click_number=1,
+        seed="det-seed-1",
+        difficulty="medium",
+    )
+    assert clue_med_1.tier != "border"
+    assert clue_med_1.tier_rank == 1
+
+    # Deterministic replay: same seed + click_number yields identical clue
+    clue_med_1_repeat, *_ = _pick_clue_for_click(
+        index,
+        guess_id=france,
+        target_id=spain,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids) - {france},
+        used_feats=set(),
+        flag_used=False,
+        click_number=1,
+        seed="det-seed-1",
+        difficulty="medium",
+    )
+    assert clue_med_1_repeat == clue_med_1
+
+    # Hard produces the exact same clue as Medium, but omits matching_countries and candidate_countries
+    rec_med, *_ , cand_med = evaluate_turn(
+        index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="medium"
+    )
+    rec_hard, *_ , cand_hard = evaluate_turn(
+        index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="hard"
+    )
+    assert rec_med.clue is not None and rec_hard.clue is not None
+    assert rec_hard.clue.label == rec_med.clue.label
+    assert rec_med.clue.matching_countries
+    assert cand_med
+    assert rec_hard.clue.matching_countries == []
+    assert cand_hard == []
 
 
 def test_tokens_deterministic_target_and_tamper_rejection():
@@ -286,12 +342,17 @@ def test_tokens_deterministic_target_and_tamper_rejection():
     assert t1 in index.countries
 
     tok = generate_atlas_link_token(
-        seed="daily-2026-12-29", mode="daily", target_id=t1, max_clicks=10
+        seed="daily-2026-12-29-hard",
+        mode="daily",
+        target_id=t1,
+        max_clicks=10,
+        difficulty="hard",
     )
     parsed = verify_atlas_link_token(tok)
     assert parsed is not None
-    assert parsed.seed == "daily-2026-12-29"
+    assert parsed.seed == "daily-2026-12-29-hard"
     assert parsed.mode == "daily"
+    assert parsed.difficulty == "hard"
     assert parsed.target_id == t1
     assert parsed.max_clicks == 10
 
@@ -382,10 +443,11 @@ def test_atlas_link_api_routes(monkeypatch):
     test_app.dependency_overrides[routes.get_db] = dummy_db
 
     client = TestClient(test_app)
-    res = client.get("/atlas-link/session?mode=daily")
+    res = client.get("/atlas-link/session?mode=daily&difficulty=hard")
     assert res.status_code == 200
     sess = res.json()
     assert sess["mode"] == "daily"
+    assert sess["difficulty"] == "hard"
     assert sess["max_clicks"] == 10
     assert len(sess["categories"]) == 8
     assert len(sess["countries"]) >= 180

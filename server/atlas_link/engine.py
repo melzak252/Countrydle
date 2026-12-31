@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -20,6 +21,7 @@ from schemas.atlas_link import (
     AtlasLinkCategorySlot,
     AtlasLinkClue,
     AtlasLinkCountryOption,
+    AtlasLinkDifficulty,
     AtlasLinkGuessRecord,
     AtlasLinkHeat,
     AtlasLinkRarity,
@@ -222,6 +224,7 @@ class AtlasLinkTokenPayload:
     mode: Literal["daily", "endless"]
     target_id: int
     max_clicks: int
+    difficulty: AtlasLinkDifficulty = "medium"
 
 
 @dataclass
@@ -703,6 +706,42 @@ def _apply_clue_to_slots(
         slot.locked = True
 
 
+def _build_border_clue(
+    index: AtlasLinkIndex,
+    guess: CountryEntry,
+    border_key: str,
+    border_members: frozenset[int],
+    clue_pool: set[int],
+    rem_unguessed: set[int],
+    hide_matches: bool,
+) -> tuple[AtlasLinkClue, AtlasLinkHeat, str, set[int], set[int], str, bool]:
+    clue = AtlasLinkClue(
+        tier="border",
+        tier_rank=1,
+        category="geo",
+        label=f"Borders {guess.name}!",
+        detail=f"Shares a land border with {guess.name}.",
+        shared_count=len(border_members),
+        rarity="border",
+        is_dry_fallback=False,
+        short_label=f"Borders {guess.name}",
+        matching_countries=(
+            []
+            if hide_matches
+            else sorted(index.countries[cid].name for cid in border_members)
+        ),
+    )
+    return (
+        clue,
+        "border",
+        f"Borders {guess.name}",
+        clue_pool & border_members,
+        rem_unguessed & border_members,
+        border_key,
+        False,
+    )
+
+
 def _pick_clue_for_click(
     index: AtlasLinkIndex,
     guess_id: int,
@@ -711,45 +750,35 @@ def _pick_clue_for_click(
     rem_unguessed: set[int],
     used_feats: set[str],
     flag_used: bool,
+    *,
+    click_number: int = 1,
+    seed: str = "",
+    difficulty: AtlasLinkDifficulty = "medium",
 ) -> tuple[AtlasLinkClue, AtlasLinkHeat, str, set[int], set[int], Optional[str], bool]:
     guess = index.countries[guess_id]
-    target = index.countries[target_id]
+    progressive = difficulty in ("medium", "hard")
+    hide_matches = difficulty == "hard"
 
-    # Tier 1a: Direct land border (always top priority when non-redundant)
+    # Optional direct land border candidate
+    border_key = f"__border__{guess_id}"
+    border_members: Optional[frozenset[int]] = None
     if target_id in index.borders[guess_id]:
-        border_key = f"__border__{guess_id}"
-        border_members = index.borders[guess_id]
-        if border_key not in used_feats and len(clue_pool & border_members) < len(clue_pool):
-            clue = AtlasLinkClue(
-                tier="border",
-                tier_rank=1,
-                category="geo",
-                label=f"Borders {guess.name}!",
-                detail=f"Shares a land border with {guess.name}.",
-                shared_count=len(border_members),
-                rarity="border",
-                is_dry_fallback=False,
-                short_label=f"Borders {guess.name}",
-                matching_countries=sorted(
-                    index.countries[cid].name for cid in border_members
-                ),
-            )
-            return (
-                clue,
-                "border",
-                f"Borders {guess.name}",
-                clue_pool & border_members,
-                rem_unguessed & border_members,
-                border_key,
-                False,
-            )
+        bm = index.borders[guess_id]
+        if border_key not in used_feats and len(clue_pool & bm) < len(clue_pool):
+            border_members = bm
+
+    # Easy mode: direct land border is always top priority when non-redundant
+    if not progressive and border_members is not None:
+        return _build_border_clue(
+            index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
+        )
 
     # Tiers 1 -> 2 -> 3 (strict hierarchy; Tier 3 simple flag capped at 1 per game)
     shared = (index.country_features[guess_id] & index.country_features[target_id]) - used_feats
     for tier_rank in (1, 2, 3):
         if tier_rank == 3 and flag_used:
             continue
-        candidates: list[tuple[int, int, int, int, str, FeatureDef]] = []
+        candidates: list[tuple[int, int, int, int, str, Optional[FeatureDef]]] = []
         for fk in shared:
             feat = index.features[fk]
             if feat.tier_rank != tier_rank:
@@ -768,9 +797,60 @@ def _pick_clue_for_click(
                         feat,
                     )
                 )
+        # In progressive modes (Medium/Hard), unlock land borders into the Tier 1 pool at click 3+
+        if progressive and tier_rank == 1 and click_number >= 3 and border_members is not None:
+            after_clue = len(clue_pool & border_members)
+            after_rem = len(rem_unguessed & border_members)
+            narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
+            candidates.append(
+                (
+                    narrows_rem_pen,
+                    after_rem,
+                    after_clue,
+                    len(border_members),
+                    border_key,
+                    None,
+                )
+            )
         if candidates:
-            candidates.sort()
-            _, _, _, global_size, fk, feat = candidates[0]
+            candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
+            if not progressive or len(candidates) == 1:
+                chosen = candidates[0]
+            else:
+                progress = min(1.0, max(0.0, (click_number - 1) / 5.0))
+                target_r = 1.0 - progress
+                sigma = 0.35 - 0.13 * progress
+                n = len(candidates)
+                weights = [
+                    math.exp(-(((i / (n - 1)) - target_r) ** 2) / (2.0 * sigma * sigma))
+                    for i in range(n)
+                ]
+                digest = hashlib.sha256(
+                    f"atlas-link:pick:{seed}:{target_id}:{click_number}:{guess_id}:{tier_rank}".encode(
+                        "utf-8"
+                    )
+                ).digest()
+                u = (int.from_bytes(digest[:8], "big") / float(1 << 64)) * sum(weights)
+                acc = 0.0
+                chosen = candidates[-1]
+                for cand, w in zip(candidates, weights):
+                    acc += w
+                    if u <= acc:
+                        chosen = cand
+                        break
+
+            _, _, _, global_size, fk, feat = chosen
+            if feat is None:
+                assert border_members is not None
+                return _build_border_clue(
+                    index,
+                    guess,
+                    border_key,
+                    border_members,
+                    clue_pool,
+                    rem_unguessed,
+                    hide_matches,
+                )
             rarity, heat = _rarity_for_count(global_size)
             clue = AtlasLinkClue(
                 tier=feat.tier,
@@ -782,8 +862,10 @@ def _pick_clue_for_click(
                 rarity=rarity,
                 is_dry_fallback=False,
                 short_label=feat.short_label,
-                matching_countries=sorted(
-                    index.countries[cid].name for cid in feat.member_ids
+                matching_countries=(
+                    []
+                    if hide_matches
+                    else sorted(index.countries[cid].name for cid in feat.member_ids)
                 ),
             )
             return (
@@ -795,6 +877,12 @@ def _pick_clue_for_click(
                 fk,
                 tier_rank == 3,
             )
+
+    # Progressive fallback: if border was held back on early clicks and nothing else narrowed, reveal border instead of a dry click
+    if progressive and border_members is not None:
+        return _build_border_clue(
+            index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
+        )
 
     # Tier 4: Dry-click fallback (no new narrowing link)
     has_any_core_or_simple_overlap = target_id in index.borders[guess_id] or any(
@@ -866,9 +954,10 @@ def generate_atlas_link_token(
     mode: Literal["daily", "endless"],
     target_id: int,
     max_clicks: int = MAX_CLICKS,
+    difficulty: AtlasLinkDifficulty = "medium",
 ) -> str:
     raw = json.dumps(
-        {"s": seed, "m": mode, "t": target_id, "x": max_clicks},
+        {"s": seed, "m": mode, "t": target_id, "x": max_clicks, "d": difficulty},
         separators=(",", ":"),
         sort_keys=True,
     ).encode("utf-8")
@@ -892,11 +981,15 @@ def verify_atlas_link_token(token: str) -> Optional[AtlasLinkTokenPayload]:
         mode = data["m"]
         if mode not in ("daily", "endless"):
             return None
+        difficulty = data.get("d", "medium")
+        if difficulty not in ("easy", "medium", "hard"):
+            return None
         return AtlasLinkTokenPayload(
             seed=str(data["s"]),
             mode=mode,
             target_id=int(data["t"]),
             max_clicks=int(data["x"]),
+            difficulty=difficulty,
         )
     except Exception:
         return None
@@ -907,6 +1000,9 @@ def replay_state(
     target_id: int,
     previous_guesses: Sequence[str],
     max_clicks: int = MAX_CLICKS,
+    *,
+    seed: str = "",
+    difficulty: AtlasLinkDifficulty = "medium",
 ) -> tuple[
     set[int],
     set[int],
@@ -942,6 +1038,9 @@ def replay_state(
                 rem_unguessed,
                 used_feats,
                 flag_used,
+                click_number=len(guessed_ids),
+                seed=seed,
+                difficulty=difficulty,
             )
         )
         if used_fk is not None:
@@ -962,6 +1061,9 @@ def evaluate_turn(
     previous_guesses: Sequence[str],
     new_guess: str,
     max_clicks: int = MAX_CLICKS,
+    *,
+    seed: str = "",
+    difficulty: AtlasLinkDifficulty = "medium",
 ) -> tuple[
     AtlasLinkGuessRecord,
     list[AtlasLinkCategorySlot],
@@ -976,7 +1078,14 @@ def evaluate_turn(
         raise ValueError(f"Unknown country: {new_guess}")
 
     clue_pool, rem_unguessed, used_feats, guessed_ids, flag_used, already_won, slots = (
-        replay_state(index, target_id, previous_guesses, max_clicks=max_clicks)
+        replay_state(
+            index,
+            target_id,
+            previous_guesses,
+            max_clicks=max_clicks,
+            seed=seed,
+            difficulty=difficulty,
+        )
     )
     if already_won:
         raise ValueError("Game is already won.")
@@ -1011,6 +1120,9 @@ def evaluate_turn(
             rem_unguessed,
             used_feats,
             flag_used,
+            click_number=click_number,
+            seed=seed,
+            difficulty=difficulty,
         )
     )
     flag_used_after = flag_used or used_flag_now
@@ -1018,9 +1130,13 @@ def evaluate_turn(
         _apply_clue_to_slots(slots, clue, short_label)
 
     candidate_countries = (
-        sorted(index.countries[cid].name for cid in new_rem)
-        if len(new_clue_pool) < len(index.eligible_ids)
-        else []
+        []
+        if difficulty == "hard"
+        else (
+            sorted(index.countries[cid].name for cid in new_rem)
+            if len(new_clue_pool) < len(index.eligible_ids)
+            else []
+        )
     )
 
     record = AtlasLinkGuessRecord(

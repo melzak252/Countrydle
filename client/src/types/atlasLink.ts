@@ -16,6 +16,8 @@ export type AtlasLinkHeat = 'win' | 'border' | 'rare' | 'medium' | 'broad' | 'dr
 
 export type AtlasLinkMode = 'daily' | 'endless';
 
+export type AtlasLinkDifficulty = 'easy' | 'medium' | 'hard';
+
 export interface AtlasLinkClue {
   tier: AtlasLinkTier;
   tier_rank: 1 | 2 | 3 | 4;
@@ -54,6 +56,7 @@ export interface AtlasLinkSessionResponse {
   token: string;
   seed: string;
   mode: AtlasLinkMode;
+  difficulty?: AtlasLinkDifficulty;
   date: string;
   max_clicks: number;
   categories: AtlasLinkCategorySlot[];

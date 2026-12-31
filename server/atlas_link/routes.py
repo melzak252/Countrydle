@@ -25,6 +25,7 @@ from atlas_link.engine import (
 from db import get_db
 from db.models import User
 from schemas.atlas_link import (
+    AtlasLinkDifficulty,
     AtlasLinkGiveUpRequest,
     AtlasLinkGuessRecord,
     AtlasLinkGuessRequest,
@@ -55,7 +56,7 @@ async def _record_daily_completion(
     if mode != "daily" or not seed.startswith("daily-"):
         return
     try:
-        record_date = date.fromisoformat(seed[len("daily-") :])
+        record_date = date.fromisoformat(seed[len("daily-") : len("daily-") + 10])
         from stats.service import record_mode_result
 
         user_id = user.id if user is not None else None
@@ -83,13 +84,14 @@ async def _record_daily_completion(
 @router.get("/session", response_model=AtlasLinkSessionResponse)
 async def get_session(
     mode: Literal["daily", "endless"] = Query("daily"),
+    difficulty: AtlasLinkDifficulty = Query("medium"),
     seed: Optional[str] = Query(None, max_length=64),
 ):
     """Initialize a daily or endless Atlas Link session without leaking the target."""
     index = get_atlas_link_index()
     today_str = datetime.now(timezone.utc).date().isoformat()
     if mode == "daily":
-        effective_seed = f"daily-{today_str}"
+        effective_seed = f"daily-{today_str}-{difficulty}"
     else:
         cleaned = (seed or "").strip()
         effective_seed = cleaned if cleaned else f"endless-{secrets.token_hex(4)}"
@@ -100,11 +102,13 @@ async def get_session(
         mode=mode,
         target_id=target_id,
         max_clicks=MAX_CLICKS,
+        difficulty=difficulty,
     )
     return AtlasLinkSessionResponse(
         token=token,
         seed=effective_seed,
         mode=mode,
+        difficulty=difficulty,
         date=today_str,
         max_clicks=MAX_CLICKS,
         categories=_empty_slots(),
@@ -150,6 +154,8 @@ async def submit_guess(
             body.previous_guesses,
             body.guess,
             max_clicks=payload.max_clicks,
+            seed=payload.seed,
+            difficulty=payload.difficulty,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -218,6 +224,8 @@ async def give_up(
         payload.target_id,
         body.previous_guesses,
         max_clicks=payload.max_clicks,
+        seed=payload.seed,
+        difficulty=payload.difficulty,
     )
     ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
     dossier = build_target_dossier(index, payload.target_id)

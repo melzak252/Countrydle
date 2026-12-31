@@ -20,6 +20,7 @@ AtlasLinkCategory = Literal[
 AtlasLinkRarity = Literal["rare", "uncommon", "common", "border", "fallback"]
 AtlasLinkHeat = Literal["win", "border", "rare", "medium", "broad", "dry"]
 AtlasLinkMode = Literal["daily", "endless"]
+AtlasLinkDifficulty = Literal["easy", "medium", "hard"]
 
 
 class AtlasLinkClue(BaseModel):
@@ -60,6 +61,7 @@ class AtlasLinkSessionResponse(BaseModel):
     token: str
     seed: str
     mode: AtlasLinkMode
+    difficulty: AtlasLinkDifficulty = "medium"
     date: str
     max_clicks: int
     categories: list[AtlasLinkCategorySlot]

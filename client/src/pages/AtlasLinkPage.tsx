@@ -22,6 +22,7 @@ import type {
   AtlasLinkCategory,
   AtlasLinkCategorySlot,
   AtlasLinkCountryOption,
+  AtlasLinkDifficulty,
   AtlasLinkGuessRecord,
   AtlasLinkHeat,
   AtlasLinkMode,
@@ -33,6 +34,7 @@ interface StoredDailyState {
   token: string;
   seed: string;
   date: string;
+  difficulty?: AtlasLinkDifficulty;
   maxClicks: number;
   records: AtlasLinkGuessRecord[];
   categories: AtlasLinkCategorySlot[];
@@ -77,6 +79,51 @@ function normalizeLookup(value: string): string {
 }
 
 const HIGHLIGHT_STORAGE_KEY = 'atlas_link_highlight_matches';
+const DIFFICULTY_STORAGE_KEY = 'atlas_link_difficulty';
+
+const DIFFICULTY_OPTIONS: ReadonlyArray<{
+  id: AtlasLinkDifficulty;
+  label: string;
+  shortLabel: string;
+  title: string;
+  activeClass: string;
+}> = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    shortLabel: 'E',
+    title: 'Easy: sharpest clues from click 1 + orange highlights',
+    activeClass: 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]',
+  },
+  {
+    id: 'medium',
+    label: 'Med',
+    shortLabel: 'M',
+    title: 'Medium: broader clues early, sharper each click + orange highlights',
+    activeClass: 'bg-[#9a6b2f]/15 text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]',
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    shortLabel: 'H',
+    title: 'Hard: progressive clues with no orange map highlights',
+    activeClass: 'bg-[#a84436]/15 text-[#8c3226] dark:bg-[#ea8a7c]/20 dark:text-[#f2a69b]',
+  },
+];
+
+function readStoredDifficulty(): AtlasLinkDifficulty {
+  try {
+    const raw = window.localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+    if (raw === 'easy' || raw === 'medium' || raw === 'hard') return raw;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'medium';
+}
+
+function difficultyDisplayLabel(difficulty: AtlasLinkDifficulty): string {
+  return difficulty === 'easy' ? 'Easy' : difficulty === 'hard' ? 'Hard' : 'Medium';
+}
 
 function heatToMarkerColor(heat: AtlasLinkHeat): MapMarkerColor {
   switch (heat) {
@@ -125,13 +172,16 @@ function rarityDotClass(rarity: AtlasLinkRarity | null | undefined): string {
   }
 }
 
-function dailyStorageKey(dateStr: string): string {
-  return `atlas_link_daily_${dateStr}`;
+function dailyStorageKey(dateStr: string, difficulty: AtlasLinkDifficulty): string {
+  return `atlas_link_daily_${dateStr}_${difficulty}`;
 }
 
-function readStoredDaily(dateStr: string): StoredDailyState | null {
+function readStoredDaily(
+  dateStr: string,
+  difficulty: AtlasLinkDifficulty,
+): StoredDailyState | null {
   try {
-    const raw = window.localStorage.getItem(dailyStorageKey(dateStr));
+    const raw = window.localStorage.getItem(dailyStorageKey(dateStr, difficulty));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDailyState;
     if (!parsed?.token || !Array.isArray(parsed.records) || !Array.isArray(parsed.categories)) {
@@ -143,9 +193,9 @@ function readStoredDaily(dateStr: string): StoredDailyState | null {
   }
 }
 
-function writeStoredDaily(state: StoredDailyState): void {
+function writeStoredDaily(state: StoredDailyState, difficulty: AtlasLinkDifficulty): void {
   try {
-    window.localStorage.setItem(dailyStorageKey(state.date), JSON.stringify(state));
+    window.localStorage.setItem(dailyStorageKey(state.date, difficulty), JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
@@ -154,6 +204,7 @@ function writeStoredDaily(state: StoredDailyState): void {
 export default function AtlasLinkPage() {
   const today = useDailyDate();
   const [mode, setMode] = useState<AtlasLinkMode>('daily');
+  const [difficulty, setDifficulty] = useState<AtlasLinkDifficulty>(() => readStoredDifficulty());
   const [token, setToken] = useState('');
   const [seed, setSeed] = useState('');
   const [sessionDate, setSessionDate] = useState(today);
@@ -200,58 +251,78 @@ export default function AtlasLinkPage() {
     });
   }, []);
 
-  const loadSession = useCallback(async (nextMode: AtlasLinkMode, forceFresh = false) => {
-    setLoading(true);
-    setError(null);
-    setSearchQuery('');
-    setSearchOpen(false);
-    setIsHistoryOpen(false);
-    setIsResultDismissed(false);
-    setPinnedClueKey(null);
-    try {
-      const session = await atlasLinkService.getSession(nextMode);
-      setMode(nextMode);
-      setToken(session.token);
-      setSeed(session.seed);
-      setSessionDate(session.date);
-      setMaxClicks(session.max_clicks);
-      setCountries(session.countries);
-
-      if (nextMode === 'daily' && !forceFresh) {
-        const saved = readStoredDaily(session.date);
-        if (saved && saved.seed === session.seed) {
-          setToken(saved.token || session.token);
-          setRecords(saved.records);
-          setCategories(saved.categories.length ? saved.categories : session.categories);
-          setFlagClueUsed(Boolean(saved.flagClueUsed));
-          setCandidateCountries(Array.isArray(saved.candidateCountries) ? saved.candidateCountries : []);
-          setIsGameOver(Boolean(saved.isGameOver));
-          setWon(Boolean(saved.won));
-          setPoints(saved.points || 0);
-          setTargetCountry(saved.targetCountry || null);
-          startedAtRef.current = saved.startedAt || Date.now();
-          return;
-        }
+  const loadSession = useCallback(
+    async (
+      nextMode: AtlasLinkMode,
+      nextDifficulty: AtlasLinkDifficulty,
+      forceFresh = false,
+    ) => {
+      setLoading(true);
+      setError(null);
+      setSearchQuery('');
+      setSearchOpen(false);
+      setIsHistoryOpen(false);
+      setIsResultDismissed(false);
+      setPinnedClueKey(null);
+      try {
+        window.localStorage.setItem(DIFFICULTY_STORAGE_KEY, nextDifficulty);
+      } catch {
+        // Ignore storage errors
       }
+      try {
+        const session = await atlasLinkService.getSession(nextMode, nextDifficulty);
+        const resolvedDiff = session.difficulty ?? nextDifficulty;
+        setMode(nextMode);
+        setDifficulty(resolvedDiff);
+        setToken(session.token);
+        setSeed(session.seed);
+        setSessionDate(session.date);
+        setMaxClicks(session.max_clicks);
+        setCountries(session.countries);
 
-      setRecords([]);
-      setCategories(session.categories);
-      setFlagClueUsed(false);
-      setCandidateCountries([]);
-      setIsGameOver(false);
-      setWon(false);
-      setPoints(0);
-      setTargetCountry(null);
-      startedAtRef.current = Date.now();
-    } catch {
-      setError('Could not start Atlas Link right now.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        if (nextMode === 'daily' && !forceFresh) {
+          const saved = readStoredDaily(session.date, resolvedDiff);
+          if (saved && saved.seed === session.seed) {
+            setToken(saved.token || session.token);
+            setRecords(saved.records);
+            setCategories(saved.categories.length ? saved.categories : session.categories);
+            setFlagClueUsed(Boolean(saved.flagClueUsed));
+            setCandidateCountries(
+              resolvedDiff === 'hard'
+                ? []
+                : Array.isArray(saved.candidateCountries)
+                  ? saved.candidateCountries
+                  : [],
+            );
+            setIsGameOver(Boolean(saved.isGameOver));
+            setWon(Boolean(saved.won));
+            setPoints(saved.points || 0);
+            setTargetCountry(saved.targetCountry || null);
+            startedAtRef.current = saved.startedAt || Date.now();
+            return;
+          }
+        }
+
+        setRecords([]);
+        setCategories(session.categories);
+        setFlagClueUsed(false);
+        setCandidateCountries([]);
+        setIsGameOver(false);
+        setWon(false);
+        setPoints(0);
+        setTargetCountry(null);
+        startedAtRef.current = Date.now();
+      } catch {
+        setError('Could not start Atlas Link right now.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
-    void loadSession('daily');
+    void loadSession('daily', readStoredDifficulty());
   }, [loadSession]);
 
   // Close popovers on outside click
@@ -273,26 +344,31 @@ export default function AtlasLinkPage() {
   const persistDaily = useCallback(
     (patch: Partial<StoredDailyState>) => {
       if (mode !== 'daily') return;
-      writeStoredDaily({
-        token,
-        seed,
-        date: sessionDate,
-        maxClicks,
-        records,
-        categories,
-        flagClueUsed,
-        candidateCountries,
-        isGameOver,
-        won,
-        points,
-        targetCountry,
-        startedAt: startedAtRef.current,
-        ...patch,
-      });
+      writeStoredDaily(
+        {
+          token,
+          seed,
+          date: sessionDate,
+          difficulty,
+          maxClicks,
+          records,
+          categories,
+          flagClueUsed,
+          candidateCountries,
+          isGameOver,
+          won,
+          points,
+          targetCountry,
+          startedAt: startedAtRef.current,
+          ...patch,
+        },
+        difficulty,
+      );
     },
     [
       candidateCountries,
       categories,
+      difficulty,
       flagClueUsed,
       isGameOver,
       maxClicks,
@@ -425,16 +501,17 @@ export default function AtlasLinkPage() {
 
   const handleShare = useCallback(async () => {
     const label = mode === 'daily' ? sessionDate : `Endless (${seed})`;
+    const diffLabel = difficultyDisplayLabel(difficulty);
     const score = won ? `${records.length}/${maxClicks}` : `X/${maxClicks}`;
     const trail = records.map((r) => heatToEmoji(r.heat)).join('');
-    const text = `Atlas Link ${label} · ${score}\n${trail}\nhttps://countrydle.online/atlas-link`;
+    const text = `Atlas Link (${diffLabel}) ${label} · ${score}\n${trail}\nhttps://countrydle.online/atlas-link`;
     try {
       await navigator.clipboard.writeText(text);
       toast.success('Result copied to clipboard.');
     } catch {
       toast.error('Could not copy result.');
     }
-  }, [maxClicks, mode, records, seed, sessionDate, won]);
+  }, [difficulty, maxClicks, mode, records, seed, sessionDate, won]);
 
   const filteredCountries = useMemo(() => {
     const q = normalizeLookup(searchQuery);
@@ -506,27 +583,30 @@ export default function AtlasLinkPage() {
     return source.filter((name) => !guessedNormalized.has(normalizeLookup(name)));
   }, [candidateCountries, clueMatchesByKey, guessedNormalized, pinnedClueKey]);
 
+  const isHard = difficulty === 'hard';
+
   const autoEntityMarkings = useMemo(() => {
+    if (isHard) return {};
     const markings: Record<string, MapMarkerColor> = {};
     for (const name of activeOrangeCountries) {
       markings[normalizeAutoKey(name)] = 'orange';
     }
     return markings;
-  }, [activeOrangeCountries]);
+  }, [activeOrangeCountries, isHard]);
 
   const mapInteraction = useMemo(
     () => ({
       entityMarkings,
       autoEntityMarkings,
-      showAutoMarkings: showMatchingHighlight && !isGameOver,
-      onToggleAutoMarkings: toggleMatchingHighlight,
+      showAutoMarkings: !isHard && showMatchingHighlight && !isGameOver,
+      onToggleAutoMarkings: isHard ? undefined : toggleMatchingHighlight,
       activeMarkerColor: 'blue' as MapMarkerColor,
       setActiveMarkerColor: () => {},
       handleEntityMapClick: () => {},
       clearMapMarkings: () => {},
       isGameOver,
     }),
-    [autoEntityMarkings, entityMarkings, isGameOver, showMatchingHighlight, toggleMatchingHighlight],
+    [autoEntityMarkings, entityMarkings, isGameOver, isHard, showMatchingHighlight, toggleMatchingHighlight],
   );
 
   const eligibleMapCountries = useMemo(
@@ -614,8 +694,8 @@ export default function AtlasLinkPage() {
           <div role="group" aria-label="Game mode" className="flex items-stretch">
             <button
               type="button"
-              onClick={() => void loadSession('daily')}
-              className={`px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+              onClick={() => void loadSession('daily', difficulty)}
+              className={`px-2.5 text-[11px] font-semibold transition-colors cursor-pointer sm:px-3 ${
                 mode === 'daily'
                   ? 'bg-[#2a5942] text-white'
                   : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -625,8 +705,8 @@ export default function AtlasLinkPage() {
             </button>
             <button
               type="button"
-              onClick={() => void loadSession('endless', true)}
-              className={`border-l border-app-border/15 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+              onClick={() => void loadSession('endless', difficulty, true)}
+              className={`border-l border-app-border/15 px-2.5 text-[11px] font-semibold transition-colors cursor-pointer sm:px-3 ${
                 mode === 'endless'
                   ? 'bg-[#2a5942] text-white'
                   : 'text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text'
@@ -634,6 +714,36 @@ export default function AtlasLinkPage() {
             >
               Endless
             </button>
+          </div>
+
+          {/* Difficulty selector */}
+          <div role="group" aria-label="Difficulty" className="flex items-stretch">
+            {DIFFICULTY_OPTIONS.map((opt, idx) => {
+              const isActive = difficulty === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  title={opt.title}
+                  onClick={() => {
+                    if (opt.id !== difficulty || mode === 'endless') {
+                      void loadSession(mode, opt.id, mode === 'endless');
+                    }
+                  }}
+                  className={`px-2 text-[11px] transition-colors cursor-pointer whitespace-nowrap sm:px-2.5 ${
+                    idx > 0 ? 'border-l border-app-border/15' : ''
+                  } ${
+                    isActive
+                      ? `${opt.activeClass} font-semibold`
+                      : 'font-medium text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+                  }`}
+                >
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                  <span className="hidden sm:inline">{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Click counter */}
@@ -645,8 +755,8 @@ export default function AtlasLinkPage() {
             <span className="text-[11px] font-normal text-app-text-muted">/{maxClicks}</span>
           </div>
 
-          {/* Orange matching-countries highlight toggle */}
-          {!isGameOver && (
+          {/* Orange matching-countries highlight toggle (hidden in Hard mode) */}
+          {!isGameOver && !isHard && (
             <button
               type="button"
               onClick={toggleMatchingHighlight}
@@ -698,7 +808,7 @@ export default function AtlasLinkPage() {
           {mode === 'endless' && (
             <button
               type="button"
-              onClick={() => void loadSession('endless', true)}
+              onClick={() => void loadSession('endless', difficulty, true)}
               disabled={loading || submitting}
               aria-label="New endless round"
               title="New endless round"
@@ -768,9 +878,17 @@ export default function AtlasLinkPage() {
                   <span>Nothing in common (except obvious ones like the UN)</span>
                 </li>
               </ol>
-              <p className="mt-2.5 border-t border-app-border/15 pt-2 text-[11px] leading-relaxed text-app-text-secondary">
-                Orange shading highlights countries matching your clues. Toggle it in the top bar or click any clue chip to inspect that single trait.
-              </p>
+              <div className="mt-2.5 space-y-1 border-t border-app-border/15 pt-2 text-[11px] leading-relaxed text-app-text-secondary">
+                <p>
+                  <span className="font-semibold text-[#1f4d36] dark:text-[#8be0b0]">Easy</span>: Sharpest clues from click 1 + orange highlights.
+                </p>
+                <p>
+                  <span className="font-semibold text-[#7a5320] dark:text-[#f2c88a]">Medium</span>: Broader clues early, sharper each click + orange highlights.
+                </p>
+                <p>
+                  <span className="font-semibold text-[#8c3226] dark:text-[#f2a69b]">Hard</span>: Same progressive clues as Medium, no orange highlights.
+                </p>
+              </div>
             </div>
           )}
         </div>
@@ -812,8 +930,8 @@ export default function AtlasLinkPage() {
                       const clueKey = `${slot.id}:${clueLabel}`;
                       const isNewestClue =
                         isNewestCategory && clueLabel === newestShortLabel;
-                      const isPinned = pinnedClueKey === clueKey;
-                      const hasFilterData = clueMatchesByKey.has(clueKey);
+                      const isPinned = !isHard && pinnedClueKey === clueKey;
+                      const hasFilterData = !isHard && clueMatchesByKey.has(clueKey);
                       return (
                         <span key={clueKey} className="flex items-center gap-1">
                           {idx > 0 && (
@@ -886,7 +1004,7 @@ export default function AtlasLinkPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={() => void loadSession(mode, true)}
+            onClick={() => void loadSession(mode, difficulty, true)}
             className="flex items-center gap-1 border border-current px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
           >
             <RotateCcw size={11} aria-hidden="true" />
@@ -1191,7 +1309,7 @@ export default function AtlasLinkPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void loadSession('endless', true)}
+                onClick={() => void loadSession('endless', difficulty, true)}
                 className="flex items-center gap-1.5 bg-[#2a5942] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#224836] cursor-pointer"
               >
                 <RefreshCw size={13} aria-hidden="true" />
