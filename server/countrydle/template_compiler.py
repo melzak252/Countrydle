@@ -182,6 +182,8 @@ def _normalized_english_question(question: str) -> str | None:
         ):
             return None
     text = " ".join(_norm(question).split()).rstrip(" ?!.")
+    if text.endswith("/") and "/" not in text.rstrip("/ "):
+        text = text.rstrip("/ ").rstrip(" ?!.")
     return _TARGET_SUBJECT_PREFIX.sub(r"\1 it ", text)
 
 
@@ -835,7 +837,11 @@ def compile_template_plan(
         country = _ENGLISH_COUNTRY_ALIASES.get(reference)
         if country is not None:
             return [_node("contains", "borders_country", country)], f"Does the country border {country}?"
-    if re.fullmatch(r"(?:is (?:it|the country|this country) an island(?: country)?|is island)", q):
+    if re.fullmatch(
+        r"(?:is (?:it|the country|this country) an island(?: country)?|is island"
+        r"|(?:is (?:it|the country|this country) )?(?:completely |fully |entirely |wholly )?surrounded by water)",
+        q,
+    ):
         return [_node("equals", "is_island", True)], "Is the country an island country?"
     if re.fullmatch(
         r"(?:does (?:it|the country|this country) have (?:a )?coastline|has coast|has sea|is (?:it )?coastal"
@@ -1454,7 +1460,7 @@ def _match_polish_canonical_skeletons(
     if re.fullmatch(r"(?:(?:byc )?srodladowy|brak dostep do morze|nie miec dostep do morze)", clause):
         return [_node("exists", "marine_access"), {"operator": "not", "args": [0]}], "Is the country landlocked?"
 
-    if re.fullmatch(r"(?:(?:byc )?(?:wyspa|wyspiarski)|archipelag)", clause):
+    if re.fullmatch(r"(?:(?:byc )?(?:wyspa|wyspiarski)|archipelag|(?:byc )?(?:w pelni |calkowicie )?otoczony woda)", clause):
         return [_node("equals", "is_island", True)], "Is the country an island?"
 
     # 10. Population & area numeric and country comparisons

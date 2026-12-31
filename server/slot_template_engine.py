@@ -264,6 +264,26 @@ LANGUAGES_MAP: dict[str, str] = {
 }
 _SORTED_LANGUAGES = sorted(LANGUAGES_MAP.keys(), key=len, reverse=True)
 _LANGUAGE_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(lang) for lang in _SORTED_LANGUAGES) + r")\b")
+_LANG_PREVALENCE_RE = re.compile(
+    r"\b(?:main|majority|most|mostly|primary|primarily|widely|commonly|dominant|native|first|usually|prevalent)\b"
+)
+
+# 1.8b Dominant Religions (Countrydle only)
+RELIGION_MAP: dict[str, str] = {
+    "islam": "Islam", "muslim": "Islam", "muslims": "Islam", "islamic": "Islam",
+    "catholic": "Catholic", "catholicism": "Catholic", "catholics": "Catholic",
+    "orthodox": "Orthodox", "orthodoxy": "Orthodox",
+    "protestant": "Protestant", "protestantism": "Protestant", "protestants": "Protestant",
+    "christian": "Christianity", "christianity": "Christianity", "christians": "Christianity",
+    "buddhism": "Buddhism", "buddhist": "Buddhism", "buddhists": "Buddhism",
+    "hinduism": "Hinduism", "hindu": "Hinduism", "hindus": "Hinduism",
+    "judaism": "Judaism", "jewish": "Judaism", "jews": "Judaism",
+}
+_SORTED_RELIGIONS = sorted(RELIGION_MAP.keys(), key=len, reverse=True)
+_RELIGION_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(r) for r in _SORTED_RELIGIONS) + r")\b")
+_RELIGION_UNSUPPORTED_RE = re.compile(
+    r"(?:%|\b(?:percent|percentage|state religion|official religion|sunni|shia|shiite|pope|vatican|atheist|secular|mixed|minority)\b)"
+)
 
 # 1.9 Flag Colors
 FLAG_COLORS_MAP: dict[str, str] = {
@@ -341,12 +361,26 @@ def mask_query(raw_query: str, mode: str = "countrydle") -> tuple[str, dict[str,
         return "[SIDE]"
     q = _SIDE_PATTERN.sub(_sub_side, q, count=1)
 
-    # Official Language (only if language or official in q)
-    if "language" in q or "official" in q:
+    # Official / Spoken Language (skip prevalence/main-language questions so they route to fallback)
+    if (
+        any(w in q for w in ("language", "official", "speak", "spoken"))
+        and not _LANG_PREVALENCE_RE.search(q)
+    ):
         def _sub_lang(m):
             slots["LANGUAGE"] = LANGUAGES_MAP[m.group(0)]
             return "[LANGUAGE]"
         q = _LANGUAGE_PATTERN.sub(_sub_lang, q, count=1)
+
+    # Dominant / Majority Religion (Countrydle modes only; exclude percentages, sects, state religion)
+    if (
+        mode in ("countrydle", "world", "continental")
+        and "%" not in raw_query
+        and not _RELIGION_UNSUPPORTED_RE.search(q)
+    ):
+        def _sub_rel(m):
+            slots["RELIGION"] = RELIGION_MAP[m.group(0)]
+            return "[RELIGION]"
+        q = _RELIGION_PATTERN.sub(_sub_rel, q, count=1)
 
     # Flag Colors & Symbols (only if flag in q)
     if "flag" in q:
@@ -832,6 +866,20 @@ def _build_country_republic(slots: dict[str, Any], mode: str):
         "is [LANGUAGE] the official language",
         "does it have [LANGUAGE] as an official language",
         "does the country have [LANGUAGE] as an official language",
+        "does it officially speak [LANGUAGE]",
+        "does the country officially speak [LANGUAGE]",
+        "do people speak [LANGUAGE]",
+        "do people speak [LANGUAGE] here",
+        "do people speak [LANGUAGE] in the country",
+        "do people speak [LANGUAGE] in this country",
+        "do they speak [LANGUAGE]",
+        "do they speak [LANGUAGE] here",
+        "does it speak [LANGUAGE]",
+        "does the country speak [LANGUAGE]",
+        "is [LANGUAGE] spoken",
+        "is [LANGUAGE] spoken here",
+        "is [LANGUAGE] spoken in the country",
+        "is [LANGUAGE] spoken in this country",
     ],
 )
 def _build_country_language(slots: dict[str, Any], mode: str):
@@ -840,6 +888,44 @@ def _build_country_language(slots: dict[str, Any], mode: str):
         {"operator": "contains", "left": {"entity": "target_country", "relation": "official_language"}, "right": {"value": lang}}
     ]
     return ast, f"Is {lang} an official language?"
+
+
+@register_skeleton(
+    ["countrydle", "world", "continental"],
+    [
+        "are [RELIGION] majority",
+        "are [RELIGION] the majority",
+        "is [RELIGION] the majority",
+        "is [RELIGION] the majority religion",
+        "is [RELIGION] the dominant religion",
+        "is [RELIGION] the main religion",
+        "is it a [RELIGION] country",
+        "is the country a [RELIGION] country",
+        "is it a [RELIGION] majority country",
+        "is the country a [RELIGION] majority country",
+        "is it majority [RELIGION]",
+        "is the country majority [RELIGION]",
+        "is it predominantly [RELIGION]",
+        "is the country predominantly [RELIGION]",
+        "is it mostly [RELIGION]",
+        "is the country mostly [RELIGION]",
+    ],
+)
+def _build_country_dominant_religion(slots: dict[str, Any], mode: str):
+    rel = slots.get("RELIGION", "Christianity")
+    if rel == "Christianity":
+        ast = [
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Catholic"}},
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Orthodox"}},
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Protestant"}},
+            {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": "Christianity"}},
+            {"operator": "or", "args": [0, 1, 2, 3]},
+        ]
+        return ast, "Is Christianity the dominant religion?"
+    ast = [
+        {"operator": "equals", "left": {"entity": "target_country", "relation": "dominant_religion"}, "right": {"value": rel}}
+    ]
+    return ast, f"Is {rel} the dominant religion?"
 
 
 @register_skeleton(

@@ -93,12 +93,27 @@ Output: {"question": null, "intent": null, "required_info": null, "valid": false
     )
 
 
+_OFFICIAL_LANG_WORD_RE = re.compile(
+    r"\b(?:official|co-?official|urzedow\w*|wspolurzedow\w*)\b", re.IGNORECASE
+)
+
+
 def question_enhanced_from_plan(original_question: str, plan: QuestionPlan) -> QuestionEnhanced:
     """Preserve the question; planner coverage notes are not factual evidence."""
+    question_text = plan.improved_question or original_question
+    # Guard fallback questions from being distorted into legal "official language" inquiries.
+    if (
+        plan.valid
+        and not plan.supported
+        and plan.improved_question
+        and "official language" in plan.improved_question.lower()
+        and not _OFFICIAL_LANG_WORD_RE.search(original_question)
+    ):
+        question_text = original_question
     return QuestionEnhanced(
         original_question=original_question,
         valid=plan.valid,
-        question=plan.improved_question or original_question,
+        question=question_text,
         explanation=plan.explanation if not plan.valid else None,
     )
 

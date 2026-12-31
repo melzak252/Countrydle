@@ -30,7 +30,33 @@ APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent if (APP_DIR.parent / "data").exists() else APP_DIR.parents[1]
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 # Countrydle-only prompt/generation revision; shared contracts/modes keep PLANNER_VERSION.
-COUNTRYDLE_PROMPT_REVISION = "compact-v13-groups-fixes-english-output-t1024"
+COUNTRYDLE_PROMPT_REVISION = "compact-v14-lang-religion-island-fixes-t1024"
+
+_PLANNER_PLACEHOLDER_LITERALS = frozenset({
+    "any_country", "target_country", "other_country", "some_country",
+    "country", "the_country", "none", "null", "unknown", "item",
+    "water", "sea", "ocean",
+})
+
+
+def _is_grounded_country_reference(name: str, question: str) -> bool:
+    """Return True only if an unresolved country name actually came from the user's question."""
+    if not isinstance(name, str) or not isinstance(question, str):
+        return False
+    raw_name = name.strip().lower()
+    norm_name = " ".join(_norm(name).split())
+    norm_question = " ".join(_norm(question).split())
+    if (
+        not norm_name
+        or "_" in raw_name
+        or raw_name in _PLANNER_PLACEHOLDER_LITERALS
+        or norm_name in _PLANNER_PLACEHOLDER_LITERALS
+    ):
+        return False
+    if norm_name in norm_question:
+        return True
+    tokens = [tok for tok in norm_name.split() if len(tok) >= 3]
+    return any(re.search(rf"\b{re.escape(tok)}\b", norm_question) for tok in tokens)
 
 
 SUPPORTED_RELATIONS = [
@@ -221,6 +247,9 @@ Semantic mapping:
   other language origins/families (outside Romance, Germanic, and Slavic official languages),
   and distinct "own language" identity need general knowledge (fallback),
   not exists(official_language) or a legal-status substitute. Preserve origin predicates.
+  When routing a spoken, main, or dominant-language prevalence question to fallback,
+  preserve the user's exact scope in improved_question (e.g. "Is Arabic the main language?",
+  "Do people speak Arabic?"); NEVER rewrite it into "official language".
   `dominant_religion` is grouped. Ordinary Christian/Christianity predicates ALWAYS
   mean Catholic OR Orthodox OR Protestant OR Christianity; a standalone equals
   Christianity loses the denominational categories and is wrong for this umbrella.
@@ -620,10 +649,16 @@ def analyze_question_for_local_plan(
             conn.row_factory = sqlite3.Row
             for name in names:
                 if local_answering.find_country(conn, name) is None:
-                    parsed = {
-                        "route": "clarify",
-                        "explanation": f"Please clarify which country you mean by {name!r}.",
-                    }
+                    if _is_grounded_country_reference(name, question):
+                        parsed = {
+                            "route": "clarify",
+                            "explanation": f"Please clarify which country you mean by {name!r}.",
+                        }
+                    else:
+                        parsed = {
+                            "route": "fallback",
+                            "fallback_reason": f"Planner emitted ungrounded country reference {name!r}.",
+                        }
                     ast = None
                     break
     # A paraphrase cannot silently remove the user's explicit logical grouping.
