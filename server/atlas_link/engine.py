@@ -110,10 +110,260 @@ FAMOUS_ORGS: dict[str, str] = {
 }
 
 SIMPLE_FLAG_COLORS: frozenset[str] = frozenset(
-    {"red", "white", "blue", "green", "yellow", "black"}
+    {"red", "white", "blue", "green", "yellow", "black", "orange"}
 )
 SIMPLE_FLAG_SYMBOLS: frozenset[str] = frozenset(
     {"star", "cross", "crescent", "union_jack", "coat_of_arms"}
+)
+PROGRESSIVE_UNIFIED_EXCLUDED_FLAGS: frozenset[str] = frozenset(
+    {"flag_color:red", "flag_color:white"}
+)
+
+CURATED_FEATURE_GROUPS: tuple[
+    tuple[str, AtlasLinkCategory, str, str, tuple[str, ...]], ...
+] = (
+    # Historical (unambiguous sides & iconic empires)
+    (
+        "hist:ww2_allies",
+        "history",
+        "WWII Allied Power",
+        "WWII Allies",
+        (
+            "United States", "United Kingdom", "France", "Poland", "Canada",
+            "Australia", "New Zealand", "China", "Netherlands", "Belgium",
+            "Norway", "Greece", "Brazil", "Mexico", "South Africa", "India",
+            "Russia", "Ukraine", "Belarus",
+        ),
+    ),
+    (
+        "hist:ww2_axis",
+        "history",
+        "WWII Axis Power",
+        "WWII Axis",
+        ("Germany", "Japan", "Italy"),
+    ),
+    (
+        "hist:ww2_neutral",
+        "history",
+        "WWII Neutral (Europe)",
+        "WWII Neutral",
+        ("Switzerland", "Sweden", "Spain", "Portugal", "Ireland"),
+    ),
+    (
+        "hist:roman_empire",
+        "history",
+        "Former Roman Empire",
+        "Roman Empire",
+        (
+            "Italy", "France", "Spain", "Portugal", "United Kingdom", "Belgium",
+            "Netherlands", "Luxembourg", "Switzerland", "Austria", "Germany",
+            "Greece", "Turkey", "Egypt", "Tunisia", "Morocco", "Algeria",
+            "Libya", "Israel", "Palestine", "Jordan", "Lebanon", "Syria",
+            "Croatia", "Serbia", "Slovenia", "Bosnia and Herzegovina",
+            "Montenegro", "Albania", "North Macedonia", "Bulgaria", "Romania",
+            "Hungary", "Cyprus", "Malta", "San Marino", "Vatican City",
+            "Andorra", "Monaco",
+        ),
+    ),
+    (
+        "hist:mongol_empire",
+        "history",
+        "Former Mongol Empire",
+        "Mongol Empire",
+        (
+            "Mongolia", "China", "Russia", "Kazakhstan", "Uzbekistan",
+            "Turkmenistan", "Kyrgyzstan", "Tajikistan", "Iran", "Iraq",
+            "Afghanistan", "Azerbaijan", "Armenia", "Georgia", "Ukraine",
+            "Belarus", "South Korea", "North Korea", "Turkey",
+        ),
+    ),
+    (
+        "hist:polish_lithuanian",
+        "history",
+        "Former Polish-Lithuanian Commonwealth",
+        "Polish-Lithuanian",
+        ("Poland", "Lithuania", "Belarus", "Ukraine", "Latvia"),
+    ),
+    (
+        "hist:dutch_empire",
+        "history",
+        "Former Dutch Empire",
+        "Dutch Empire",
+        ("Netherlands", "Indonesia", "Suriname", "South Africa", "Sri Lanka", "Guyana"),
+    ),
+    # Physical geography (mountain ranges, deserts, iconic lines & belts)
+    (
+        "mtn:himalayas",
+        "geo",
+        "Mountains: Himalayas",
+        "Himalayas",
+        ("Nepal", "Bhutan", "India", "China", "Pakistan"),
+    ),
+    (
+        "mtn:alps",
+        "geo",
+        "Mountains: Alps",
+        "Alps",
+        ("Switzerland", "Austria", "France", "Italy", "Germany", "Slovenia", "Liechtenstein", "Monaco"),
+    ),
+    (
+        "mtn:andes",
+        "geo",
+        "Mountains: Andes",
+        "Andes",
+        ("Chile", "Argentina", "Peru", "Bolivia", "Ecuador", "Colombia", "Venezuela"),
+    ),
+    (
+        "mtn:carpathians",
+        "geo",
+        "Mountains: Carpathians",
+        "Carpathians",
+        ("Poland", "Slovakia", "Ukraine", "Romania", "Hungary", "Czech Republic", "Serbia"),
+    ),
+    (
+        "mtn:pyrenees",
+        "geo",
+        "Mountains: Pyrenees",
+        "Pyrenees",
+        ("Spain", "France", "Andorra"),
+    ),
+    (
+        "desert:sahara",
+        "geo",
+        "Desert: Sahara",
+        "Sahara",
+        ("Algeria", "Chad", "Egypt", "Libya", "Mali", "Mauritania", "Morocco", "Niger", "Sudan", "Tunisia"),
+    ),
+    (
+        "desert:arabian",
+        "geo",
+        "Desert: Arabian Desert",
+        "Arabian Desert",
+        ("Saudi Arabia", "Yemen", "Oman", "United Arab Emirates", "Qatar", "Kuwait", "Jordan", "Iraq"),
+    ),
+    (
+        "desert:kalahari",
+        "geo",
+        "Desert: Kalahari",
+        "Kalahari",
+        ("Botswana", "Namibia", "South Africa"),
+    ),
+    (
+        "geo:equator",
+        "geo",
+        "Crosses the Equator",
+        "Equator",
+        (
+            "Ecuador", "Colombia", "Brazil", "Gabon", "Republic of the Congo",
+            "Democratic Republic of the Congo", "Uganda", "Kenya", "Somalia",
+            "Maldives", "Indonesia", "Kiribati", "Sao Tome and Principe",
+        ),
+    ),
+    (
+        "geo:arctic_circle",
+        "geo",
+        "Crosses the Arctic Circle",
+        "Arctic Circle",
+        ("Norway", "Sweden", "Finland", "Russia", "United States", "Canada", "Denmark", "Iceland"),
+    ),
+    (
+        "geo:ring_of_fire",
+        "geo",
+        "Pacific Ring of Fire",
+        "Ring of Fire",
+        (
+            "Japan", "Indonesia", "Philippines", "Chile", "Peru", "Mexico",
+            "United States", "Canada", "New Zealand", "Papua New Guinea",
+            "Guatemala", "Ecuador", "Colombia", "Russia", "Tonga", "Vanuatu",
+            "Fiji", "Samoa", "Solomon Islands", "Costa Rica", "El Salvador",
+            "Nicaragua", "Panama",
+        ),
+    ),
+    # Science & power
+    (
+        "power:nuclear",
+        "history",
+        "Nuclear-armed state",
+        "Nuclear power",
+        ("United States", "Russia", "China", "United Kingdom", "France", "India", "Pakistan", "North Korea", "Israel"),
+    ),
+    (
+        "power:orbital_launch",
+        "history",
+        "Orbital space-launch capability",
+        "Space-faring",
+        ("United States", "Russia", "China", "France", "Japan", "India", "Israel", "Iran", "South Korea", "North Korea"),
+    ),
+    # Writing scripts
+    (
+        "script:cyrillic",
+        "language",
+        "Uses Cyrillic script",
+        "Cyrillic",
+        (
+            "Russia", "Ukraine", "Belarus", "Bulgaria", "Serbia",
+            "North Macedonia", "Montenegro", "Bosnia and Herzegovina",
+            "Kazakhstan", "Kyrgyzstan", "Mongolia", "Tajikistan",
+        ),
+    ),
+    (
+        "script:arabic",
+        "language",
+        "Uses Arabic script",
+        "Arabic script",
+        (
+            "Saudi Arabia", "Egypt", "Iraq", "Syria", "Jordan", "Lebanon",
+            "Palestine", "Yemen", "Oman", "United Arab Emirates", "Qatar",
+            "Bahrain", "Kuwait", "Libya", "Tunisia", "Algeria", "Morocco",
+            "Sudan", "Iran", "Afghanistan", "Pakistan", "Mauritania",
+        ),
+    ),
+    # World events & sports
+    (
+        "sport:summer_olympics",
+        "history",
+        "Hosted the Summer Olympics",
+        "Summer Olympics",
+        (
+            "Greece", "France", "United States", "United Kingdom", "Sweden",
+            "Belgium", "Netherlands", "Germany", "Finland", "Australia",
+            "Italy", "Japan", "Mexico", "Canada", "Russia", "South Korea",
+            "Spain", "China", "Brazil",
+        ),
+    ),
+    (
+        "sport:winter_olympics",
+        "history",
+        "Hosted the Winter Olympics",
+        "Winter Olympics",
+        (
+            "France", "Switzerland", "United States", "Germany", "Norway",
+            "Italy", "Austria", "Japan", "Canada", "Russia", "South Korea",
+            "China", "Bosnia and Herzegovina",
+        ),
+    ),
+    (
+        "sport:world_cup_winner",
+        "history",
+        "FIFA World Cup champion",
+        "World Cup winner",
+        ("Brazil", "Germany", "Italy", "Argentina", "France", "Uruguay", "United Kingdom", "Spain"),
+    ),
+    (
+        "culture:eurovision",
+        "history",
+        "Eurovision participant",
+        "Eurovision",
+        (
+            "Albania", "Armenia", "Australia", "Austria", "Azerbaijan",
+            "Belgium", "Croatia", "Cyprus", "Czech Republic", "Denmark",
+            "Estonia", "Finland", "France", "Georgia", "Germany", "Greece",
+            "Iceland", "Ireland", "Israel", "Italy", "Latvia", "Lithuania",
+            "Luxembourg", "Malta", "Moldova", "Montenegro", "Netherlands",
+            "Norway", "Poland", "Portugal", "San Marino", "Serbia", "Slovenia",
+            "Spain", "Sweden", "Switzerland", "Ukraine", "United Kingdom",
+        ),
+    ),
 )
 
 _MANUAL_NAME_ALIASES: dict[str, str] = {
@@ -554,6 +804,20 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
                 )
                 add_dossier(cid, "Religion", rel)
 
+        # Curated historical, geographic, science/power, writing script & sports groups
+        for fkey, fcat, flabel, fshort, members in CURATED_FEATURE_GROUPS:
+            for raw_name in members:
+                cid = name_to_id.get(normalize_country_key(raw_name))
+                if cid is not None and cid in eligible_set:
+                    add_feat(fkey, fcat, 1, "core", flabel, fshort, cid)
+
+        # Dynamic geographic extremes (microstates & 100M+ population)
+        for cid, entry in countries.items():
+            if 0 < entry.area_km2 < 1000:
+                add_feat("geo:microstate", "geo", 1, "core", "Microstate (< 1,000 km²)", "Microstate", cid)
+            if entry.population >= 100_000_000:
+                add_feat("geo:pop_100m", "geo", 1, "core", "Population over 100 million", "100M+ pop.", cid)
+
         # Tier 2: Simple structural facts
         for cid in eligible_ids:
             if cid not in water_cids:
@@ -833,12 +1097,20 @@ def _pick_clue_for_click(
         )
 
     if progressive:
-        # Unified Tier 1 + Tier 2 pool so early clicks start broad (hemispheres, gov, drive, continent)
-        # rather than jumping straight to narrow Tier 1 groups like OECD or Catholic.
+        # Unified Tier 1 + Tier 2 (+ non-universal Tier 3 flag colors/symbols when flag not yet used)
+        # so games pull from rich historical/geo/script/sports/flag links while strictly capping flags at 1/game.
         candidates: list[tuple[int, int, int, int, str, Optional[FeatureDef]]] = []
         for fk in shared:
             feat = index.features[fk]
-            if feat.tier_rank not in (1, 2):
+            if feat.tier_rank in (1, 2):
+                pass
+            elif (
+                feat.tier_rank == 3
+                and not flag_used
+                and fk not in PROGRESSIVE_UNIFIED_EXCLUDED_FLAGS
+            ):
+                pass
+            else:
                 continue
             after_clue = len(clue_pool & feat.member_ids)
             if 1 <= after_clue < len(clue_pool):
@@ -907,7 +1179,7 @@ def _pick_clue_for_click(
                     rem_unguessed,
                     hide_matches,
                 )
-            return _build_feature_return(fk, feat, False)
+            return _build_feature_return(fk, feat, feat.tier_rank == 3)
 
         # If border was held back on clicks 1-3 and no Tier 1/2 clue narrowed, reveal border instead of dry
         if border_members is not None:

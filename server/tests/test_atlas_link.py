@@ -8,8 +8,10 @@ import pytest
 
 from atlas_link.engine import (
     CATEGORY_SLOTS,
+    CURATED_FEATURE_GROUPS,
     EXCLUDED_COUNTRY_FEATURES,
     MAX_CLICKS,
+    PROGRESSIVE_EXCLUDED_FEATURES,
     _pick_clue_for_click,
     build_target_dossier,
     evaluate_turn,
@@ -61,6 +63,54 @@ def test_kb_guardrails_and_min_size():
     assert "subregion:Caucasus" in index.features
     assert "subregion:South Asia" in index.features
     assert "org:GCC" in index.features
+
+
+def test_curated_groups_resolve_cleanly_and_boost_sparse_countries():
+    from country_eligibility import is_country_eligible
+
+    index = _idx()
+    for fkey, _cat, _lbl, _short, members in CURATED_FEATURE_GROUPS:
+        for name in members:
+            if not is_country_eligible(name):
+                continue
+            cid = index.resolve_country_id(name)
+            assert cid is not None and cid in index.countries, (
+                f"Curated group {fkey} has unresolved country {name!r}"
+            )
+        assert fkey in index.features, f"Curated group {fkey} missing from index"
+
+    for key in (
+        "hist:ww2_allies",
+        "hist:ww2_axis",
+        "mtn:himalayas",
+        "geo:equator",
+        "geo:microstate",
+        "geo:pop_100m",
+        "power:nuclear",
+        "script:cyrillic",
+        "sport:world_cup_winner",
+        "flag_color:orange",
+    ):
+        assert key in index.features, f"Expected feature {key} in index"
+
+    # Sparse countries gain meaningful non-filler clues
+    for cname, min_feats in (
+        ("Mongolia", 6),
+        ("Nepal", 7),
+        ("North Korea", 8),
+        ("San Marino", 7),
+    ):
+        cid = index.resolve_country_id(cname)
+        assert cid is not None
+        non_filler = [
+            fk
+            for fk in index.country_features[cid]
+            if index.features[fk].tier_rank in (1, 2)
+            and fk not in PROGRESSIVE_EXCLUDED_FEATURES
+        ]
+        assert len(non_filler) >= min_feats, (
+            f"{cname} only has {len(non_filler)} non-filler features: {non_filler}"
+        )
 
     # Known noisy facts are excluded
     for cname, fkey in EXCLUDED_COUNTRY_FEATURES:
