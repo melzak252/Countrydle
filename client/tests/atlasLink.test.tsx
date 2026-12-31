@@ -577,7 +577,9 @@ describe('AtlasLinkPage', () => {
       });
       expect(dialog?.textContent).toContain('Map Marking & Notes');
       expect(dialog?.textContent).toContain('Unhighlight blue matches');
-      expect(dialog?.querySelector('[data-testid="atlas-link-hard-walkthrough-demo"]')).not.toBeNull();
+      const markingDemo = dialog?.querySelector('[data-testid="atlas-link-marking-walkthrough-demo"]');
+      expect(markingDemo).not.toBeNull();
+      expect(markingDemo?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
 
       // Switch back to How to Play and dismiss
       await act(async () => {

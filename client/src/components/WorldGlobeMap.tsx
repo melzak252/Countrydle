@@ -90,6 +90,30 @@ function createMarkStripeImage(isDark: boolean): { width: number; height: number
   return { width, height, data };
 }
 
+function lerpHexColor(fromHex: string, toHex: string, t: number): string {
+  if (
+    fromHex.length !== 7 ||
+    toHex.length !== 7 ||
+    fromHex[0] !== '#' ||
+    toHex[0] !== '#'
+  ) {
+    return t < 0.5 ? fromHex : toHex;
+  }
+  const fr = parseInt(fromHex.slice(1, 3), 16);
+  const fg = parseInt(fromHex.slice(3, 5), 16);
+  const fb = parseInt(fromHex.slice(5, 7), 16);
+  const tr = parseInt(toHex.slice(1, 3), 16);
+  const tg = parseInt(toHex.slice(3, 5), 16);
+  const tb = parseInt(toHex.slice(5, 7), 16);
+  if ([fr, fg, fb, tr, tg, tb].some((v) => Number.isNaN(v))) {
+    return t < 0.5 ? fromHex : toHex;
+  }
+  const r = Math.round(fr + (tr - fr) * t);
+  const g = Math.round(fg + (tg - fg) * t);
+  const b = Math.round(fb + (tb - fb) * t);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
 function paintStatesEqual(a: FeaturePaintState, b: FeaturePaintState): boolean {
   return (
     a.fillColor === b.fillColor &&
@@ -407,8 +431,11 @@ export default function WorldGlobeMap({
       from: FeaturePaintState;
       to: FeaturePaintState;
       lng: number;
+      kind: 'in' | 'out';
       delayMs: number;
+      durationMs: number;
       lastOpacity: number;
+      lastT: number;
       done: boolean;
     }> = [];
     for (let i = 0; i < data.features.length; i++) {
@@ -432,8 +459,9 @@ export default function WorldGlobeMap({
       const nextAutoColor = normKey ? (nextAuto[normKey] ?? nextAuto[upperKey]) : undefined;
       const prevAutoColor = prevShowAuto && normKey ? (prevAuto[normKey] ?? prevAuto[upperKey]) : undefined;
       const isNewAutoMark = !hasManual && !isCorrect && Boolean(nextAutoColor) && nextAutoColor !== prevAutoColor;
+      const isUnhighlight = Boolean(from) && from!.isMarked && !to.isMarked;
 
-      if (!from || !isNewAutoMark || paintStatesEqual(from, to)) {
+      if (!from || (!isNewAutoMark && !isUnhighlight) || paintStatesEqual(from, to)) {
         map.setFeatureState({ source: 'countries', id }, { ...to });
         prevMap.set(id, to);
         continue;
@@ -443,8 +471,11 @@ export default function WorldGlobeMap({
         from,
         to,
         lng: featureCentroidLng(feature.geometry),
+        kind: isUnhighlight ? 'out' : 'in',
         delayMs: 0,
+        durationMs: isUnhighlight ? 320 : 400,
         lastOpacity: from.fillOpacity,
+        lastT: 0,
         done: false,
       });
     }
@@ -454,13 +485,24 @@ export default function WorldGlobeMap({
 
     if (entries.length === 0) return;
 
-    const isSingle = entries.length === 1;
-    const durationMs = isSingle ? 420 : 400;
-    if (!isSingle) {
-      entries.sort((a, b) => a.lng - b.lng);
-      const totalStaggerMs = Math.min(2600, (entries.length - 1) * 160);
-      for (let idx = 0; idx < entries.length; idx++) {
-        entries[idx].delayMs = (idx / (entries.length - 1)) * totalStaggerMs;
+    const inEntries = entries.filter((e) => e.kind === 'in');
+    const outEntries = entries.filter((e) => e.kind === 'out');
+
+    if (inEntries.length === 1) {
+      inEntries[0].durationMs = 420;
+    } else if (inEntries.length > 1) {
+      inEntries.sort((a, b) => a.lng - b.lng);
+      const totalStaggerMs = Math.min(2600, (inEntries.length - 1) * 160);
+      for (let idx = 0; idx < inEntries.length; idx++) {
+        inEntries[idx].delayMs = (idx / (inEntries.length - 1)) * totalStaggerMs;
+      }
+    }
+
+    if (outEntries.length > 1) {
+      outEntries.sort((a, b) => a.lng - b.lng);
+      const totalOutStaggerMs = Math.min(620, (outEntries.length - 1) * 26);
+      for (let idx = 0; idx < outEntries.length; idx++) {
+        outEntries[idx].delayMs = (idx / (outEntries.length - 1)) * totalOutStaggerMs;
       }
     }
 
@@ -486,7 +528,7 @@ export default function WorldGlobeMap({
           pending = true;
           continue;
         }
-        const t = Math.min(1, localElapsed / durationMs);
+        const t = Math.min(1, localElapsed / entry.durationMs);
         const eased = 1 - Math.pow(1 - t, 2.2);
 
         let frameState: FeaturePaintState;
@@ -511,9 +553,9 @@ export default function WorldGlobeMap({
           };
         } else {
           frameState = {
-            fillColor: entry.from.fillColor,
+            fillColor: lerpHexColor(entry.from.fillColor, entry.to.fillColor, eased),
             fillOpacity: entry.from.fillOpacity + (entry.to.fillOpacity - entry.from.fillOpacity) * eased,
-            strokeColor: entry.from.strokeColor,
+            strokeColor: lerpHexColor(entry.from.strokeColor, entry.to.strokeColor, eased),
             strokeWidth: entry.from.strokeWidth + (entry.to.strokeWidth - entry.from.strokeWidth) * eased,
             strokeOpacity: entry.from.strokeOpacity + (entry.to.strokeOpacity - entry.from.strokeOpacity) * eased,
             isMarked: true,
@@ -521,8 +563,13 @@ export default function WorldGlobeMap({
           };
         }
 
-        if (entry.done || Math.abs(frameState.fillOpacity - entry.lastOpacity) >= 0.03) {
+        if (
+          entry.done ||
+          t - entry.lastT >= 0.05 ||
+          Math.abs(frameState.fillOpacity - entry.lastOpacity) >= 0.025
+        ) {
           entry.lastOpacity = frameState.fillOpacity;
+          entry.lastT = t;
           map.setFeatureState({ source: 'countries', id: entry.id }, { ...frameState });
           prevMap.set(entry.id, frameState);
         }

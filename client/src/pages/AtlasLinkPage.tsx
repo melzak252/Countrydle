@@ -1239,7 +1239,7 @@ export default function AtlasLinkPage() {
                     </div>
                   </div>
 
-                  <AtlasLinkHardWalkthroughDemo compact />
+                  <AtlasLinkHardWalkthroughDemo key="marking-demo" variant="marking" compact />
                 </>
               ) : (
                 <>
@@ -1290,7 +1290,7 @@ export default function AtlasLinkPage() {
                     </div>
                   </div>
 
-                  <AtlasLinkHardWalkthroughDemo compact />
+                  <AtlasLinkHardWalkthroughDemo key="hard-demo" variant="hard" compact />
                 </>
               )}
 
