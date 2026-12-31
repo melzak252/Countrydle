@@ -80,6 +80,14 @@ PROGRESSIVE_EXCLUDED_FEATURES: frozenset[str] = frozenset(
         "drive:right",
     }
 )
+STRUCTURAL_OPENER_FEATURES: frozenset[str] = PROGRESSIVE_EXCLUDED_FEATURES
+BINARY_SEARCH_TARGET_REM: dict[int, float] = {
+    1: 115.0,
+    2: 44.0,
+    3: 21.0,
+    4: 10.0,
+    5: 5.0,
+}
 
 EXCLUDED_COUNTRY_FEATURES: set[tuple[str, str]] = {
     ("Qatar", "org:OPEC"),
@@ -1178,8 +1186,6 @@ def _pick_clue_for_click(
         )
 
     shared = (index.country_features[guess_id] & index.country_features[target_id]) - used_feats
-    if progressive:
-        shared = shared - PROGRESSIVE_EXCLUDED_FEATURES
 
     def _build_feature_return(
         fk: str, feat: FeatureDef, is_flag: bool
@@ -1213,115 +1219,109 @@ def _pick_clue_for_click(
         )
 
     if progressive:
-        # 4-Tier Progressive Clue Ladder based on true global size:
-        #   Tier 1 (Broad, 36+ / large non-R/W flags): Click 1 openers
-        #   Tier 2 (Mid, 18-35 / mid flags):         Click 2 funnel
-        #   Tier 3 (Sharp, 8-17 / rare flags):       Click 3 tactical
-        #   Tier 4 (OP, 3-7 + direct borders):       Click 4+ closers (border unlocks Click 3 if pool<=15)
+        # Hybrid Dynamic Binary Search:
+        # - Recalculates remaining pool after every clue: target halves current board
+        #   (Click 1 aims for 50-75% remaining via TARGET_REM[1]=115 for harder runs).
+        # - Allows at most 1 structural opener (hemi:*, gov:Republic, drive:right) on Click 1-2:
+        #   Click 1 mixes them with rich broad clues; Click 2 uses one only if no rich clue fits.
+        # - Excludes flag_color:red / flag_color:white; caps non-R/W flag clues at 1 per game.
+        # - Click 6+ switches to pure sniper (narrowest remaining cut).
         used_categories = used_cats or set()
-        candidates: list[
-            tuple[int, str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool]
+        struct_used = bool(used_feats & STRUCTURAL_OPENER_FEATURES)
+        rich_cands: list[
+            tuple[str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool, bool]
+        ] = []
+        struct_cands: list[
+            tuple[str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool, bool]
         ] = []
         for fk in shared:
             feat = index.features[fk]
-            tier_num = _true_power_tier(fk, feat)
-            if tier_num <= 0:
-                continue
-            if feat.tier_rank == 3 and flag_used:
+            if feat.tier_rank == 3 and (
+                flag_used or fk in PROGRESSIVE_UNIFIED_EXCLUDED_FLAGS
+            ):
                 continue
             after_clue = len(clue_pool & feat.member_ids)
-            if 1 <= after_clue < len(clue_pool):
-                after_rem = len(rem_unguessed & feat.member_ids)
-                candidates.append(
-                    (
-                        tier_num,
-                        fk,
-                        feat,
-                        len(feat.member_ids),
-                        after_clue,
-                        after_rem,
-                        feat.category,
-                        feat.tier_rank == 3,
-                    )
-                )
+            if not (1 <= after_clue < len(clue_pool)):
+                continue
+            after_rem = len(rem_unguessed & feat.member_ids)
+            is_struct = fk in STRUCTURAL_OPENER_FEATURES
+            item = (
+                fk,
+                feat,
+                len(feat.member_ids),
+                after_clue,
+                after_rem,
+                feat.category,
+                feat.tier_rank == 3,
+                is_struct,
+            )
+            if is_struct:
+                if not struct_used and click_number <= 2:
+                    struct_cands.append(item)
+            else:
+                rich_cands.append(item)
 
-        if border_members is not None and (
-            click_number >= 4 or (click_number == 3 and len(clue_pool) <= 15)
-        ):
+        if border_members is not None and (click_number >= 4 or len(clue_pool) <= 12):
             after_clue = len(clue_pool & border_members)
             after_rem = len(rem_unguessed & border_members)
-            candidates.append(
-                (4, border_key, None, len(border_members), after_clue, after_rem, "geo", False)
+            rich_cands.append(
+                (border_key, None, len(border_members), after_clue, after_rem, "geo", False, False)
             )
+
+        candidates = (
+            rich_cands + struct_cands
+            if click_number == 1
+            else (rich_cands if rich_cands else struct_cands)
+        )
 
         if candidates:
             rem_size = len(rem_unguessed)
-            pool_size = len(clue_pool)
-
-            if click_number == 1:
-                pool_c1 = [
-                    c for c in candidates if c[0] == 1 or (c[0] == 2 and c[3] >= 25 and not c[7])
-                ]
-                if not pool_c1:
-                    pool_c1 = (
-                        [c for c in candidates if c[0] == 2]
-                        or [c for c in candidates if c[0] == 3]
-                        or candidates
-                    )
-                non_flag = [c for c in pool_c1 if not c[7]]
-                if non_flag:
-                    pool_c1 = non_flag
-                # Uniformly pick a category first so Religion/Catholic doesn't dominate Poland openers
-                cats = sorted({c[6] for c in pool_c1})
-                digest = hashlib.sha256(
-                    f"atlas-link:c1:{seed}:{target_id}:{guess_id}".encode("utf-8")
-                ).digest()
-                picked_cat = cats[int.from_bytes(digest[:4], "big") % len(cats)]
-                cat_pool = sorted((c for c in pool_c1 if c[6] == picked_cat), key=lambda x: x[1])
-                chosen = cat_pool[int.from_bytes(digest[4:8], "big") % len(cat_pool)]
-            elif click_number == 2:
-                band = (
-                    [c for c in candidates if c[0] == 2 and not c[7]]
-                    or [c for c in candidates if c[0] == 1 and not c[7]]
-                    or [c for c in candidates if c[0] == 3]
-                    or candidates
-                )
-                fresh = [c for c in band if c[6] not in used_categories and c[5] < rem_size]
-                if fresh:
-                    band = fresh
-                band.sort(
-                    key=lambda c: (
-                        0 if c[5] < rem_size else 1,
-                        abs((c[4] / pool_size) - 0.45),
-                        c[1],
-                    )
-                )
-                top = band[: min(2, len(band))]
-                digest = hashlib.sha256(
-                    f"atlas-link:c2:{seed}:{target_id}:{guess_id}".encode("utf-8")
-                ).digest()
-                chosen = top[int.from_bytes(digest[:4], "big") % len(top)]
-            elif click_number == 3:
-                band = (
-                    [c for c in candidates if c[0] == 3]
-                    or [c for c in candidates if c[0] == 2]
-                    or [c for c in candidates if c[0] == 4]
-                    or candidates
-                )
-                fresh = [c for c in band if c[6] not in used_categories and c[5] < rem_size]
-                if fresh:
-                    band = fresh
-                band.sort(key=lambda c: (0 if c[5] < rem_size else 1, c[4], c[3], c[1]))
-                chosen = band[0]
-            elif click_number == 4:
-                band = [c for c in candidates if c[0] in (3, 4)] or candidates
-                band.sort(key=lambda c: (0 if c[5] < rem_size else 1, c[4], c[3], c[1]))
-                chosen = band[0]
-            else:
-                candidates.sort(key=lambda c: (0 if c[5] < rem_size else 1, c[4], c[3], c[1]))
+            if click_number >= 6:
+                candidates.sort(key=lambda c: (0 if c[4] < rem_size else 1, c[3], c[2], c[0]))
                 chosen = candidates[0]
+            else:
+                tgt = (
+                    BINARY_SEARCH_TARGET_REM[1]
+                    if click_number == 1
+                    else min(
+                        BINARY_SEARCH_TARGET_REM[click_number],
+                        max(2.0, len(clue_pool) * 0.55),
+                    )
+                )
+                scored: list[
+                    tuple[
+                        float,
+                        str,
+                        tuple[str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool, bool],
+                    ]
+                ] = []
+                for item in candidates:
+                    fk, _feat, _gsz, after_clue, after_rem, cat, is_flag, is_struct = item
+                    dist = abs(math.log(max(after_clue, 1.5)) - math.log(tgt))
+                    if click_number == 1 and after_clue <= 18:
+                        dist += 1.1
+                    elif click_number in (2, 3) and after_clue < tgt * 0.40:
+                        dist += 0.85
+                    if cat in used_categories:
+                        dist += 0.28
+                    if is_flag and click_number <= 2:
+                        dist += 0.45
+                    if is_struct:
+                        dist += 0.70
+                    if after_rem >= rem_size:
+                        dist += 2.0
+                    digest = hashlib.sha256(
+                        f"atlas-link:hbs:{seed}:{target_id}:{click_number}:{guess_id}:{fk}".encode(
+                            "utf-8"
+                        )
+                    ).digest()
+                    u = int.from_bytes(digest[:4], "big") / float(1 << 32)
+                    jitter = (u - 0.5) * 0.50
+                    scored.append((dist + jitter, fk, item))
+                scored.sort(key=lambda x: (x[0], x[1]))
+                chosen = scored[0][2]
 
-            _, fk, feat, _, _, _, _, is_flag = chosen
+            fk, feat, _, _, _, _, is_flag, _ = chosen
             if feat is None:
                 assert border_members is not None
                 return _build_border_clue(

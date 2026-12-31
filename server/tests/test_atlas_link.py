@@ -220,6 +220,25 @@ def test_true_tier_ladder_progresses_cleanly_and_avoids_click1_op_or_rw_flag():
             assert clue.shared_count >= 10, f"Unexpected OP click-1 clue: {clue.label} ({clue.shared_count})"
     assert len(seen_labels) >= 4, f"Expected diverse Poland click-1 clues, got {seen_labels}"
 
+    # Once 1 structural opener has been used, Click 2 must never emit another structural opener
+    italy = index.resolve_country_id("Italy")
+    assert italy is not None
+    clue_c2, _h2, _s2, _cp2, _rem2, fk_c2, _uf2 = _pick_clue_for_click(
+        index,
+        guess_id=poland,
+        target_id=italy,
+        clue_pool=set(index.features["drive:right"].member_ids),
+        rem_unguessed=set(index.features["drive:right"].member_ids) - {poland},
+        used_feats={"drive:right"},
+        flag_used=False,
+        click_number=2,
+        seed="struct-cap-check",
+        difficulty="normal",
+    )
+    assert fk_c2 not in PROGRESSIVE_EXCLUDED_FEATURES, (
+        f"Expected at most 1 structural opener per game, got {fk_c2} ({clue_c2.label})"
+    )
+
 
 def test_geojson_country_names_resolve():
     if not GEOJSON_PATH.exists():
@@ -448,7 +467,7 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     spain = index.resolve_country_id("Spain")
     assert france is not None and spain is not None
 
-    # Click 1 on Normal holds back direct land border and returns a broader Tier 1 clue
+    # Click 1 on Normal holds back direct land border and never returns red/white flag filler
     clue_norm_1, *_ = _pick_clue_for_click(
         index,
         guess_id=france,
@@ -463,9 +482,7 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     )
     assert clue_norm_1.tier != "border"
     assert clue_norm_1.tier_rank in (1, 2)
-    assert "Hemisphere" not in clue_norm_1.label
-    assert clue_norm_1.label != "Government: Republic"
-    assert clue_norm_1.label != "Drives on the right"
+    assert clue_norm_1.label not in ("Flag contains red", "Flag contains white")
 
     # Deterministic replay: same seed + click_number yields identical clue
     clue_norm_1_repeat, *_ = _pick_clue_for_click(
