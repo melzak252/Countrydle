@@ -85,6 +85,9 @@ mock.module('../src/components/MapBox', () => ({
 }));
 
 mock.module('../src/services/api', () => ({
+  authService: {
+    logout: async () => undefined,
+  },
   timeService: {
     getServerTime: async () => new Date('2026-12-29T12:00:00Z').toISOString(),
   },
@@ -335,7 +338,7 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('History (1/8)');
       expect(container.textContent).toContain('196→2');
 
-      // On Normal mode, enter Mark mode (defaults to Unhighlight / Erase) to hide Spain from blue highlights
+      // On Normal mode, enter Mark mode (defaults to Blue, not Unhighlight / Erase)
       lastGuessPayload = null;
       const normalMarkBtn = container.querySelector(
         'button[aria-label="Mark countries on map"]',
@@ -346,10 +349,22 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
       expect(lastMapInteraction?.isMarkMode).toBe(true);
+      const blueBtn = container.querySelector(
+        'button[aria-label="Blue (possible)"]',
+      ) as HTMLButtonElement;
+      expect(blueBtn).toBeTruthy();
+      expect(blueBtn.getAttribute('aria-pressed')).toBe('true');
       const eraseBtn = container.querySelector(
         'button[aria-label="Unhighlight / Erase"]',
       ) as HTMLButtonElement;
       expect(eraseBtn).toBeTruthy();
+      expect(eraseBtn.getAttribute('aria-pressed')).toBe('false');
+
+      // Select Unhighlight / Erase to hide Spain from blue highlights
+      await act(async () => {
+        eraseBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
       expect(eraseBtn.getAttribute('aria-pressed')).toBe('true');
 
       const clickSpain = Array.from(container.querySelectorAll('button')).find(

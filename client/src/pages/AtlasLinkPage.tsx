@@ -239,7 +239,7 @@ export default function AtlasLinkPage() {
   const [manualMarkings, setManualMarkings] = useState<Record<string, MapMarkerColor>>({});
   const [hiddenAutoKeys, setHiddenAutoKeys] = useState<string[]>([]);
   const [isMarkMode, setIsMarkMode] = useState(false);
-  const [activeNoteTool, setActiveNoteTool] = useState<MapNoteTool>('erase');
+  const [activeNoteTool, setActiveNoteTool] = useState<MapNoteTool>('blue');
   const [showMatchingHighlight, setShowMatchingHighlight] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(HIGHLIGHT_STORAGE_KEY) !== 'false';
@@ -336,7 +336,7 @@ export default function AtlasLinkPage() {
           nextMode === 'daily' ? 'normal' : (session.difficulty ?? requestedDifficulty);
         setMode(nextMode);
         setDifficulty(resolvedDiff);
-        setActiveNoteTool(resolvedDiff === 'hard' ? 'blue' : 'erase');
+        setActiveNoteTool('blue');
         setToken(session.token);
         setSeed(session.seed);
         setSessionDate(session.date);
