@@ -81,12 +81,28 @@ PROGRESSIVE_EXCLUDED_FEATURES: frozenset[str] = frozenset(
     }
 )
 STRUCTURAL_OPENER_FEATURES: frozenset[str] = PROGRESSIVE_EXCLUDED_FEATURES
-BINARY_SEARCH_TARGET_REM: dict[int, float] = {
-    1: 115.0,
-    2: 44.0,
-    3: 21.0,
-    4: 10.0,
-    5: 5.0,
+SIGNATURE_FEATURE_PREFIXES: frozenset[str] = frozenset(
+    {
+        "river",
+        "mtn",
+        "desert",
+        "hist",
+        "power",
+        "script",
+        "sport",
+        "culture",
+        "union",
+    }
+)
+CURATED_WATER_BODIES: dict[str, tuple[str, ...]] = {
+    "Arctic Ocean": (
+        "Canada",
+        "Denmark",
+        "Iceland",
+        "Norway",
+        "Russia",
+        "United States",
+    ),
 }
 
 EXCLUDED_COUNTRY_FEATURES: set[tuple[str, str]] = {
@@ -451,6 +467,62 @@ CURATED_FEATURE_GROUPS: tuple[
             "Spain", "Sweden", "Switzerland", "Ukraine", "United Kingdom",
         ),
     ),
+    # Boosters for hardest regions (Asia, Middle East, Central America, tropics)
+    (
+        "hist:silk_road",
+        "history",
+        "Historic Silk Road route",
+        "Silk Road",
+        (
+            "China", "Kazakhstan", "Kyrgyzstan", "Uzbekistan", "Turkmenistan",
+            "Tajikistan", "Afghanistan", "Iran", "Iraq", "Syria", "Turkey",
+            "Azerbaijan", "Georgia", "India",
+        ),
+    ),
+    (
+        "hist:persian_empire",
+        "history",
+        "Former Persian Empire",
+        "Persian Empire",
+        (
+            "Iran", "Iraq", "Turkey", "Egypt", "Syria", "Lebanon", "Jordan",
+            "Palestine", "Afghanistan", "Pakistan", "Turkmenistan", "Uzbekistan",
+            "Tajikistan", "Azerbaijan", "Armenia", "Georgia", "Greece",
+            "Bulgaria", "Cyprus",
+        ),
+    ),
+    (
+        "hist:maya_civilization",
+        "history",
+        "Ancient Maya civilization",
+        "Ancient Maya",
+        ("Mexico", "Guatemala", "Belize", "Honduras", "El Salvador"),
+    ),
+    (
+        "geo:tropic_of_cancer",
+        "geo",
+        "Crosses the Tropic of Cancer",
+        "Tropic of Cancer",
+        (
+            "Mexico", "Bahamas", "Egypt", "Libya", "Niger", "Algeria", "Mali",
+            "Mauritania", "Saudi Arabia", "United Arab Emirates", "Oman",
+            "India", "Bangladesh", "Myanmar", "China", "Taiwan",
+        ),
+    ),
+    (
+        "geo:tropic_of_capricorn",
+        "geo",
+        "Crosses the Tropic of Capricorn",
+        "Tropic of Capricorn",
+        (
+            "Chile", "Argentina", "Paraguay", "Brazil", "Namibia", "Botswana",
+            "South Africa", "Mozambique", "Madagascar", "Australia",
+        ),
+    ),
+)
+
+_CURATED_FEATURE_KEYS: frozenset[str] = frozenset(
+    {g[0] for g in CURATED_FEATURE_GROUPS} | {f"river:{r}" for r in CURATED_MAJOR_RIVERS}
 )
 
 _MANUAL_NAME_ALIASES: dict[str, str] = {
@@ -801,6 +873,8 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
         ):
             if cid in eligible_set and val:
                 val = val.strip()
+                if val in CURATED_WATER_BODIES:
+                    continue
                 water_cids.add(cid)
                 add_feat(
                     f"water:{val}",
@@ -812,6 +886,22 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
                     cid,
                 )
                 add_dossier(cid, "Water", val)
+
+        for water_name, members in CURATED_WATER_BODIES.items():
+            for raw_name in members:
+                cid = name_to_id.get(normalize_country_key(raw_name))
+                if cid is not None and cid in eligible_set:
+                    water_cids.add(cid)
+                    add_feat(
+                        f"water:{water_name}",
+                        "water",
+                        1,
+                        "core",
+                        f"Water: {water_name}",
+                        water_name,
+                        cid,
+                    )
+                    add_dossier(cid, "Water", water_name)
 
         for cid, val in conn.execute(
             "SELECT country_id, river_name FROM country_major_rivers"
@@ -1219,20 +1309,18 @@ def _pick_clue_for_click(
         )
 
     if progressive:
-        # Hybrid Dynamic Binary Search:
-        # - Recalculates remaining pool after every clue: target halves current board
-        #   (Click 1 aims for 50-75% remaining via TARGET_REM[1]=115 for harder runs).
-        # - Allows at most 1 structural opener (hemi:*, gov:Republic, drive:right) on Click 1-2:
-        #   Click 1 mixes them with rich broad clues; Click 2 uses one only if no rich clue fits.
-        # - Excludes flag_color:red / flag_color:white; caps non-R/W flag clues at 1 per game.
-        # - Click 6+ switches to pure sniper (narrowest remaining cut).
-        used_categories = used_cats or set()
+        # Variant E Dynamic Halving (Normal & Hard):
+        # - Click 1: random clue leaving [40%, 75%] of board (fallback closest to 57.5%).
+        # - Clicks 2-4 (or Click 5+ if pool > 20): random clue leaving [40%, 60%] (fallback 50%).
+        # - Click 5+ when pool <= 20: [25%, 55%] preferring signature clues (borders, rivers,
+        #   mountains, deserts, history, power, scripts, sports, culture, unions).
+        # - Structural openers (hemi:*, gov:Republic, drive:right): max 1/game, Click 1-2 only.
+        # - Excludes flag_color:red / flag_color:white; caps non-R/W flag clues at 1/game.
         struct_used = bool(used_feats & STRUCTURAL_OPENER_FEATURES)
-        rich_cands: list[
-            tuple[str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool, bool]
-        ] = []
-        struct_cands: list[
-            tuple[str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool, bool]
+        pool_n = len(clue_pool)
+        rem_size = len(rem_unguessed)
+        cands: list[
+            tuple[str, Optional[FeatureDef], int, int, bool, bool, bool]
         ] = []
         for fk in shared:
             feat = index.features[fk]
@@ -1240,88 +1328,73 @@ def _pick_clue_for_click(
                 flag_used or fk in PROGRESSIVE_UNIFIED_EXCLUDED_FLAGS
             ):
                 continue
+            is_struct = fk in STRUCTURAL_OPENER_FEATURES
+            if is_struct and (struct_used or click_number >= 3):
+                continue
             after_clue = len(clue_pool & feat.member_ids)
-            if not (1 <= after_clue < len(clue_pool)):
+            if not (1 <= after_clue < pool_n):
                 continue
             after_rem = len(rem_unguessed & feat.member_ids)
-            is_struct = fk in STRUCTURAL_OPENER_FEATURES
-            item = (
-                fk,
-                feat,
-                len(feat.member_ids),
-                after_clue,
-                after_rem,
-                feat.category,
-                feat.tier_rank == 3,
-                is_struct,
+            pref = fk.split(":", 1)[0]
+            is_sig = fk in _CURATED_FEATURE_KEYS or pref in SIGNATURE_FEATURE_PREFIXES
+            cands.append(
+                (fk, feat, after_clue, after_rem, feat.tier_rank == 3, is_struct, is_sig)
             )
-            if is_struct:
-                if not struct_used and click_number <= 2:
-                    struct_cands.append(item)
-            else:
-                rich_cands.append(item)
 
-        if border_members is not None and (click_number >= 4 or len(clue_pool) <= 12):
+        if border_members is not None and click_number >= 2:
             after_clue = len(clue_pool & border_members)
-            after_rem = len(rem_unguessed & border_members)
-            rich_cands.append(
-                (border_key, None, len(border_members), after_clue, after_rem, "geo", False, False)
-            )
+            if 1 <= after_clue < pool_n:
+                after_rem = len(rem_unguessed & border_members)
+                cands.append((border_key, None, after_clue, after_rem, False, False, True))
 
-        candidates = (
-            rich_cands + struct_cands
-            if click_number == 1
-            else (rich_cands if rich_cands else struct_cands)
-        )
+        if cands:
+            narrowing = [c for c in cands if c[3] < rem_size]
+            if narrowing:
+                cands = narrowing
 
-        if candidates:
-            rem_size = len(rem_unguessed)
-            if click_number >= 6:
-                candidates.sort(key=lambda c: (0 if c[4] < rem_size else 1, c[3], c[2], c[0]))
-                chosen = candidates[0]
+            if click_number == 1:
+                lo_p, hi_p, mid_ratio = 0.40, 0.75, 0.575
+            elif click_number >= 5 and pool_n <= 20:
+                lo_p, hi_p, mid_ratio = 0.25, 0.55, 0.40
             else:
-                tgt = (
-                    BINARY_SEARCH_TARGET_REM[1]
-                    if click_number == 1
-                    else min(
-                        BINARY_SEARCH_TARGET_REM[click_number],
-                        max(2.0, len(clue_pool) * 0.55),
-                    )
-                )
-                scored: list[
-                    tuple[
-                        float,
-                        str,
-                        tuple[str, Optional[FeatureDef], int, int, int, AtlasLinkCategory, bool, bool],
-                    ]
-                ] = []
-                for item in candidates:
-                    fk, _feat, _gsz, after_clue, after_rem, cat, is_flag, is_struct = item
-                    dist = abs(math.log(max(after_clue, 1.5)) - math.log(tgt))
-                    if click_number == 1 and after_clue <= 18:
-                        dist += 1.1
-                    elif click_number in (2, 3) and after_clue < tgt * 0.40:
-                        dist += 0.85
-                    if cat in used_categories:
-                        dist += 0.28
-                    if is_flag and click_number <= 2:
-                        dist += 0.45
-                    if is_struct:
-                        dist += 0.70
-                    if after_rem >= rem_size:
-                        dist += 2.0
-                    digest = hashlib.sha256(
-                        f"atlas-link:hbs:{seed}:{target_id}:{click_number}:{guess_id}:{fk}".encode(
-                            "utf-8"
-                        )
-                    ).digest()
-                    u = int.from_bytes(digest[:4], "big") / float(1 << 32)
-                    jitter = (u - 0.5) * 0.50
-                    scored.append((dist + jitter, fk, item))
-                scored.sort(key=lambda x: (x[0], x[1]))
-                chosen = scored[0][2]
+                lo_p, hi_p, mid_ratio = 0.40, 0.60, 0.50
 
-            fk, feat, _, _, _, _, is_flag, _ = chosen
+            def _select_by_priority(
+                pool: list[tuple[str, Optional[FeatureDef], int, int, bool, bool, bool]]
+            ) -> list[tuple[str, Optional[FeatureDef], int, int, bool, bool, bool]]:
+                if click_number == 1:
+                    non_flag = [c for c in pool if not c[4]]
+                    return non_flag if non_flag else pool
+                sig_p = [c for c in pool if c[6] and not c[5]]
+                if sig_p:
+                    return sig_p
+                rich_p = [c for c in pool if not c[5]]
+                if rich_p:
+                    return rich_p
+                return pool
+
+            in_win = [c for c in cands if lo_p <= (c[2] / pool_n) <= hi_p]
+            if in_win:
+                pick_pool = sorted(_select_by_priority(in_win), key=lambda c: c[0])
+                digest = hashlib.sha256(
+                    f"atlas-link:bs:{seed}:{target_id}:{click_number}:{guess_id}".encode("utf-8")
+                ).digest()
+                chosen = pick_pool[int.from_bytes(digest[:4], "big") % len(pick_pool)]
+            else:
+                cands.sort(key=lambda c: (abs((c[2] / pool_n) - mid_ratio), c[0]))
+                best_dist = abs((cands[0][2] / pool_n) - mid_ratio)
+                near_tied = [
+                    c for c in cands if abs((c[2] / pool_n) - mid_ratio) <= best_dist + 0.02
+                ]
+                pick_pool = sorted(_select_by_priority(near_tied), key=lambda c: c[0])
+                digest = hashlib.sha256(
+                    f"atlas-link:bsfb:{seed}:{target_id}:{click_number}:{guess_id}".encode(
+                        "utf-8"
+                    )
+                ).digest()
+                chosen = pick_pool[int.from_bytes(digest[:4], "big") % len(pick_pool)]
+
+            fk, feat, _, _, is_flag, _, _ = chosen
             if feat is None:
                 assert border_members is not None
                 return _build_border_clue(
