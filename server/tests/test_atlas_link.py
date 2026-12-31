@@ -302,7 +302,8 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
         difficulty="medium",
     )
     assert clue_med_1.tier != "border"
-    assert clue_med_1.tier_rank == 1
+    assert clue_med_1.tier_rank in (1, 2)
+    assert clue_med_1.shared_count is not None and clue_med_1.shared_count >= 40
 
     # Deterministic replay: same seed + click_number yields identical clue
     clue_med_1_repeat, *_ = _pick_clue_for_click(

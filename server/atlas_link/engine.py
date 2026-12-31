@@ -773,15 +773,46 @@ def _pick_clue_for_click(
             index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
         )
 
-    # Tiers 1 -> 2 -> 3 (strict hierarchy; Tier 3 simple flag capped at 1 per game)
     shared = (index.country_features[guess_id] & index.country_features[target_id]) - used_feats
-    for tier_rank in (1, 2, 3):
-        if tier_rank == 3 and flag_used:
-            continue
+
+    def _build_feature_return(
+        fk: str, feat: FeatureDef, is_flag: bool
+    ) -> tuple[AtlasLinkClue, AtlasLinkHeat, str, set[int], set[int], str, bool]:
+        global_size = len(feat.member_ids)
+        rarity, heat = _rarity_for_count(global_size)
+        clue = AtlasLinkClue(
+            tier=feat.tier,
+            tier_rank=feat.tier_rank,
+            category=feat.category,
+            label=feat.label,
+            detail=f"Shared by {global_size} countries including {guess.name}.",
+            shared_count=global_size,
+            rarity=rarity,
+            is_dry_fallback=False,
+            short_label=feat.short_label,
+            matching_countries=(
+                []
+                if hide_matches
+                else sorted(index.countries[cid].name for cid in feat.member_ids)
+            ),
+        )
+        return (
+            clue,
+            heat,
+            feat.short_label,
+            clue_pool & feat.member_ids,
+            rem_unguessed & feat.member_ids,
+            fk,
+            is_flag,
+        )
+
+    if progressive:
+        # Unified Tier 1 + Tier 2 pool so early clicks start broad (hemispheres, gov, drive, continent)
+        # rather than jumping straight to narrow Tier 1 groups like OECD or Catholic.
         candidates: list[tuple[int, int, int, int, str, Optional[FeatureDef]]] = []
         for fk in shared:
             feat = index.features[fk]
-            if feat.tier_rank != tier_rank:
+            if feat.tier_rank not in (1, 2):
                 continue
             after_clue = len(clue_pool & feat.member_ids)
             if 1 <= after_clue < len(clue_pool):
@@ -790,43 +821,43 @@ def _pick_clue_for_click(
                 candidates.append(
                     (
                         narrows_rem_pen,
-                        after_rem,
                         after_clue,
                         len(feat.member_ids),
+                        after_rem,
                         fk,
                         feat,
                     )
                 )
-        # In progressive modes (Medium/Hard), unlock land borders into the Tier 1 pool at click 3+
-        if progressive and tier_rank == 1 and click_number >= 3 and border_members is not None:
+        # Unlock direct land borders into the unified pool starting click 4+
+        if click_number >= 4 and border_members is not None:
             after_clue = len(clue_pool & border_members)
             after_rem = len(rem_unguessed & border_members)
             narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
             candidates.append(
                 (
                     narrows_rem_pen,
-                    after_rem,
                     after_clue,
                     len(border_members),
+                    after_rem,
                     border_key,
                     None,
                 )
             )
         if candidates:
             candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
-            if not progressive or len(candidates) == 1:
+            if len(candidates) == 1:
                 chosen = candidates[0]
             else:
-                progress = min(1.0, max(0.0, (click_number - 1) / 5.0))
-                target_r = 1.0 - progress
-                sigma = 0.35 - 0.13 * progress
+                progress = min(1.0, max(0.0, (click_number - 1) / 4.0))
+                target_r = 0.85 * (1.0 - progress)
+                sigma = 0.36 - 0.18 * progress
                 n = len(candidates)
                 weights = [
                     math.exp(-(((i / (n - 1)) - target_r) ** 2) / (2.0 * sigma * sigma))
                     for i in range(n)
                 ]
                 digest = hashlib.sha256(
-                    f"atlas-link:pick:{seed}:{target_id}:{click_number}:{guess_id}:{tier_rank}".encode(
+                    f"atlas-link:pick:{seed}:{target_id}:{click_number}:{guess_id}".encode(
                         "utf-8"
                     )
                 ).digest()
@@ -838,8 +869,7 @@ def _pick_clue_for_click(
                     if u <= acc:
                         chosen = cand
                         break
-
-            _, _, _, global_size, fk, feat = chosen
+            _, _, _, _, fk, feat = chosen
             if feat is None:
                 assert border_members is not None
                 return _build_border_clue(
@@ -851,38 +881,62 @@ def _pick_clue_for_click(
                     rem_unguessed,
                     hide_matches,
                 )
-            rarity, heat = _rarity_for_count(global_size)
-            clue = AtlasLinkClue(
-                tier=feat.tier,
-                tier_rank=feat.tier_rank,
-                category=feat.category,
-                label=feat.label,
-                detail=f"Shared by {global_size} countries including {guess.name}.",
-                shared_count=global_size,
-                rarity=rarity,
-                is_dry_fallback=False,
-                short_label=feat.short_label,
-                matching_countries=(
-                    []
-                    if hide_matches
-                    else sorted(index.countries[cid].name for cid in feat.member_ids)
-                ),
-            )
-            return (
-                clue,
-                heat,
-                feat.short_label,
-                clue_pool & feat.member_ids,
-                rem_unguessed & feat.member_ids,
-                fk,
-                tier_rank == 3,
+            return _build_feature_return(fk, feat, False)
+
+        # If border was held back on clicks 1-3 and no Tier 1/2 clue narrowed, reveal border instead of dry
+        if border_members is not None:
+            return _build_border_clue(
+                index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
             )
 
-    # Progressive fallback: if border was held back on early clicks and nothing else narrowed, reveal border instead of a dry click
-    if progressive and border_members is not None:
-        return _build_border_clue(
-            index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
-        )
+        # Tier 3 simple flag clue (strictly after unified Tier 1+2 pool, max 1 per game)
+        if not flag_used:
+            flag_candidates: list[tuple[int, int, int, str, FeatureDef]] = []
+            for fk in shared:
+                feat = index.features[fk]
+                if feat.tier_rank != 3:
+                    continue
+                after_clue = len(clue_pool & feat.member_ids)
+                if 1 <= after_clue < len(clue_pool):
+                    after_rem = len(rem_unguessed & feat.member_ids)
+                    narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
+                    flag_candidates.append(
+                        (narrows_rem_pen, after_rem, after_clue, fk, feat)
+                    )
+            if flag_candidates:
+                flag_candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+                _, _, _, fk, feat = flag_candidates[0]
+                return _build_feature_return(fk, feat, True)
+    else:
+        # Easy mode: strict Tier 1 -> Tier 2 -> Tier 3, narrowest first
+        for tier_rank in (1, 2, 3):
+            if tier_rank == 3 and flag_used:
+                continue
+            tier_candidates: list[tuple[int, int, int, int, str, FeatureDef]] = []
+            for fk in shared:
+                feat = index.features[fk]
+                if feat.tier_rank != tier_rank:
+                    continue
+                after_clue = len(clue_pool & feat.member_ids)
+                if 1 <= after_clue < len(clue_pool):
+                    after_rem = len(rem_unguessed & feat.member_ids)
+                    narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
+                    tier_candidates.append(
+                        (
+                            narrows_rem_pen,
+                            after_rem,
+                            after_clue,
+                            len(feat.member_ids),
+                            fk,
+                            feat,
+                        )
+                    )
+            if tier_candidates:
+                tier_candidates.sort(
+                    key=lambda item: (item[0], item[1], item[2], item[3], item[4])
+                )
+                _, _, _, _, fk, feat = tier_candidates[0]
+                return _build_feature_return(fk, feat, tier_rank == 3)
 
     # Tier 4: Dry-click fallback (no new narrowing link)
     has_any_core_or_simple_overlap = target_id in index.borders[guess_id] or any(
