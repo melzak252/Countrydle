@@ -371,6 +371,31 @@ CURATED_DOMINANT_RELIGION_CORRECTIONS: dict[str, str] = {
     "RUS": "Orthodox",       # Russia: Factbook only counted 15-20% practicing worshipers
     "ITA": "Catholic",       # Italy: 80.8% Christian, overwhelmingly Roman Catholic
     "BGR": "Orthodox",       # Bulgaria: predominantly Eastern Orthodox
+    # Europe: split-denomination Christian countries misclassified as Mixed / No religion
+    "DEU": "Christianity",   # Germany: ~46-48% combined Christian (Catholic ~24%, Protestant ~22%, Orthodox ~2%)
+    "FRA": "Christianity",   # France: ~47-51% Christian plurality (mostly Catholic) vs ~33% unaffiliated
+    "BLR": "Orthodox",       # Belarus: Eastern Orthodox dominant (~48-80%) + Catholic (~7%)
+    "LVA": "Christianity",   # Latvia: ~75% combined Christian (Lutheran ~36%, Catholic ~20%, Orthodox ~19%)
+    "CHE": "Christianity",   # Switzerland: ~53% combined Christian (Catholic ~32%, Protestant ~21%)
+    "MKD": "Orthodox",       # North Macedonia: ~60% Orthodox Christian vs ~32% Islam
+    # Africa: split-denomination Christian countries misclassified as Mixed
+    "AGO": "Christianity",   # Angola: ~93% Christian (Catholic + Protestant)
+    "COD": "Christianity",   # DR Congo: ~95% Christian (Protestant + Catholic)
+    "COG": "Christianity",   # Republic of the Congo: ~86% Christian (Protestant + Catholic)
+    "RWA": "Christianity",   # Rwanda: ~93% Christian (Protestant + Catholic)
+    "CAF": "Christianity",   # Central African Republic: ~89% Christian (Protestant + Catholic)
+    "MDG": "Christianity",   # Madagascar: ~85% Christian (Catholic + Protestant)
+    "CMR": "Christianity",   # Cameroon: ~70% Christian (Catholic + Protestant) vs ~24% Islam
+    "ETH": "Christianity",   # Ethiopia: ~67% Christian (Ethiopian Orthodox ~44%, Protestant ~23%) vs ~31% Islam
+    "MOZ": "Christianity",   # Mozambique: ~60% Christian (Catholic + Protestant/Zionist) vs ~19% Islam
+    "BEN": "Christianity",   # Benin: ~52% Christian (Catholic + Protestant/Celestial) vs ~28% Islam
+    "TGO": "Christianity",   # Togo: ~48% Christian plurality vs ~33% Traditional, ~18% Islam
+    # Americas: split-denomination Christian countries misclassified as Mixed
+    "GTM": "Christianity",   # Guatemala: ~88% Christian (Catholic ~45%, Protestant ~42%)
+    "NIC": "Christianity",   # Nicaragua: ~84% Christian (Catholic ~43%, Protestant ~41%)
+    # Oceania
+    "AUS": "Christianity",   # Australia: ~44% Christian plurality vs ~39% No religion (2021 census)
+    "NZL": "No religion",    # New Zealand: ~52% No religion vs ~32% Christian (2023 census)
 }
 
 

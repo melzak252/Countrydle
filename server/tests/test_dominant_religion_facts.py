@@ -193,3 +193,43 @@ def test_ukraine_and_curated_countries_local_kb_answers(provisioned_db: pathlib.
         )
         assert result is not None
         assert result.answer is expected_ans, f"{country} / {religion}: got {result}"
+
+
+def test_split_denomination_christian_countries_and_non_religious_checks(provisioned_db: pathlib.Path):
+    christian_plan = _christianity_plan()
+
+    # All newly repaired Christian countries must match the Christianity umbrella.
+    for country in (
+        "Germany",
+        "France",
+        "Belarus",
+        "Latvia",
+        "Switzerland",
+        "North Macedonia",
+        "Angola",
+        "Democratic Republic of the Congo",
+        "Guatemala",
+        "Nicaragua",
+        "Ethiopia",
+        "Cameroon",
+        "Rwanda",
+        "Australia",
+    ):
+        res = execute_local_plan(christian_plan, country, "Is Christianity the dominant religion?")
+        assert res is not None and res.answer is True, f"{country} should match Christianity umbrella"
+
+    # Mixed-denomination Christian countries must NOT match a single denomination.
+    for country in ("Germany", "Latvia", "Switzerland", "Angola", "Guatemala"):
+        for denom in ("Catholic", "Protestant", "Orthodox"):
+            res = execute_local_plan(_religion_plan(denom), country, f"Is {denom} the dominant religion?")
+            assert res is not None and res.answer is False, f"{country} should not be sole {denom}"
+
+    # Belarus and North Macedonia are Orthodox (and match Christianity umbrella).
+    for country in ("Belarus", "North Macedonia"):
+        res = execute_local_plan(_religion_plan("Orthodox"), country, "Is Orthodox the dominant religion?")
+        assert res is not None and res.answer is True, f"{country} should be Orthodox"
+
+    # Majority non-religious countries remain False for the Christianity umbrella.
+    for country in ("Estonia", "Czech Republic", "Netherlands", "New Zealand"):
+        res = execute_local_plan(christian_plan, country, "Is Christianity the dominant religion?")
+        assert res is not None and res.answer is False, f"{country} should remain non-Christian ('No religion')"
