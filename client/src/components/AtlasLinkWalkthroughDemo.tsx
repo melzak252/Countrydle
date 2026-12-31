@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pause, Play, Search, Trophy } from 'lucide-react';
 import { useMapData } from '../hooks/useMapData';
 import { isPrerenderCapture } from '../lib/pageMetadata';
@@ -20,10 +20,12 @@ interface AtlasLinkWalkthroughDemoProps {
   compact?: boolean;
 }
 
+type StagePoint = { x: number; y: number };
+type ProjectFn = (lngLat: [number, number]) => StagePoint | null;
+
 const STAGE_W = 540;
 const STAGE_H = 330;
-const LOOP_MS = 22000;
-const TICK_MS = 50;
+const LOOP_MS = 20000;
 
 const MED_EUROPE_KEYS = new Set([
   'SPAIN',
@@ -42,6 +44,76 @@ const MED_EUROPE_CODES = new Set(['ES', 'IT', 'HR', 'SI', 'BA', 'ME', 'AL']);
 const BORDER_AUSTRIA_KEYS = new Set(['ITALY', 'SLOVENIA']);
 const BORDER_AUSTRIA_CODES = new Set(['IT', 'SI']);
 
+const COUNTRY_TARGETS: Record<'france' | 'greece' | 'austria' | 'italy', { lngLat: [number, number]; fallback: StagePoint }> = {
+  france: { lngLat: [2.4, 46.7], fallback: { x: 190, y: 155 } },
+  greece: { lngLat: [22.0, 39.4], fallback: { x: 348, y: 232 } },
+  austria: { lngLat: [14.2, 47.5], fallback: { x: 286, y: 142 } },
+  italy: { lngLat: [12.5, 42.7], fallback: { x: 274, y: 198 } },
+};
+
+function easeInOutCubic(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+interface PointerKeyframe {
+  ms: number;
+  point: StagePoint;
+}
+
+function sampleKeyframes(ms: number, keyframes: readonly PointerKeyframe[]): StagePoint {
+  if (ms <= keyframes[0].ms) return keyframes[0].point;
+  for (let i = 0; i < keyframes.length - 1; i++) {
+    const start = keyframes[i];
+    const end = keyframes[i + 1];
+    if (ms <= end.ms) {
+      const span = end.ms - start.ms;
+      const t = span > 0 ? easeInOutCubic((ms - start.ms) / span) : 1;
+      return {
+        x: lerp(start.point.x, end.point.x, t),
+        y: lerp(start.point.y, end.point.y, t),
+      };
+    }
+  }
+  return keyframes[keyframes.length - 1].point;
+}
+
+interface ClickEventDef {
+  downMs: number;
+  upMs: number;
+  rippleStartMs: number;
+  rippleEndMs: number;
+  color: 'gold' | 'emerald';
+}
+
+const CLICK_EVENTS: readonly ClickEventDef[] = [
+  { downMs: 1900, upMs: 2350, rippleStartMs: 2050, rippleEndMs: 2650, color: 'gold' },
+  { downMs: 5600, upMs: 6050, rippleStartMs: 5750, rippleEndMs: 6350, color: 'gold' },
+  { downMs: 10100, upMs: 10550, rippleStartMs: 10250, rippleEndMs: 10850, color: 'gold' },
+  { downMs: 14700, upMs: 15150, rippleStartMs: 14850, rippleEndMs: 15550, color: 'emerald' },
+];
+
+function sampleClickVisual(ms: number): { press: number; ripple: number; color: 'gold' | 'emerald' } {
+  let press = 0;
+  let ripple = 0;
+  let color: 'gold' | 'emerald' = 'gold';
+  for (const ev of CLICK_EVENTS) {
+    if (ms >= ev.downMs && ms <= ev.upMs) {
+      const p = (ms - ev.downMs) / (ev.upMs - ev.downMs);
+      press = Math.sin(p * Math.PI);
+    }
+    if (ms >= ev.rippleStartMs && ms <= ev.rippleEndMs) {
+      ripple = (ms - ev.rippleStartMs) / (ev.rippleEndMs - ev.rippleStartMs);
+      color = ev.color;
+    }
+  }
+  return { press, ripple, color };
+}
+
 function GlobeBackdropPlaceholder() {
   const isDark = useThemeStore((state) => state.theme === 'dark');
   const palette = getGlobePalette(isDark);
@@ -57,55 +129,34 @@ interface StepDef {
 }
 
 const DEMO_STEPS: readonly StepDef[] = [
-  { id: 'click', shortLabel: 'Click', caption: '1. Click a country to uncover a link', startMs: 1500, previewMs: 4200 },
-  { id: 'narrow', shortLabel: 'Narrow', caption: '2. Each click narrows the blue pool', startMs: 6500, previewMs: 9200 },
-  { id: 'border', shortLabel: 'Border', caption: '3. Later clicks unlock sharper clues', startMs: 11500, previewMs: 14200 },
-  { id: 'solved', shortLabel: 'Solved', caption: '4. Pinpoint & solve!', startMs: 16500, previewMs: 19200 },
+  { id: 'click', shortLabel: 'Click', caption: '1. Click a country to uncover a link', startMs: 900, previewMs: 2600 },
+  { id: 'narrow', shortLabel: 'Narrow', caption: '2. Each click narrows the blue pool', startMs: 4800, previewMs: 6500 },
+  { id: 'border', shortLabel: 'Border', caption: '3. Later clicks unlock sharper clues', startMs: 9000, previewMs: 11200 },
+  { id: 'solved', shortLabel: 'Solved', caption: '4. Pinpoint & solve!', startMs: 13600, previewMs: 15800 },
 ];
 
 const NOOP = () => {};
 
 function getGlobeTargetForTime(ms: number): { center: [number, number]; zoom: number; duration: number } {
-  if (ms < 1500) return { center: [10, 26], zoom: 0.45, duration: 750 };
-  if (ms < 11500) return { center: [12, 45.5], zoom: 2.35, duration: 900 };
-  if (ms < 16500) return { center: [12.5, 45.5], zoom: 2.65, duration: 850 };
-  return { center: [13, 43], zoom: 2.85, duration: 850 };
+  if (ms < 9000) return { center: [10.5, 44.8], zoom: 2.35, duration: 700 };
+  if (ms < 13600) return { center: [12.5, 44.6], zoom: 2.6, duration: 850 };
+  return { center: [12.8, 42.8], zoom: 2.85, duration: 850 };
 }
 
 function getCaption(ms: number): string {
-  if (ms < 1500) return 'Overview · Click, narrow, pinpoint';
-  if (ms < 6500) return DEMO_STEPS[0].caption;
-  if (ms < 11500) return DEMO_STEPS[1].caption;
-  if (ms < 16500) return DEMO_STEPS[2].caption;
+  if (ms < 900) return 'Overview · Click, narrow, pinpoint';
+  if (ms < 4800) return DEMO_STEPS[0].caption;
+  if (ms < 9000) return DEMO_STEPS[1].caption;
+  if (ms < 13600) return DEMO_STEPS[2].caption;
   return DEMO_STEPS[3].caption;
 }
 
 function getActiveStepIndex(ms: number): number {
-  if (ms < 1500) return -1;
+  if (ms < 900) return -1;
   for (let i = DEMO_STEPS.length - 1; i >= 0; i--) {
     if (ms >= DEMO_STEPS[i].startMs) return i;
   }
   return -1;
-}
-
-function getPointerState(ms: number): { x: number; y: number; visible: boolean; clicking: boolean } {
-  // Click France
-  if (ms >= 1700 && ms < 3900) {
-    return { x: 190, y: 155, visible: true, clicking: ms >= 2550 && ms < 3050 };
-  }
-  // Click Greece
-  if (ms >= 6600 && ms < 8900) {
-    return { x: 348, y: 232, visible: true, clicking: ms >= 7550 && ms < 8050 };
-  }
-  // Click Austria
-  if (ms >= 11600 && ms < 13900) {
-    return { x: 286, y: 142, visible: true, clicking: ms >= 12550 && ms < 13050 };
-  }
-  // Click Italy
-  if (ms >= 16600 && ms < 19000) {
-    return { x: 274, y: 198, visible: true, clicking: ms >= 17550 && ms < 18050 };
-  }
-  return { x: 270, y: 165, visible: false, clicking: false };
 }
 
 function SvgFallbackMap({
@@ -192,11 +243,12 @@ export default function AtlasLinkWalkthroughDemo({
   const capture = isPrerenderCapture();
   const rootRef = useRef<HTMLElement>(null);
   const stageOuterRef = useRef<HTMLDivElement>(null);
+  const projectPointRef = useRef<ProjectFn | null>(null);
   const [scale, setScale] = useState(1);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(() => (capture ? 14200 : 0));
+  const [elapsedMs, setElapsedMs] = useState(() => (capture ? 11200 : 0));
   const { data: geoJson, error: mapError } = useMapData('/countries_50m.geojson', !capture);
   const [webglFailed, setWebglFailed] = useState(false);
 
@@ -239,10 +291,24 @@ export default function AtlasLinkWalkthroughDemo({
 
   useEffect(() => {
     if (capture || isPaused || !isVisible || reducedMotion || (!geoJson && !webglFailed && !mapError)) return;
-    const timer = window.setInterval(() => {
-      setElapsedMs((prev) => (prev + TICK_MS) % LOOP_MS);
-    }, TICK_MS);
-    return () => window.clearInterval(timer);
+    let rafId = 0;
+    let lastTs = performance.now();
+    let cancelled = false;
+    const tick = (now: number) => {
+      if (cancelled) return;
+      const rawDelta = now - lastTs;
+      if (rawDelta >= 12) {
+        const delta = Math.min(Math.max(rawDelta, 0), 100);
+        lastTs = now;
+        setElapsedMs((prev) => (prev + delta) % LOOP_MS);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
   }, [capture, isPaused, isVisible, reducedMotion, geoJson, webglFailed, mapError]);
 
   const { allCountryNames, europePool, medEuropePool, austriaBorderPool } = useMemo(() => {
@@ -278,22 +344,56 @@ export default function AtlasLinkWalkthroughDemo({
     };
   }, [geoJson]);
 
-  const globePhase = elapsedMs < 1500 ? 0 : elapsedMs < 11500 ? 1 : elapsedMs < 16500 ? 2 : 3;
+  const resolveCountryPoint = useCallback(
+    (key: keyof typeof COUNTRY_TARGETS): StagePoint => {
+      const target = COUNTRY_TARGETS[key];
+      const projected = !capture && !webglFailed && !mapError ? projectPointRef.current?.(target.lngLat) : null;
+      return projected ?? target.fallback;
+    },
+    [capture, webglFailed, mapError],
+  );
+
+  const globePhase = elapsedMs < 9000 ? 0 : elapsedMs < 13600 ? 1 : 2;
   const cameraTarget = useMemo(() => getGlobeTargetForTime(elapsedMs), [globePhase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeStep = getActiveStepIndex(elapsedMs);
   const caption = getCaption(elapsedMs);
-  const pointer = reducedMotion
-    ? { x: 0, y: 0, visible: false, clicking: false }
-    : getPointerState(elapsedMs);
 
-  const clickedFrance = elapsedMs >= 2900;
-  const clickedGreece = elapsedMs >= 7900;
-  const clickedAustria = elapsedMs >= 12900;
-  const showSolved = elapsedMs >= 17900;
+  const clickedFrance = elapsedMs >= 2100;
+  const clickedGreece = elapsedMs >= 5800;
+  const clickedAustria = elapsedMs >= 10300;
+  const showSolved = elapsedMs >= 14900;
 
   const clicksUsed = showSolved ? 4 : clickedAustria ? 3 : clickedGreece ? 2 : clickedFrance ? 1 : 0;
   const highlightCount = showSolved ? 0 : clickedAustria ? 2 : clickedGreece ? 10 : clickedFrance ? 43 : 0;
+
+  const francePt = resolveCountryPoint('france');
+  const greecePt = resolveCountryPoint('greece');
+  const austriaPt = resolveCountryPoint('austria');
+  const italyPt = resolveCountryPoint('italy');
+
+  const pointerKeyframes: PointerKeyframe[] = [
+    { ms: 0, point: { x: 155, y: 215 } },
+    { ms: 900, point: francePt },
+    { ms: 3500, point: francePt },
+    { ms: 4800, point: greecePt },
+    { ms: 7800, point: greecePt },
+    { ms: 9100, point: austriaPt },
+    { ms: 12400, point: austriaPt },
+    { ms: 13600, point: italyPt },
+    { ms: 15500, point: italyPt },
+    { ms: 16600, point: { x: italyPt.x + 28, y: italyPt.y + 18 } },
+    { ms: LOOP_MS, point: { x: italyPt.x + 28, y: italyPt.y + 18 } },
+  ];
+
+  const pointerPos = sampleKeyframes(elapsedMs, pointerKeyframes);
+  const pointerOpacity =
+    elapsedMs < 550
+      ? elapsedMs / 550
+      : elapsedMs > 19400
+        ? Math.max(0, (LOOP_MS - elapsedMs) / 600)
+        : 1;
+  const clickVisual = sampleClickVisual(elapsedMs);
 
   const entityMarkings = useMemo<Record<string, MapMarkerColor>>(() => {
     const map: Record<string, MapMarkerColor> = {};
@@ -371,11 +471,13 @@ export default function AtlasLinkWalkthroughDemo({
     setElapsedMs(
       isPaused || reducedMotion
         ? DEMO_STEPS[index].previewMs
-        : DEMO_STEPS[index].startMs + 100,
+        : DEMO_STEPS[index].startMs + 80,
     );
   };
 
   const useFallbackMap = capture || webglFailed || mapError;
+  const rippleStroke = clickVisual.color === 'emerald' ? '#2a5942' : '#c9a838';
+  const rippleFill = clickVisual.color === 'emerald' ? 'rgba(110, 189, 146, 0.35)' : 'rgba(231, 207, 111, 0.38)';
 
   return (
     <figure
@@ -416,6 +518,7 @@ export default function AtlasLinkWalkthroughDemo({
                   showReferenceLines={false}
                   interactive={false}
                   cameraTarget={cameraTarget}
+                  projectPointRef={projectPointRef}
                   resetNonce={0}
                   focusCorrectNonce={0}
                   zoomInNonce={0}
@@ -428,19 +531,12 @@ export default function AtlasLinkWalkthroughDemo({
             )}
           </div>
 
-          {/* Mini Top Status Pill */}
+          {/* Mini Top Status Pill (Daily mode: no difficulty buttons) */}
           <div className="pointer-events-none absolute left-1/2 top-2.5 z-20 -translate-x-1/2">
             <div className="flex h-7 items-stretch divide-x divide-app-border/20 rounded-sm border border-app-border/30 bg-app-surface/95 text-[9.5px] text-app-text shadow-sm backdrop-blur-md">
               <div className="flex items-stretch">
                 <span className="flex items-center bg-[#2a5942] px-2 font-semibold text-white">Daily</span>
                 <span className="flex items-center border-l border-app-border/20 px-2 text-app-text-secondary">Endless</span>
-              </div>
-              <div className="flex items-stretch">
-                <span className="flex items-center bg-[#2a5942]/15 px-1.5 font-semibold text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]">
-                  Easy
-                </span>
-                <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Normal</span>
-                <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Hard</span>
               </div>
               <div className="flex items-center px-2 font-mono font-semibold">
                 {clicksUsed}
@@ -544,19 +640,44 @@ export default function AtlasLinkWalkthroughDemo({
             </div>
           )}
 
-          {/* Virtual Pointer */}
-          {pointer.visible && (
+          {/* Continuous Smooth Virtual Pointer (arrow tip anchored at (1, 1)) */}
+          {!reducedMotion && (
             <div
+              data-testid="atlas-link-demo-pointer"
               style={{
-                transform: `translate(${pointer.x}px, ${pointer.y}px)`,
-                transition: 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transform: `translate3d(${pointerPos.x - 1}px, ${pointerPos.y - 1}px, 0)`,
+                opacity: pointerOpacity,
               }}
-              className="pointer-events-none absolute left-0 top-0 z-40"
+              className="pointer-events-none absolute left-0 top-0 z-40 will-change-transform"
             >
-              {pointer.clicking && (
-                <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full border-2 border-[#c9a838] bg-[#e7cf6f]/35" />
+              {clickVisual.ripple > 0 && clickVisual.ripple < 1 && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    left: 1,
+                    top: 1,
+                    width: 24,
+                    height: 24,
+                    transform: `translate(-50%, -50%) scale(${0.35 + clickVisual.ripple * 1.15})`,
+                    opacity: 1 - clickVisual.ripple,
+                    borderColor: rippleStroke,
+                    backgroundColor: rippleFill,
+                  }}
+                  className="absolute rounded-full border-2"
+                />
               )}
-              <svg width="13" height="15" viewBox="0 0 13 15" fill="none" aria-hidden="true">
+              <svg
+                width="14"
+                height="16"
+                viewBox="0 0 13 15"
+                fill="none"
+                aria-hidden="true"
+                style={{
+                  transform: `scale(${1 - 0.16 * clickVisual.press})`,
+                  transformOrigin: '1px 1px',
+                  filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28))',
+                }}
+              >
                 <path
                   d="M1 1L11.5 6.8L6.3 8.1L4.6 13.2L1 1Z"
                   fill="#1f2937"

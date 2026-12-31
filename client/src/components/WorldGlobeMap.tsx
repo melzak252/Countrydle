@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import maplibregl, {
   type GeoJSONSource,
   type MapLayerMouseEvent,
@@ -51,6 +51,7 @@ interface WorldGlobeMapProps {
   interactive?: boolean;
   cameraTarget?: { center: [number, number]; zoom: number; duration?: number } | null;
   projectionMode?: MapProjectionMode;
+  projectPointRef?: MutableRefObject<((lngLat: [number, number]) => { x: number; y: number } | null) | null>;
 }
 
 interface HoverTooltipState {
@@ -224,6 +225,7 @@ export default function WorldGlobeMap({
   interactive = true,
   cameraTarget = null,
   projectionMode = 'globe',
+  projectPointRef,
 }: WorldGlobeMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -299,6 +301,7 @@ export default function WorldGlobeMap({
     onWebGLError,
     cameraTarget,
     projectionMode,
+    projectPointRef,
     showReferenceLines,
     hideUnlistedTooltips,
     visibleNameSet,
@@ -320,6 +323,7 @@ export default function WorldGlobeMap({
       onWebGLError,
       cameraTarget,
       projectionMode,
+      projectPointRef,
       showReferenceLines,
       hideUnlistedTooltips,
       visibleNameSet,
@@ -340,6 +344,7 @@ export default function WorldGlobeMap({
     onWebGLError,
     cameraTarget,
     projectionMode,
+    projectPointRef,
     showReferenceLines,
     hideUnlistedTooltips,
     visibleNameSet,
@@ -755,6 +760,15 @@ export default function WorldGlobeMap({
 
     map.on('load', () => {
       mapReadyRef.current = true;
+      if (currentRef.current.projectPointRef) {
+        currentRef.current.projectPointRef.current = (lngLat: [number, number]) => {
+          const m = mapRef.current;
+          if (!m || !mapReadyRef.current) return null;
+          const pt = m.project(lngLat);
+          if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
+          return { x: pt.x, y: pt.y };
+        };
+      }
       if (!initialInteractiveRef.current) {
         map.getCanvas().style.cursor = 'default';
       } else if (currentRef.current.interaction.isMarkMode) {
@@ -955,6 +969,9 @@ export default function WorldGlobeMap({
       prevPaintRef.current = new Map();
       observer?.disconnect();
       canvas.removeEventListener('webglcontextlost', handleContextLost);
+      if (currentRef.current.projectPointRef) {
+        currentRef.current.projectPointRef.current = null;
+      }
       mapReadyRef.current = false;
       hoveredIdsRef.current = [];
       hoveredKeyRef.current = null;
