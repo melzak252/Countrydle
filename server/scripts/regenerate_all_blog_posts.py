@@ -8,6 +8,9 @@ from sqlalchemy import desc, select
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
+# Initialize application module order before importing repositories to avoid circular imports.
+import app as _app  # noqa: F401,E402
+
 from db import AsyncSessionLocal
 from db.models.blog import DailyBlogPost
 from db.models.country import Country

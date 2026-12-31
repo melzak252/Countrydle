@@ -659,6 +659,7 @@ def _compile_english_group_or_family_question(q: str) -> tuple[list[dict], str] 
         rf"is (?:the |an )?official {lang_word} (?:of (?:it|this|the country|this country) )?(?:a |an )?(?P<fam>romance|germanic|slavic)(?: {lang_word})?",
         r"is (?:it|this|the country|this country) (?:a |an )?(?P<fam>romance|germanic|slavic)[- ]?speaking(?: country| nation| state)?",
         rf"does (?:it|this|the country|this country) have (?:a |an )?(?P<fam>romance|germanic|slavic)(?: official)? {lang_word}",
+        rf"does (?:its|the|the country['\u2019]s|this country['\u2019]s) (?:official )?{lang_word} belong to (?:the )?(?P<fam>romance|germanic|slavic)(?: {lang_word})?(?: group| family| branch)?",
     )
     for pat in lang_fam_patterns:
         m_fam = re.fullmatch(pat, normalized_q)

@@ -8,6 +8,7 @@ local SQLite knowledge base.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import difflib
 import os
 from pathlib import Path
 import re
@@ -37,6 +38,11 @@ _PLANNER_PLACEHOLDER_LITERALS = frozenset({
     "country", "the_country", "none", "null", "unknown", "item",
     "water", "sea", "ocean",
 })
+
+_CONTINENT_SUGGESTIONS = (
+    "Europe", "Asia", "Africa", "North America", "South America",
+    "Oceania", "Eurasia", "Americas",
+)
 
 
 def _is_grounded_country_reference(name: str, question: str) -> bool:
@@ -650,9 +656,19 @@ def analyze_question_for_local_plan(
             for name in names:
                 if local_answering.find_country(conn, name) is None:
                     if _is_grounded_country_reference(name, question):
+                        close_cont = difflib.get_close_matches(
+                            name.strip().title(), _CONTINENT_SUGGESTIONS, n=1, cutoff=0.72
+                        )
+                        if close_cont:
+                            clarification = (
+                                f"Please clarify which place or country you mean by {name!r} "
+                                f"(did you mean {close_cont[0]}?)."
+                            )
+                        else:
+                            clarification = f"Please clarify which country you mean by {name!r}."
                         parsed = {
                             "route": "clarify",
-                            "explanation": f"Please clarify which country you mean by {name!r}.",
+                            "explanation": clarification,
                         }
                     else:
                         parsed = {

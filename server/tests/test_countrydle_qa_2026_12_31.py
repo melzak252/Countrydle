@@ -155,3 +155,62 @@ def test_fallback_rewrite_guard_prevents_official_language_distortion():
     )
     enhanced_legit = question_enhanced_from_plan("is arabic an official language here?", legit_plan)
     assert enhanced_legit.question == "Does the country have Arabic as an official language?"
+
+
+def test_flag_color_spoiler_clarification_restates_cleanly():
+    from countrydle.utils import _is_leaky_clarification, _select_clarification
+    from schemas.countrydle import QuestionEnhanced
+
+    q_flag = QuestionEnhanced(
+        original_question="is the flag of this country mainly red?",
+        question="Is the flag of this country mainly red?",
+        valid=True,
+        explanation=None,
+    )
+    assert _is_leaky_clarification("The flag is mainly light blue.", {"Tuvalu"}, q_flag) is True
+    clar = _select_clarification("No, the flag is mainly light blue.", {"Tuvalu"}, q_flag, False)
+    assert clar == "The flag of this country is not mainly red."
+    assert "blue" not in clar.lower()
+
+
+def test_continent_typo_clarification_suggests_continent(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "offline-test-key")
+    monkeypatch.setattr(
+        "utils.ai_clients.generate_gemini_json",
+        lambda *args, **kwargs: {
+            "route": "local",
+            "plan": [
+                {
+                    "operator": "equals",
+                    "left": {"entity": "target_country", "relation": "name"},
+                    "right": {"value": "eyrope"},
+                }
+            ],
+        },
+    )
+    plan = analyze_question_for_local_plan("eyrope", use_cache=False)
+    assert plan.valid is False
+    assert plan.supported is False
+    assert "did you mean Europe?" in (plan.explanation or "")
+
+
+def test_explanation_sanitizer_strips_context_states_that():
+    from utils.explanation_sanitizer import sanitize_explanation_for_player
+
+    assert (
+        sanitize_explanation_for_player("The context states that Swahili is the national language.")
+        == "Swahili is the national language."
+    )
+    assert (
+        sanitize_explanation_for_player("According to the context, it sits in Europe.")
+        == "It sits in Europe."
+    )
+
+
+def test_language_family_belong_to_group_template():
+    _, sk = _compile_and_eval("does its language belong to the Slavic group?", "Slovakia")
+    assert sk.answer is True
+    assert sk.relation == "official_language"
+
+    _, tz = _compile_and_eval("does its language belong to the Slavic group?", "Tanzania")
+    assert tz.answer is False

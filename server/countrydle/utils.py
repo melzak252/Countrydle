@@ -318,6 +318,17 @@ def _build_fallback_clarification(question: QuestionEnhanced, answer: bool | Non
         thing = m.group(2).strip()
         neg = f"{verb} not"
         return f"{thing[0].upper() + thing[1:]} {verb} located in the country." if answer else f"{thing[0].upper() + thing[1:]} {neg} located in the country."
+    m = re.match(
+        r"^(is|are)\s+(the\s+(?:flag|dominant\s+language|official\s+language|main\s+language|language|capital|currency|dominant\s+religion|religion|anthem|motto|government|name)\s+(?:of|in)\s+(?:the\s+country|this\s+country|it))\s+(.+)$",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    if m:
+        verb = m.group(1).lower()
+        prop_subj = m.group(2).strip()
+        rest = m.group(3).strip()
+        prop_subj = prop_subj[0].upper() + prop_subj[1:]
+        return f"{prop_subj} {verb} {rest}." if answer else f"{prop_subj} {verb} not {rest}."
     if (
         re.match(r"^(?:in|on|near|north of|south of|east of|west of|part of)\b", raw, flags=re.IGNORECASE)
         and not re.match(r"^in\s+(?:this|the)\s+country\b", raw, flags=re.IGNORECASE)
@@ -353,6 +364,12 @@ def _extract_numeric_tokens(text: str) -> set[str]:
     return tokens
 
 
+_FLAG_COLOR_WORDS = (
+    "red", "blue", "green", "yellow", "white", "black", "orange",
+    "purple", "gold", "cyan", "turquoise", "maroon", "pink",
+)
+
+
 def _is_leaky_clarification(
     raw_clarification: str | None,
     target_names: set[str],
@@ -367,6 +384,12 @@ def _is_leaky_clarification(
         if name and len(name) >= 5 and re.search(rf"\b{re.escape(name[:5])}[a-z]*\b", raw_clarification, flags=re.IGNORECASE):
             return True
     question_text = f"{question.original_question or ''} {question.question or ''}"
+    q_low = question_text.lower()
+    raw_low = raw_clarification.lower()
+    if "flag" in q_low:
+        for color in _FLAG_COLOR_WORDS:
+            if re.search(rf"\b{color}\b", raw_low) and not re.search(rf"\b{color}\b", q_low):
+                return True
     if re.search(r"\b(?:shares?|shared|bordered|bordering)\b", raw_clarification, flags=re.IGNORECASE) and not re.search(
         r"\b(?:shares?|shared|bordered|bordering)\b", question_text, flags=re.IGNORECASE
     ):

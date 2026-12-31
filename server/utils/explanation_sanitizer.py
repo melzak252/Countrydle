@@ -7,7 +7,10 @@ from typing import Collection
 
 
 _PROMPT_PLUMBING_PATTERN = re.compile(
-    r"^(?:the\s+provided\s+text\s+(?:mentions|states|indicates|shows|notes)\s+that|based\s+on\s+the\s+provided\s+text,?\s*|according\s+to\s+the\s+provided\s+text,?\s*|from\s+the\s+provided\s+context,?\s*|in\s+the\s+provided\s+text,?\s*|w\s+dostarczonym\s+tek[sś]cie\s+wspomniano,?\s+[zż]e|na\s+podstawie\s+dostarczonego\s+tekstu,?\s*)",
+    r"^(?:the\s+(?:provided\s+)?(?:text|context)\s+(?:mentions|states|indicates|shows|notes|says|explains)\s+that"
+    r"|context\s+fragments?\s+(?:state|mention|indicate|show|note)\s+that"
+    r"|(?:based\s+on|according\s+to|from|in)\s+the\s+(?:provided\s+)?(?:text|context),?\s*"
+    r"|w\s+dostarczonym\s+tek[sś]cie\s+wspomniano,?\s+[zż]e|na\s+podstawie\s+dostarczonego\s+tekstu,?\s*)",
     re.IGNORECASE,
 )
 
