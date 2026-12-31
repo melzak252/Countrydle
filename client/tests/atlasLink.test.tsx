@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { Window as TestWindow } from 'happy-dom';
 import type { AtlasLinkGuessResponse, AtlasLinkSessionResponse } from '../src/types';
 
@@ -87,12 +88,46 @@ mock.module('../src/services/api', () => ({
   timeService: {
     getServerTime: async () => new Date('2026-12-29T12:00:00Z').toISOString(),
   },
+  statsService: {
+    getSummary: async () => ({
+      mode: 'atlas_link',
+      date: '2026-12-29',
+      completed_today: 42,
+      win_rate_pct: 81,
+      avg_questions_won: null,
+      avg_guesses_won: 4.2,
+      avg_score: null,
+      avg_elapsed_seconds: null,
+      distributions: {
+        questions: [],
+        guesses: [
+          { label: '1', count: 2, pct: 5, is_player: false },
+          { label: '2', count: 8, pct: 19, is_player: true },
+          { label: '3', count: 10, pct: 24, is_player: false },
+          { label: '4', count: 9, pct: 21, is_player: false },
+          { label: '5', count: 5, pct: 12, is_player: false },
+          { label: '6', count: 3, pct: 7, is_player: false },
+          { label: '7', count: 2, pct: 5, is_player: false },
+          { label: '8', count: 1, pct: 2, is_player: false },
+          { label: 'X', count: 2, pct: 5, is_player: false },
+        ],
+        score: [],
+      },
+      leaderboard: { entries: [], total_ranked: 0 },
+      player: { daily_rank: 5, percentile: 88 },
+    }),
+    getLeaderboard: async () => ({ entries: [], total_ranked: 0 }),
+  },
+  suggestionService: {
+    getRatingStatus: async () => ({ has_rated: true, days_played: 0, min_days: 3 }),
+    submit: async () => ({ ok: true }),
+  },
   atlasLinkService: {
     getSession: async (mode = 'daily', difficulty = 'normal') => ({
       ...mockSession,
       mode,
-      difficulty,
-      seed: `${mockSession.seed}-${difficulty}`,
+      difficulty: mode === 'daily' ? 'normal' : difficulty,
+      seed: mode === 'daily' ? mockSession.seed : `endless-${difficulty}`,
     }),
     submitGuess: async (payload: { guess: string; previous_guesses: string[] }): Promise<AtlasLinkGuessResponse> => {
       lastGuessPayload = payload;
@@ -238,14 +273,18 @@ describe('AtlasLinkPage', () => {
 
     try {
       await act(async () => {
-        root.render(<AtlasLinkPage />);
+        root.render(
+          <MemoryRouter>
+            <AtlasLinkPage />
+          </MemoryRouter>,
+        );
         await new Promise<void>((r) => setTimeout(r, 10));
       });
 
       expect(container.querySelectorAll('[data-category-slot]').length).toBe(0);
       expect(container.textContent).toContain('0/8');
-      expect(container.querySelector('[role="group"][aria-label="Difficulty"]')).toBeTruthy();
-      expect(container.querySelector('[role="group"][aria-label="Difficulty"]')?.textContent).toContain('Normal');
+      // Daily mode enforces Normal and hides the Difficulty selector
+      expect(container.querySelector('[role="group"][aria-label="Difficulty"]')).toBeNull();
 
       const clickFrance = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click France',
@@ -349,11 +388,40 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
 
-      expect(container.textContent).toContain('Solved in 2/8: Spain');
-      expect(container.textContent).toContain('+900 pts');
-      expect(container.textContent).toContain('Kingdom of Spain');
-      expect(container.textContent).toContain('Share');
-      expect(container.textContent).toContain('Play Endless');
+      const dashboard = container.querySelector(
+        'section[aria-label="Atlas Link result dashboard"]',
+      );
+      expect(dashboard).not.toBeNull();
+      expect(dashboard?.textContent).toContain('Spain');
+      expect(dashboard?.textContent).toContain('+900');
+      expect(dashboard?.textContent).toContain('Kingdom of Spain');
+      expect(dashboard?.textContent).toContain('Played today');
+      expect(dashboard?.textContent).toContain('42');
+      expect(dashboard?.textContent).toContain('Win rate');
+      expect(dashboard?.textContent).toContain('81%');
+      expect(dashboard?.textContent).toContain('Share Result');
+      expect(dashboard?.textContent).toContain('Play Endless');
+
+      // Expand Country Dossier & Click Trail section
+      const detailsBtn = Array.from(dashboard!.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Country Dossier & Click Trail'),
+      ) as HTMLButtonElement;
+      expect(detailsBtn).toBeTruthy();
+      await act(async () => {
+        detailsBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(dashboard?.textContent).toContain('Europe, Iberia');
+
+      // Switch to Endless via Play Endless button -> Difficulty selector appears
+      const playEndlessBtn = Array.from(dashboard!.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Play Endless'),
+      ) as HTMLButtonElement;
+      await act(async () => {
+        playEndlessBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(container.querySelector('[role="group"][aria-label="Difficulty"]')).not.toBeNull();
 
       // Switch to Hard difficulty: blue highlight toggle disappears, showAutoMarkings is false, and Mark mode works
       const hardBtn = Array.from(
@@ -472,7 +540,11 @@ describe('AtlasLinkPage', () => {
 
     try {
       await act(async () => {
-        root.render(<AtlasLinkPage />);
+        root.render(
+          <MemoryRouter>
+            <AtlasLinkPage />
+          </MemoryRouter>,
+        );
         await new Promise<void>((r) => setTimeout(r, 10));
       });
 
@@ -510,11 +582,25 @@ describe('AtlasLinkPage', () => {
 
     try {
       await act(async () => {
-        root.render(<AtlasLinkPage />);
+        root.render(
+          <MemoryRouter>
+            <AtlasLinkPage />
+          </MemoryRouter>,
+        );
         await new Promise<void>((r) => setTimeout(r, 10));
       });
 
       expect(dom.document.querySelector('[role="dialog"]')).toBeNull();
+
+      // Switch to Endless to expose Difficulty selector
+      const endlessBtn = Array.from(
+        container.querySelectorAll('[role="group"][aria-label="Game mode"] button'),
+      ).find((b) => b.textContent?.includes('Endless')) as HTMLButtonElement;
+      expect(endlessBtn).toBeTruthy();
+      await act(async () => {
+        endlessBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
 
       // First switch to Hard opens the dedicated Hard Mode & Marking guide
       const hardBtn = Array.from(

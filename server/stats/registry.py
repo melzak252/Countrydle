@@ -197,7 +197,7 @@ def _build_registry() -> Dict[str, ModeStatsSpec]:
             adapter="mode_result",
             mode_kind="guess_daily",
             is_daily=True,
-            max_guesses=10,
+            max_guesses=8,
             record_mode="atlas_link",
         ),
         # New Area 1-3 Modes (ready adapters)

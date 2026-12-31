@@ -82,7 +82,10 @@ test('HomePage renders simplified hero, Featured puzzles with Atlas Link, and Ci
     expect(featuredSection).not.toBeNull();
     const featuredTitles = Array.from(featuredSection.querySelectorAll('h3')).map((h) => h.textContent?.trim());
     expect(featuredTitles).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Atlas Link']);
-    expect(featuredSection.querySelector('a[href="/atlas-link"]')).not.toBeNull();
+    const atlasLinkCard = featuredSection.querySelector('a[href="/atlas-link"]');
+    expect(atlasLinkCard).not.toBeNull();
+    expect(atlasLinkCard?.textContent).toContain('New');
+    expect(atlasLinkCard?.querySelector('[data-atlas-link-overlay]')).not.toBeNull();
     expect(featuredSection.querySelector('a[href="/world-plates"]')).toBeNull();
     expect(featuredSection.querySelector('a[href="/powiat-map-quiz"]')).toBeNull();
     expect(container.textContent).not.toContain('Also popular');

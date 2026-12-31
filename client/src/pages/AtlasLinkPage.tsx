@@ -3,13 +3,14 @@ import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
   ArrowRight,
+  BookOpen,
   ChevronDown,
   ChevronUp,
-  Copy,
   Eraser,
   EyeOff,
   Flag,
   HelpCircle,
+  ListOrdered,
   Loader2,
   Lock,
   MousePointerClick,
@@ -25,6 +26,8 @@ import {
 import AtlasLinkHardWalkthroughDemo from '../components/AtlasLinkHardWalkthroughDemo';
 import AtlasLinkWalkthroughDemo from '../components/AtlasLinkWalkthroughDemo';
 import { ControlledMapBox } from '../components/MapBox';
+import GameResultDashboard from '../components/result-dashboard/GameResultDashboard';
+import type { ResultDashboardDetailTab } from '../components/result-dashboard/types';
 import { useDailyDate } from '../hooks/useDailyClock';
 import { normalizeAutoKey, toggleMapMarking } from '../lib/mapMarkings';
 import { isPrerenderCapture } from '../lib/pageMetadata';
@@ -191,16 +194,13 @@ function rarityDotClass(rarity: AtlasLinkRarity | null | undefined): string {
   }
 }
 
-function dailyStorageKey(dateStr: string, difficulty: AtlasLinkDifficulty): string {
-  return `atlas_link_daily_${dateStr}_${difficulty}`;
+function dailyStorageKey(dateStr: string): string {
+  return `atlas_link_daily_${dateStr}`;
 }
 
-function readStoredDaily(
-  dateStr: string,
-  difficulty: AtlasLinkDifficulty,
-): StoredDailyState | null {
+function readStoredDaily(dateStr: string): StoredDailyState | null {
   try {
-    const raw = window.localStorage.getItem(dailyStorageKey(dateStr, difficulty));
+    const raw = window.localStorage.getItem(dailyStorageKey(dateStr));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDailyState;
     if (!parsed?.token || !Array.isArray(parsed.records) || !Array.isArray(parsed.categories)) {
@@ -212,9 +212,9 @@ function readStoredDaily(
   }
 }
 
-function writeStoredDaily(state: StoredDailyState, difficulty: AtlasLinkDifficulty): void {
+function writeStoredDaily(state: StoredDailyState): void {
   try {
-    window.localStorage.setItem(dailyStorageKey(state.date, difficulty), JSON.stringify(state));
+    window.localStorage.setItem(dailyStorageKey(state.date), JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
@@ -223,7 +223,10 @@ function writeStoredDaily(state: StoredDailyState, difficulty: AtlasLinkDifficul
 export default function AtlasLinkPage() {
   const today = useDailyDate();
   const [mode, setMode] = useState<AtlasLinkMode>('daily');
-  const [difficulty, setDifficulty] = useState<AtlasLinkDifficulty>(() => readStoredDifficulty());
+  const [difficulty, setDifficulty] = useState<AtlasLinkDifficulty>('normal');
+  const [endlessDifficulty, setEndlessDifficulty] = useState<AtlasLinkDifficulty>(() =>
+    readStoredDifficulty(),
+  );
   const [token, setToken] = useState('');
   const [seed, setSeed] = useState('');
   const [sessionDate, setSessionDate] = useState(today);
@@ -236,9 +239,7 @@ export default function AtlasLinkPage() {
   const [manualMarkings, setManualMarkings] = useState<Record<string, MapMarkerColor>>({});
   const [hiddenAutoKeys, setHiddenAutoKeys] = useState<string[]>([]);
   const [isMarkMode, setIsMarkMode] = useState(false);
-  const [activeNoteTool, setActiveNoteTool] = useState<MapNoteTool>(() =>
-    readStoredDifficulty() === 'hard' ? 'blue' : 'erase',
-  );
+  const [activeNoteTool, setActiveNoteTool] = useState<MapNoteTool>('erase');
   const [showMatchingHighlight, setShowMatchingHighlight] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(HIGHLIGHT_STORAGE_KEY) !== 'false';
@@ -311,6 +312,8 @@ export default function AtlasLinkPage() {
       forceFresh = false,
       userSelectedDifficulty = false,
     ) => {
+      const requestedDifficulty: AtlasLinkDifficulty =
+        nextMode === 'daily' ? 'normal' : nextDifficulty;
       setLoading(true);
       setError(null);
       setSearchQuery('');
@@ -319,14 +322,18 @@ export default function AtlasLinkPage() {
       setIsResultDismissed(false);
       setPinnedClueKey(null);
       setIsMarkMode(false);
-      try {
-        window.localStorage.setItem(DIFFICULTY_STORAGE_KEY, nextDifficulty);
-      } catch {
-        // Ignore storage errors
+      if (nextMode === 'endless') {
+        setEndlessDifficulty(requestedDifficulty);
+        try {
+          window.localStorage.setItem(DIFFICULTY_STORAGE_KEY, requestedDifficulty);
+        } catch {
+          // Ignore storage errors
+        }
       }
       try {
-        const session = await atlasLinkService.getSession(nextMode, nextDifficulty);
-        const resolvedDiff = session.difficulty ?? nextDifficulty;
+        const session = await atlasLinkService.getSession(nextMode, requestedDifficulty);
+        const resolvedDiff: AtlasLinkDifficulty =
+          nextMode === 'daily' ? 'normal' : (session.difficulty ?? requestedDifficulty);
         setMode(nextMode);
         setDifficulty(resolvedDiff);
         setActiveNoteTool(resolvedDiff === 'hard' ? 'blue' : 'erase');
@@ -350,7 +357,7 @@ export default function AtlasLinkPage() {
         }
 
         if (nextMode === 'daily' && !forceFresh) {
-          const saved = readStoredDaily(session.date, resolvedDiff);
+          const saved = readStoredDaily(session.date);
           if (saved && saved.seed === session.seed) {
             setToken(saved.token || session.token);
             setRecords(saved.records);
@@ -399,7 +406,7 @@ export default function AtlasLinkPage() {
   );
 
   useEffect(() => {
-    void loadSession('daily', readStoredDifficulty());
+    void loadSession('daily', 'normal');
   }, [loadSession]);
 
   // Close dock popovers on outside click and How-to-Play modal on Escape
@@ -427,28 +434,25 @@ export default function AtlasLinkPage() {
   const persistDaily = useCallback(
     (patch: Partial<StoredDailyState>) => {
       if (mode !== 'daily') return;
-      writeStoredDaily(
-        {
-          token,
-          seed,
-          date: sessionDate,
-          difficulty,
-          maxClicks,
-          records,
-          categories,
-          flagClueUsed,
-          candidateCountries,
-          manualMarkings,
-          hiddenAutoCountries: hiddenAutoKeys,
-          isGameOver,
-          won,
-          points,
-          targetCountry,
-          startedAt: startedAtRef.current,
-          ...patch,
-        },
+      writeStoredDaily({
+        token,
+        seed,
+        date: sessionDate,
         difficulty,
-      );
+        maxClicks,
+        records,
+        categories,
+        flagClueUsed,
+        candidateCountries,
+        manualMarkings,
+        hiddenAutoCountries: hiddenAutoKeys,
+        isGameOver,
+        won,
+        points,
+        targetCountry,
+        startedAt: startedAtRef.current,
+        ...patch,
+      });
     },
     [
       candidateCountries,
@@ -598,18 +602,16 @@ export default function AtlasLinkPage() {
     }
   }, [isGameOver, loading, persistDaily, records, submitting, token]);
 
-  const handleShare = useCallback(async () => {
-    const label = mode === 'daily' ? sessionDate : `Endless (${seed})`;
-    const diffLabel = difficultyDisplayLabel(difficulty);
+  const shareText = useMemo(() => {
     const score = won ? `${records.length}/${maxClicks}` : `X/${maxClicks}`;
     const trail = records.map((r) => heatToEmoji(r.heat)).join('');
-    const text = `Atlas Link (${diffLabel}) ${label} · ${score}\n${trail}\nhttps://countrydle.online/atlas-link`;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success('Result copied to clipboard.');
-    } catch {
-      toast.error('Could not copy result.');
-    }
+    const header =
+      mode === 'daily'
+        ? `Atlas Link · ${sessionDate} · ${score}`
+        : `Atlas Link (${difficultyDisplayLabel(difficulty)}) · ${seed} · ${score}`;
+    return trail
+      ? `${header}\n${trail}\nhttps://countrydle.online/atlas-link`
+      : `${header}\nhttps://countrydle.online/atlas-link`;
   }, [difficulty, maxClicks, mode, records, seed, sessionDate, won]);
 
   const filteredCountries = useMemo(() => {
@@ -865,7 +867,7 @@ export default function AtlasLinkPage() {
           <div role="group" aria-label="Game mode" className="flex items-stretch">
             <button
               type="button"
-              onClick={() => void loadSession('daily', difficulty)}
+              onClick={() => void loadSession('daily', 'normal')}
               className={`px-2.5 text-[11px] font-semibold transition-colors cursor-pointer sm:px-3 ${
                 mode === 'daily'
                   ? 'bg-[#2a5942] text-white'
@@ -876,7 +878,7 @@ export default function AtlasLinkPage() {
             </button>
             <button
               type="button"
-              onClick={() => void loadSession('endless', difficulty, true)}
+              onClick={() => void loadSession('endless', endlessDifficulty, true)}
               className={`border-l border-app-border/15 px-2.5 text-[11px] font-semibold transition-colors cursor-pointer sm:px-3 ${
                 mode === 'endless'
                   ? 'bg-[#2a5942] text-white'
@@ -887,35 +889,35 @@ export default function AtlasLinkPage() {
             </button>
           </div>
 
-          {/* Difficulty selector */}
-          <div role="group" aria-label="Difficulty" className="flex items-stretch">
-            {DIFFICULTY_OPTIONS.map((opt, idx) => {
-              const isActive = difficulty === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  title={opt.title}
-                  onClick={() => {
-                    if (opt.id !== difficulty || mode === 'endless') {
-                      void loadSession(mode, opt.id, mode === 'endless', true);
-                    }
-                  }}
-                  className={`px-2 text-[11px] transition-colors cursor-pointer whitespace-nowrap sm:px-2.5 ${
-                    idx > 0 ? 'border-l border-app-border/15' : ''
-                  } ${
-                    isActive
-                      ? `${opt.activeClass} font-semibold`
-                      : 'font-medium text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
-                  }`}
-                >
-                  <span className="sm:hidden">{opt.shortLabel}</span>
-                  <span className="hidden sm:inline">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Difficulty selector (Endless mode only; Daily is always Normal) */}
+          {mode === 'endless' && (
+            <div role="group" aria-label="Difficulty" className="flex items-stretch">
+              {DIFFICULTY_OPTIONS.map((opt, idx) => {
+                const isActive = difficulty === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    title={opt.title}
+                    onClick={() => {
+                      void loadSession('endless', opt.id, true, true);
+                    }}
+                    className={`px-2 text-[11px] transition-colors cursor-pointer whitespace-nowrap sm:px-2.5 ${
+                      idx > 0 ? 'border-l border-app-border/15' : ''
+                    } ${
+                      isActive
+                        ? `${opt.activeClass} font-semibold`
+                        : 'font-medium text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+                    }`}
+                  >
+                    <span className="sm:hidden">{opt.shortLabel}</span>
+                    <span className="hidden sm:inline">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Click counter */}
           <div
@@ -1146,22 +1148,22 @@ export default function AtlasLinkPage() {
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
                           <SlidersHorizontal size={15} className="shrink-0" aria-hidden="true" />
-                          <span>3. Three difficulties</span>
+                          <span>3. Daily &amp; Endless</span>
                         </div>
                         <ul className="space-y-1 text-xs leading-relaxed text-app-text-secondary">
                           <li>
-                            <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; blue intersection.
+                            <strong>Daily</strong> uses <strong className="text-[#7a5320] dark:text-[#f2c88a]">Normal</strong> for fair comparison across all players.
                           </li>
                           <li>
-                            <strong className="text-[#7a5320] dark:text-[#f2c88a]">Normal</strong>: progressive clues &amp; blue intersection.
-                          </li>
-                          <li>
-                            <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: progressive clues, no auto-blue + Mark paint tool.
+                            <strong>Endless</strong> lets you switch between{' '}
+                            <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>,{' '}
+                            <strong className="text-[#7a5320] dark:text-[#f2c88a]">Normal</strong>, and{' '}
+                            <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong> (no auto-blue + Mark paint tool).
                           </li>
                         </ul>
                       </div>
                       <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                        Separate daily puzzle per level
+                        Same daily puzzle for everyone
                       </span>
                     </div>
                   </div>
@@ -1752,75 +1754,22 @@ export default function AtlasLinkPage() {
         </div>
       </div>
 
-      {/* 5. Dismissible Game-Over Dossier Modal */}
-      {showResultModal && targetCountry && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Atlas Link round result"
-          className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-          onClick={() => setIsResultDismissed(true)}
-        >
-          <div
-            className="w-full max-w-lg rounded-sm border border-app-border/35 bg-app-surface p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                {targetCountry.iso2 && (
-                  <img
-                    src={`https://flagcdn.com/w80/${targetCountry.iso2}.png`}
-                    alt={`Flag of ${targetCountry.name}`}
-                    className="mt-0.5 h-11 w-16 border border-app-border/30 object-cover"
-                  />
-                )}
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Trophy
-                      size={16}
-                      aria-hidden="true"
-                      className={won ? 'text-[#2a5942] dark:text-[#6ebd92]' : 'text-[#a84436] dark:text-[#ea8a7c]'}
-                    />
-                    <h2 className="font-serif text-xl font-semibold text-app-text">
-                      {won
-                        ? `Solved in ${clicksUsed}/${maxClicks}: ${targetCountry.name}`
-                        : `Target was ${targetCountry.name}`}
-                    </h2>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                    {targetCountry.official_name &&
-                      targetCountry.official_name !== targetCountry.name && (
-                        <p className="text-xs text-app-text-secondary">{targetCountry.official_name}</p>
-                      )}
-                    {won && (
-                      <span className="border border-[#2a5942]/40 bg-[#2a5942]/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#2a5942] dark:text-[#6ebd92]">
-                        +{points} pts
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsResultDismissed(true)}
-                aria-label="Close result card"
-                className="p-1 text-app-text-muted hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-
-            {records.length > 0 && (
-              <div className="mt-3 flex items-center gap-2 border-y border-app-border/15 py-2 font-mono text-xs text-app-text-secondary">
-                <span>Trail:</span>
-                <span className="tracking-wider">{records.map((r) => heatToEmoji(r.heat)).join('')}</span>
-              </div>
-            )}
-
-            {Object.keys(targetCountry.summary_facts).length > 0 && (
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {Object.entries(targetCountry.summary_facts).map(([section, values]) => (
-                  <div key={section} className="border border-app-border/20 bg-app-surface-raised/60 px-2.5 py-2">
+      {/* 5. Shared Game Result Dashboard */}
+      {showResultModal && targetCountry && (() => {
+        const dossierEntries = Object.entries(targetCountry.summary_facts);
+        const detailTabs: ResultDashboardDetailTab[] = [];
+        if (dossierEntries.length > 0) {
+          detailTabs.push({
+            id: 'dossier',
+            label: 'Country Dossier',
+            icon: <BookOpen size={14} aria-hidden="true" />,
+            content: (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {dossierEntries.map(([section, values]) => (
+                  <div
+                    key={section}
+                    className="rounded-sm border border-app-border/45 bg-app-surface-raised/60 px-2.5 py-2"
+                  >
                     <div className="text-[9px] font-semibold uppercase tracking-[0.08em] text-app-text-muted">
                       {section}
                     </div>
@@ -1828,36 +1777,118 @@ export default function AtlasLinkPage() {
                   </div>
                 ))}
               </div>
-            )}
+            ),
+          });
+        }
+        if (records.length > 0) {
+          detailTabs.push({
+            id: 'trail',
+            label: 'Click Trail',
+            badge: records.length,
+            icon: <ListOrdered size={14} aria-hidden="true" />,
+            content: (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 font-mono text-xs text-app-text-secondary">
+                  <span>Trail:</span>
+                  <span className="tracking-wider">
+                    {records.map((r) => heatToEmoji(r.heat)).join('')}
+                  </span>
+                </div>
+                <ol className="divide-y divide-app-border/30 rounded-sm border border-app-border/40 bg-app-surface-raised/40">
+                  {records.map((rec) => (
+                    <li
+                      key={rec.click_number}
+                      className="flex items-start gap-2 px-3 py-2 text-xs"
+                    >
+                      <span className="mt-0.5 w-5 shrink-0 font-mono text-[10px] text-app-text-muted">
+                        #{rec.click_number}
+                      </span>
+                      {rec.iso2 && (
+                        <img
+                          src={`https://flagcdn.com/w40/${rec.iso2}.png`}
+                          alt=""
+                          className="mt-0.5 h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1 leading-snug text-app-text-secondary">
+                        <span className="font-semibold text-app-text">{rec.country_name}</span>
+                        <span className="mx-1.5 text-app-text-muted">·</span>
+                        <span>{rec.correct ? 'Target found!' : rec.clue?.label}</span>
+                        {!rec.correct && rec.clue?.shared_count != null && (
+                          <span className="ml-1 font-mono text-[10px] text-app-text-muted">
+                            ({rec.clue.shared_count})
+                          </span>
+                        )}
+                      </div>
+                      {!isHard &&
+                        rec.candidates_before != null &&
+                        rec.candidates_after != null && (
+                          <span
+                            className={`ml-auto mt-0.5 flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              rec.correct
+                                ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                                : 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
+                            }`}
+                          >
+                            {rec.candidates_before}→{rec.candidates_after}
+                          </span>
+                        )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ),
+          });
+        }
 
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsResultDismissed(true)}
-                className="border border-app-border/35 bg-app-surface px-3 py-2 text-xs font-semibold text-app-text-secondary hover:bg-app-surface-muted hover:text-app-text cursor-pointer"
-              >
-                View Map
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleShare()}
-                className="flex items-center gap-1.5 border border-app-border/35 bg-app-surface px-3 py-2 text-xs font-semibold text-app-text hover:bg-app-surface-muted cursor-pointer"
-              >
-                <Copy size={13} aria-hidden="true" />
-                Share
-              </button>
-              <button
-                type="button"
-                onClick={() => void loadSession('endless', difficulty, true)}
-                className="flex items-center gap-1.5 bg-[#2a5942] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#224836] cursor-pointer"
-              >
-                <RefreshCw size={13} aria-hidden="true" />
-                Play Endless
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        return (
+          <GameResultDashboard
+            mode="atlas_link"
+            modeKind="visual"
+            gameName="Atlas Link"
+            gamePath="/atlas-link"
+            date={sessionDate}
+            isDaily={mode === 'daily'}
+            won={won}
+            points={won ? points : 0}
+            guessesMade={clicksUsed}
+            maxGuesses={maxClicks}
+            targetLabel={
+              mode === 'daily'
+                ? "Today's Target Country"
+                : `Endless Target · ${difficultyDisplayLabel(difficulty)}`
+            }
+            targetName={targetCountry.name}
+            targetSubtitle={
+              targetCountry.official_name && targetCountry.official_name !== targetCountry.name
+                ? targetCountry.official_name
+                : undefined
+            }
+            targetCountryCode={targetCountry.iso2}
+            subtitle={
+              won
+                ? `Pinpointed in ${clicksUsed} of ${maxClicks} clicks.`
+                : clicksUsed >= maxClicks
+                  ? `Used all ${maxClicks} clicks. Try again tomorrow or play Endless!`
+                  : `Conceded after ${clicksUsed} ${clicksUsed === 1 ? 'click' : 'clicks'}.`
+            }
+            shareText={shareText}
+            shareTitle={
+              mode === 'daily' ? 'Atlas Link Daily Result' : 'Atlas Link Endless Result'
+            }
+            duelMode="countrydle"
+            primaryAction={{
+              label: mode === 'daily' ? 'Play Endless' : 'New Endless Round',
+              onClick: () => void loadSession('endless', endlessDifficulty, true),
+              icon: <RefreshCw size={14} aria-hidden="true" />,
+            }}
+            detailTabs={detailTabs.length > 0 ? detailTabs : undefined}
+            detailsTitle="Country Dossier & Click Trail"
+            onClose={() => setIsResultDismissed(true)}
+            closeLabel="View Map"
+          />
+        );
+      })()}
     </div>
   );
 }

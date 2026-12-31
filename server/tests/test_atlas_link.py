@@ -640,6 +640,9 @@ def test_atlas_link_api_routes(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     import atlas_link.routes as routes
+    from stats.registry import MODE_STATS_REGISTRY
+
+    assert MODE_STATS_REGISTRY["atlas_link"].max_guesses == 8
 
     monkeypatch.setattr(routes, "get_atlas_link_index", lambda: _idx())
 
@@ -661,10 +664,18 @@ def test_atlas_link_api_routes(monkeypatch):
     assert res.status_code == 200
     sess = res.json()
     assert sess["mode"] == "daily"
-    assert sess["difficulty"] == "hard"
+    assert sess["difficulty"] == "normal"
+    assert sess["seed"] == f"daily-{sess['date']}"
     assert sess["max_clicks"] == 8
     assert len(sess["categories"]) == 8
     assert len(sess["countries"]) >= 180
+
+    # Endless mode respects requested difficulty
+    endless_res = client.get("/atlas-link/session?mode=endless&difficulty=hard")
+    assert endless_res.status_code == 200
+    endless_sess = endless_res.json()
+    assert endless_sess["mode"] == "endless"
+    assert endless_sess["difficulty"] == "hard"
 
     # Give up returns full dossier
     gu = client.post(

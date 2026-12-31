@@ -91,8 +91,10 @@ async def get_session(
     index = get_atlas_link_index()
     today_str = datetime.now(timezone.utc).date().isoformat()
     if mode == "daily":
-        effective_seed = f"daily-{today_str}-{difficulty}"
+        effective_difficulty: AtlasLinkDifficulty = "normal"
+        effective_seed = f"daily-{today_str}"
     else:
+        effective_difficulty = difficulty
         cleaned = (seed or "").strip()
         effective_seed = cleaned if cleaned else f"endless-{secrets.token_hex(4)}"
 
@@ -102,13 +104,13 @@ async def get_session(
         mode=mode,
         target_id=target_id,
         max_clicks=MAX_CLICKS,
-        difficulty=difficulty,
+        difficulty=effective_difficulty,
     )
     return AtlasLinkSessionResponse(
         token=token,
         seed=effective_seed,
         mode=mode,
-        difficulty=difficulty,
+        difficulty=effective_difficulty,
         date=today_str,
         max_clicks=MAX_CLICKS,
         categories=_empty_slots(),

@@ -435,10 +435,32 @@ export default function ExploreGameArtwork({ game, featured = false, compact = f
     );
   }
   const isPlatesArtwork = route === '/quiz-tablic' || route === '/license-plates-quiz';
+  const isAtlasLinkArtwork = route === '/atlas-link';
 
   return (
     <span data-game-artwork-frame className={`${frameClass} relative`}>
       <MapArtwork url={mapUrlForGame(game)} frame={mapFrameForGame(game)} variant={mapArtworkVariantForGame(game)} eager={eager || featured} />
+      {isAtlasLinkArtwork && (
+        <svg
+          data-atlas-link-overlay
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 160 160"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        >
+          {/* Soft blue candidate pool halo around target */}
+          <circle cx="90" cy="64" r="24" fill="#355c7d" fillOpacity="0.16" stroke="#355c7d" strokeOpacity="0.45" strokeWidth="1.2" strokeDasharray="3 2.5" />
+          {/* Dashed deduction arcs from clicked countries to the target */}
+          <path d="M 38 76 Q 60 52 90 64" fill="none" stroke="#9a6b2f" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+          <path d="M 62 114 Q 82 96 90 64" fill="none" stroke="#9a6b2f" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+          {/* Clicked yellow/gold pins */}
+          <circle cx="38" cy="76" r="5.5" fill="#d99b26" stroke="#f7f2e7" strokeWidth="2" />
+          <circle cx="62" cy="114" r="5.5" fill="#d99b26" stroke="#f7f2e7" strokeWidth="2" />
+          {/* Target emerald pin */}
+          <circle cx="90" cy="64" r="7.5" fill="#2a5942" stroke="#f7f2e7" strokeWidth="2.4" />
+          <circle cx="90" cy="64" r="2.6" fill="#f7f2e7" />
+        </svg>
+      )}
       {isPlatesArtwork && (
         <span
           aria-hidden="true"
