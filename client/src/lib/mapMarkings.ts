@@ -11,6 +11,7 @@ export interface MapInteractionState {
   handleEntityMapClick: (name: string, isSecondary?: boolean) => void;
   clearMapMarkings: () => void;
   isGameOver: boolean;
+  isMarkMode?: boolean;
 }
 
 export function normalizeAutoKey(name: string): string {

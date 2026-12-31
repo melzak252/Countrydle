@@ -47,7 +47,7 @@ async function setupDom() {
   };
 }
 
-test('HomePage renders simplified hero, Featured puzzles with Daily License Plates, and Cities & Regions with flags', async () => {
+test('HomePage renders simplified hero, Featured puzzles with Atlas Link, and Cities & Regions with flags', async () => {
   const { container, root, dispose } = await setupDom();
   const { default: HomePage } = await import('../src/pages/HomePage');
 
@@ -77,12 +77,16 @@ test('HomePage renders simplified hero, Featured puzzles with Daily License Plat
     expect(container.querySelectorAll('p, li').length).toBeGreaterThanOrEqual(2);
     expect(container.textContent?.trim().length ?? 0).toBeGreaterThanOrEqual(160);
 
-    // Featured puzzles: Daily License Plates replaces Powiat Map Quiz, no "Also popular:"
+    // Featured puzzles: Atlas Link replaces Powiat Map Quiz / Daily License Plates, no "Also popular:"
     const featuredSection = container.querySelector('#maps')!;
     expect(featuredSection).not.toBeNull();
     const featuredTitles = Array.from(featuredSection.querySelectorAll('h3')).map((h) => h.textContent?.trim());
-    expect(featuredTitles).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Daily License Plates']);
-    expect(featuredSection.querySelector('a[href="/world-plates"]')).not.toBeNull();
+    expect(featuredTitles).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Atlas Link']);
+    const atlasLinkCard = featuredSection.querySelector('a[href="/atlas-link"]');
+    expect(atlasLinkCard).not.toBeNull();
+    expect(atlasLinkCard?.textContent).toContain('New');
+    expect(atlasLinkCard?.querySelector('[data-atlas-link-overlay]')).not.toBeNull();
+    expect(featuredSection.querySelector('a[href="/world-plates"]')).toBeNull();
     expect(featuredSection.querySelector('a[href="/powiat-map-quiz"]')).toBeNull();
     expect(container.textContent).not.toContain('Also popular');
 

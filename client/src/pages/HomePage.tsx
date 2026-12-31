@@ -19,10 +19,10 @@ const FEATURED_GAMES = [
   featuredGame('/game', 'Countrydle', 'worldwide'),
   featuredGame('/flagdle', 'Flagdle', 'worldwide'),
   featuredGame('/flag-shades', 'Flag Shades', 'worldwide'),
-  { path: '/world-plates', name: 'Daily License Plates', geography: 'worldwide' as CatalogGeography },
+  { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide' as CatalogGeography },
 ];
 
-const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string }> = {
+const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string; badge?: string }> = {
   '/game': {
     tag: '10 Q · 3 guesses',
     summary: 'Ask yes/no questions to find today’s country.',
@@ -37,6 +37,12 @@ const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: str
     tag: 'Grayscale',
     summary: 'Identify the flag without color.',
     stripe: 'border-l-[#355c7d] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#355c7d]',
+  },
+  '/atlas-link': {
+    tag: '8 clicks',
+    badge: 'New',
+    summary: 'Click countries to uncover shared links to today’s target.',
+    stripe: 'border-l-[#9a6b2f] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#9a6b2f]',
   },
   '/world-plates': {
     tag: 'Daily plate',
@@ -216,9 +222,16 @@ export default function HomePage() {
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col md:p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex w-fit rounded-sm border border-app-border/40 bg-app-surface-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-app-accent tabular-nums">
-                      {meta.tag}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {meta.badge && (
+                        <span className="inline-flex shrink-0 items-center rounded-sm bg-[#2a5942] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white">
+                          {meta.badge}
+                        </span>
+                      )}
+                      <span className="inline-flex w-fit rounded-sm border border-app-border/40 bg-app-surface-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-app-accent tabular-nums">
+                        {meta.tag}
+                      </span>
+                    </div>
                     <Play size={13} className="shrink-0 text-app-accent transition-transform group-hover:translate-x-0.5 md:hidden" aria-hidden="true" />
                   </div>
                   <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-app-text md:mt-2.5">{game.name}</h3>

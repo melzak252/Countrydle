@@ -183,6 +183,7 @@ interface MapBoxProps {
   geoJsonUrl?: string;
   eligibleCountries: readonly { name: string }[];
   countryMode?: string;
+  hideMarkerControls?: boolean;
 }
 
 const MARKER_COLOR_CONFIGS: { color: MapMarkerColor; label: string }[] = [
@@ -221,6 +222,7 @@ interface MapControlsProps {
   onFocusCorrectGlobe?: () => void;
   onZoomInGlobe?: () => void;
   onZoomOutGlobe?: () => void;
+  hideMarkerControls?: boolean;
 }
 function MapControls({
   correctCountryName,
@@ -239,6 +241,7 @@ function MapControls({
   onFocusCorrectGlobe,
   onZoomInGlobe,
   onZoomOutGlobe,
+  hideMarkerControls = false,
 }: MapControlsProps) {
   const { isGameOver, activeMarkerColor, setActiveMarkerColor, clearMapMarkings } = interaction;
 
@@ -412,7 +415,7 @@ function MapControls({
               <Compass size={14} aria-hidden="true" />
             </button>
           )}
-          {interaction.onToggleAutoMarkings && (
+          {!hideMarkerControls && interaction.onToggleAutoMarkings && (
             <button
               type="button"
               onClick={(e) => {
@@ -431,18 +434,20 @@ function MapControls({
               <Bot size={14} aria-hidden="true" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              clearMapMarkings();
-            }}
-            title="Clear all map markings"
-            aria-label="Clear all map markings"
-            className={`${utilBtnBase} md:hidden border-l border-[var(--map-control-border)] text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
-          >
-            <Eraser size={14} aria-hidden="true" />
-          </button>
+          {!hideMarkerControls && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                clearMapMarkings();
+              }}
+              title="Clear all map markings"
+              aria-label="Clear all map markings"
+              className={`${utilBtnBase} md:hidden border-l border-[var(--map-control-border)] text-[var(--map-control-muted-ink)] hover:bg-[var(--map-control-hover)] hover:text-[var(--map-control-strong-ink)]`}
+            >
+              <Eraser size={14} aria-hidden="true" />
+            </button>
+          )}
           {isGameOver && correctCountryName && (
             <button
               type="button"
@@ -461,6 +466,7 @@ function MapControls({
       </div>
 
       {/* Row 2 (Desktop): Marker colors & Clear */}
+      {!hideMarkerControls && (
       <div
         role="toolbar"
         aria-label="Map markings"
@@ -506,6 +512,7 @@ function MapControls({
           <Eraser size={14} aria-hidden="true" />
         </button>
       </div>
+      )}
     </div>
   );
 }
@@ -607,6 +614,7 @@ export function ControlledMapBox({
   geoJsonUrl = '/countries_50m.geojson',
   eligibleCountries,
   countryMode,
+  hideMarkerControls = false,
 }: MapBoxProps & { interaction: MapInteractionState }) {
   const targetUrl = geoJsonUrl || '/countries_50m.geojson';
   const isWorldMap = targetUrl === '/countries_50m.geojson';
@@ -644,18 +652,34 @@ export function ControlledMapBox({
   const graticuleLines = isWorldMap ? WORLD_GRATICULE_LINES : GRATICULE_LINES;
   const equatorCoords = isWorldMap ? WORLD_EQUATOR_COORDINATES : EQUATOR_COORDINATES;
   const primeMeridianLines = isWorldMap ? WORLD_PRIME_MERIDIAN_LINES : PRIME_MERIDIAN_LINES;
-  const { entityMarkings, autoEntityMarkings, showAutoMarkings = true, isGameOver } = interaction;
+  const { entityMarkings, autoEntityMarkings, showAutoMarkings = true, isGameOver, isMarkMode = false } = interaction;
   const eligibleNames = useMemo(() => new Set(eligibleCountries
     .filter(country => isCountryAvailable(country.name, countryMode))
     .map(country => countryNameKey(country.name))), [eligibleCountries, countryMode]);
   const revealedName = isGameOver && correctCountryName && eligibleNames.has(countryNameKey(correctCountryName))
     ? correctCountryName
     : undefined;
+  const featuresByCountryKey = useMemo(() => {
+    const map = new Map<string, Feature[]>();
+    if (!leafletGeoJsonData) return map;
+    for (const feature of leafletGeoJsonData.features) {
+      const sov = feature.properties?.SOVEREIGNT;
+      if (typeof sov !== 'string' || !sov.trim()) continue;
+      const key = countryNameKey(sov);
+      const list = map.get(key);
+      if (list) {
+        list.push(feature);
+      } else {
+        map.set(key, [feature]);
+      }
+    }
+    return map;
+  }, [leafletGeoJsonData]);
   // Leaflet retains handlers from layer creation; refs keep them on the current props.
-  const current = useRef({ interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap });
+  const current = useRef({ interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap, featuresByCountryKey });
   useLayoutEffect(() => {
-    current.current = { interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap };
-  }, [interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap]);
+    current.current = { interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap, featuresByCountryKey };
+  }, [interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap, featuresByCountryKey]);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
 
@@ -668,6 +692,7 @@ export function ControlledMapBox({
     showAuto: boolean,
     darkMode: boolean,
     useBasemap: boolean,
+    markMode = false,
   ): PolylineOptions => {
     const base = getCountryFeatureStyle(feature, eligible, manual, revealed, auto, showAuto);
     if (!useBasemap) return { ...base, smoothFactor: perf.leafletSmoothFactor };
@@ -678,13 +703,21 @@ export function ControlledMapBox({
     const upperKey = typeof rawName === 'string' ? rawName.toUpperCase() : '';
     const hasManual = isAvailable && Boolean(manual[upperKey]);
     const hasAuto = isAvailable && showAuto && Boolean(auto?.[normKey] ?? auto?.[upperKey]);
+    const isUnmarkedInMarkMode = markMode && isAvailable && !hasManual && !hasAuto && !isCorrect;
+    const adapted = adaptCountryStyleForBasemap(base, {
+      isDark: darkMode,
+      isAvailable,
+      isCorrect,
+      isMarked: hasManual || hasAuto,
+    });
     return {
-      ...adaptCountryStyleForBasemap(base, {
-        isDark: darkMode,
-        isAvailable,
-        isCorrect,
-        isMarked: hasManual || hasAuto,
-      }),
+      ...adapted,
+      ...(isUnmarkedInMarkMode
+        ? {
+            dashArray: '4 3',
+            opacity: Math.max(typeof adapted.opacity === 'number' ? adapted.opacity : 0.85, 0.92),
+          }
+        : { dashArray: undefined }),
       smoothFactor: perf.leafletSmoothFactor,
     };
   }, [perf.leafletSmoothFactor]);
@@ -699,6 +732,7 @@ export function ControlledMapBox({
       current.current.interaction.showAutoMarkings !== false,
       current.current.isDark,
       true,
+      Boolean(current.current.interaction.isMarkMode),
     )
   ), [computeStyle]);
 
@@ -782,6 +816,8 @@ export function ControlledMapBox({
       done: boolean;
     }> = [];
 
+    let correctLayer: FeatureLayer | null = null;
+
     geoLayer.eachLayer((item) => {
       const layer = item as FeatureLayer;
       const feature = layer.feature;
@@ -795,6 +831,7 @@ export function ControlledMapBox({
         showAutoMarkings,
         isDark,
         true,
+        isMarkMode,
       );
       const rawName = feature.properties?.SOVEREIGNT;
       const normKey = typeof rawName === 'string' ? countryNameKey(rawName) : '';
@@ -817,9 +854,13 @@ export function ControlledMapBox({
         layer.setStyle(newStyle);
       }
       if (isCorrectCountryFeature(feature, revealedName)) {
-        layer.bringToFront();
+        correctLayer = layer;
       }
     });
+
+    if (correctLayer) {
+      (correctLayer as FeatureLayer).bringToFront();
+    }
 
     prevAutoMarkingsRef.current = { ...(autoEntityMarkings || {}) };
     prevShowAutoRef.current = showAutoMarkings;
@@ -876,7 +917,7 @@ export function ControlledMapBox({
     };
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, eligibleNames, isDark, isWorldMap, computeStyle]);
+  }, [entityMarkings, autoEntityMarkings, showAutoMarkings, revealedName, geoJsonData, eligibleNames, isDark, isWorldMap, isMarkMode, computeStyle]);
   const onEachFeature = (feature: Feature, layer: L.Layer) => {
     const countryName = feature.properties?.SOVEREIGNT;
     
@@ -909,7 +950,11 @@ export function ControlledMapBox({
         activeHoverLayerRef.current = l;
         if (hoverLayerRef.current) {
           hoverLayerRef.current.clearLayers();
-          hoverLayerRef.current.addData(feature);
+          const groupFeatures =
+            current.current.featuresByCountryKey.get(countryNameKey(countryName)) ?? [feature];
+          for (const groupFeature of groupFeatures) {
+            hoverLayerRef.current.addData(groupFeature);
+          }
           hoverLayerRef.current.bringToFront();
         }
         l.openTooltip?.(e.latlng);
@@ -925,11 +970,16 @@ export function ControlledMapBox({
     });
 
     if (feature.properties && !perf.isTouch) {
-      const name = feature.properties.SOVEREIGNT || feature.properties.ADMIN;
-      const sub = feature.properties.ADMIN && feature.properties.ADMIN !== feature.properties.SOVEREIGNT
-        ? ` (${feature.properties.ADMIN})`
-        : '';
-      layer.bindTooltip(`<b>${name}</b>${sub}`, {
+      const sov = feature.properties.SOVEREIGNT;
+      const admin = feature.properties.ADMIN;
+      const hasDistinctAdmin =
+        typeof admin === 'string' &&
+        admin.trim().length > 0 &&
+        typeof sov === 'string' &&
+        admin !== sov;
+      const primaryName = hasDistinctAdmin ? admin : (sov || admin);
+      const sub = hasDistinctAdmin ? ` (${sov})` : '';
+      layer.bindTooltip(`<b>${primaryName}</b>${sub}`, {
         sticky: true,
         direction: 'auto',
         opacity: 0.95,
@@ -1085,6 +1135,7 @@ export function ControlledMapBox({
         onFocusCorrectGlobe={() => setFocusCorrectNonce((n) => n + 1)}
         onZoomInGlobe={() => setZoomInNonce((n) => n + 1)}
         onZoomOutGlobe={() => setZoomOutNonce((n) => n + 1)}
+        hideMarkerControls={hideMarkerControls}
       />
     </div>
   );

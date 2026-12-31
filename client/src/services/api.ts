@@ -1247,4 +1247,43 @@ export const worldChallengeService = {
   },
 };
 
+export const atlasLinkService = {
+  getSession: async (
+    mode: import('../types').AtlasLinkMode = 'daily',
+    difficulty: import('../types').AtlasLinkDifficulty = 'normal',
+    seed?: string,
+  ): Promise<import('../types').AtlasLinkSessionResponse> => {
+    const params: Record<string, string> = { mode, difficulty };
+    if (seed) params.seed = seed;
+    const response = await api.get<import('../types').AtlasLinkSessionResponse>(
+      '/atlas-link/session',
+      { params },
+    );
+    return response.data;
+  },
+  submitGuess: async (payload: {
+    token: string;
+    guess: string;
+    previous_guesses: string[];
+    elapsed_seconds?: number;
+  }): Promise<import('../types').AtlasLinkGuessResponse> => {
+    const response = await api.post<import('../types').AtlasLinkGuessResponse>(
+      '/atlas-link/guess',
+      payload,
+    );
+    return response.data;
+  },
+  giveUp: async (payload: {
+    token: string;
+    previous_guesses: string[];
+    elapsed_seconds?: number;
+  }): Promise<import('../types').AtlasLinkGuessResponse> => {
+    const response = await api.post<import('../types').AtlasLinkGuessResponse>(
+      '/atlas-link/give-up',
+      payload,
+    );
+    return response.data;
+  },
+};
+
 export default api;

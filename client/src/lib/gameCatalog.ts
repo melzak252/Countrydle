@@ -71,7 +71,7 @@ export const gameCatalog: CatalogGroup[] = [
   { id: 'true-false', title: 'True / False games', games: [
     { path: '/game', name: 'Countrydle', geography: 'worldwide', primary: 1 },
     { path: '/world-challenge', name: 'World Challenge', geography: 'worldwide' },
-    { path: '/us-states', name: 'US Statedle', geography: 'united-states', primary: 4 },
+    { path: '/us-states', name: 'US Statedle', geography: 'united-states' },
     { path: '/europe', name: 'Europedle', geography: 'continents' },
     { path: '/asia', name: 'Asiadle', geography: 'continents' },
     { path: '/africa', name: 'Africadle', geography: 'continents' },
@@ -81,6 +81,7 @@ export const gameCatalog: CatalogGroup[] = [
     { path: '/countydle', name: 'Countydle', geography: 'uk' },
   ] },
   { id: 'daily', title: 'Daily guessing', games: [
+    { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide' },
     { path: '/flagdle', name: 'Flagdle', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 2 },
     { path: '/flag-shades', name: 'Flag Shades', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 3 },
     { path: '/world-plates', name: 'World Plates', geography: 'worldwide' },

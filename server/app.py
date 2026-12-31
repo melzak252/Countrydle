@@ -34,6 +34,7 @@ from explore import router as explore_router
 from stats import router as stats_router
 from map_quiz import router as map_quiz_router
 from world_challenge.routes import router as world_challenge_router
+from atlas_link.routes import router as atlas_link_router
 from db import get_db
 
 from db.repositories.user import UserRepository
@@ -88,6 +89,7 @@ SOLO_STATE_PATHS = frozenset({
     "/map-quiz/london_boroughs/daily",
     "/map-quiz/england_counties/daily",
     "/world-challenge/session",
+    "/atlas-link/session",
 })
 
 
@@ -220,6 +222,7 @@ app.include_router(explore_router)
 app.include_router(stats_router)
 app.include_router(map_quiz_router)
 app.include_router(world_challenge_router)
+app.include_router(atlas_link_router)
 
 
 

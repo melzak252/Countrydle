@@ -13,7 +13,7 @@ interface NextModeShelfProps {
 }
 
 type RecommendationGroup = 'featured-daily' | 'other-daily' | 'repeatable';
-type ProgressStorageKind = 'game' | 'marker' | 'flag-shades' | 'border-hop';
+type ProgressStorageKind = 'game' | 'marker' | 'flag-shades' | 'border-hop' | 'atlas-link';
 
 export interface DailyModeCard {
   path: string;
@@ -120,6 +120,15 @@ export const DAILY_MODE_POOL: DailyModeCard[] = [
     playedMode: 'map_border_hop:us_states',
     progress: 'border-hop',
     storageKey: (d) => `map_border_hop_us_states_${d}`,
+  },
+  {
+    path: '/atlas-link',
+    name: 'Atlas Link',
+    tag: '8 clicks · World',
+    accent: 'border-t-[#9a6b2f]',
+    group: 'featured-daily',
+    progress: 'atlas-link',
+    storageKey: (d) => `atlas_link_daily_${d}`,
   },
   {
     path: '/countydle',
@@ -255,6 +264,12 @@ function isModePlayedToday(card: DailyModeCard, today: string): boolean {
       return (
         (Array.isArray(parsed.path) && parsed.path.length > 1) ||
         (parsed.verification !== null && parsed.verification !== undefined)
+      );
+    }
+    if (card.progress === 'atlas-link') {
+      return (
+        parsed.isGameOver === true ||
+        (Array.isArray(parsed.records) && parsed.records.length > 0)
       );
     }
   } catch {
