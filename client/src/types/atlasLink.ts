@@ -74,6 +74,12 @@ export interface AtlasLinkGuessRecord {
   candidates_after?: number | null;
 }
 
+export interface AtlasLinkRevealStep {
+  click_number: number;
+  candidates_before: number;
+  candidates_after: number;
+}
+
 export interface AtlasLinkGuessResponse {
   correct: boolean;
   click_number: number;
@@ -85,5 +91,7 @@ export interface AtlasLinkGuessResponse {
   categories: AtlasLinkCategorySlot[];
   flag_clue_used: boolean;
   candidate_countries?: string[];
+  final_candidates?: string[];
+  reveal_steps?: AtlasLinkRevealStep[];
   target_country: AtlasLinkTargetCountry | null;
 }

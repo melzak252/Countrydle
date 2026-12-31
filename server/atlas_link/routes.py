@@ -14,6 +14,7 @@ from atlas_link.engine import (
     CATEGORY_SLOTS,
     MAX_CLICKS,
     _empty_slots,
+    build_postgame_reveal,
     build_target_dossier,
     evaluate_turn,
     generate_atlas_link_token,
@@ -168,6 +169,17 @@ async def submit_guess(
     target_country = (
         build_target_dossier(index, payload.target_id) if is_game_over else None
     )
+    final_candidates: list[str] = []
+    reveal_steps = []
+    if is_game_over:
+        final_candidates, reveal_steps = build_postgame_reveal(
+            index,
+            payload.target_id,
+            [*body.previous_guesses, body.guess],
+            max_clicks=payload.max_clicks,
+            seed=payload.seed,
+            difficulty=payload.difficulty,
+        )
 
     if is_game_over:
         await _record_daily_completion(
@@ -194,6 +206,8 @@ async def submit_guess(
         categories=categories,
         flag_clue_used=flag_clue_used,
         candidate_countries=candidate_countries,
+        final_candidates=final_candidates,
+        reveal_steps=reveal_steps,
         target_country=target_country,
     )
 
@@ -232,6 +246,14 @@ async def give_up(
     ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
     dossier = build_target_dossier(index, payload.target_id)
     clicks_used = len(guessed_ids)
+    final_candidates, reveal_steps = build_postgame_reveal(
+        index,
+        payload.target_id,
+        body.previous_guesses,
+        max_clicks=payload.max_clicks,
+        seed=payload.seed,
+        difficulty=payload.difficulty,
+    )
 
     await _record_daily_completion(
         session,
@@ -264,5 +286,7 @@ async def give_up(
         categories=ordered_slots,
         flag_clue_used=flag_used,
         candidate_countries=[],
+        final_candidates=final_candidates,
+        reveal_steps=reveal_steps,
         target_country=dossier,
     )

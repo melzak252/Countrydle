@@ -6,13 +6,16 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Copy,
   Eraser,
+  Eye,
   EyeOff,
   Flag,
   HelpCircle,
   ListOrdered,
   Loader2,
   Lock,
+  Map as MapIcon,
   MousePointerClick,
   Palette,
   Pencil,
@@ -42,6 +45,7 @@ import type {
   AtlasLinkHeat,
   AtlasLinkMode,
   AtlasLinkRarity,
+  AtlasLinkRevealStep,
   AtlasLinkTargetCountry,
 } from '../types';
 
@@ -236,6 +240,16 @@ export default function AtlasLinkPage() {
   const [categories, setCategories] = useState<AtlasLinkCategorySlot[]>(DEFAULT_CATEGORIES);
   const [flagClueUsed, setFlagClueUsed] = useState(false);
   const [candidateCountries, setCandidateCountries] = useState<string[]>([]);
+  const [finalCandidates, setFinalCandidates] = useState<string[]>([]);
+  const [revealSteps, setRevealSteps] = useState<AtlasLinkRevealStep[]>([]);
+  const [showPostGamePool, setShowPostGamePool] = useState(false);
+  const [isEndlessDossierOpen, setIsEndlessDossierOpen] = useState(false);
+  const [endlessStats, setEndlessStats] = useState({
+    played: 0,
+    won: 0,
+    streak: 0,
+    bestStreak: 0,
+  });
   const [manualMarkings, setManualMarkings] = useState<Record<string, MapMarkerColor>>({});
   const [hiddenAutoKeys, setHiddenAutoKeys] = useState<string[]>([]);
   const [isMarkMode, setIsMarkMode] = useState(false);
@@ -389,6 +403,10 @@ export default function AtlasLinkPage() {
         setCategories(session.categories);
         setFlagClueUsed(false);
         setCandidateCountries([]);
+        setFinalCandidates([]);
+        setRevealSteps([]);
+        setShowPostGamePool(false);
+        setIsEndlessDossierOpen(false);
         setManualMarkings({});
         setHiddenAutoKeys([]);
         setIsGameOver(false);
@@ -419,8 +437,12 @@ export default function AtlasLinkPage() {
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && isHelpOpen) {
-        closeHelp();
+      if (event.key === 'Escape') {
+        if (isHelpOpen) {
+          closeHelp();
+        } else if (isGameOver && mode === 'endless' && !isResultDismissed) {
+          setIsResultDismissed(true);
+        }
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -429,7 +451,7 @@ export default function AtlasLinkPage() {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isHelpOpen, closeHelp]);
+  }, [isHelpOpen, closeHelp, isGameOver, mode, isResultDismissed]);
 
   const persistDaily = useCallback(
     (patch: Partial<StoredDailyState>) => {
@@ -518,6 +540,27 @@ export default function AtlasLinkPage() {
         setPoints(response.points);
         setTargetCountry(response.target_country);
         if (response.is_game_over) {
+          const nextFinal = Array.isArray(response.final_candidates)
+            ? response.final_candidates
+            : [];
+          const nextSteps = Array.isArray(response.reveal_steps)
+            ? response.reveal_steps
+            : [];
+          setFinalCandidates(nextFinal);
+          setRevealSteps(nextSteps);
+          setShowPostGamePool(mode === 'endless' && nextFinal.length > 0);
+          setIsEndlessDossierOpen(false);
+          if (mode === 'endless') {
+            setEndlessStats((prev) => {
+              const nextStreak = response.won ? prev.streak + 1 : 0;
+              return {
+                played: prev.played + 1,
+                won: prev.won + (response.won ? 1 : 0),
+                streak: nextStreak,
+                bestStreak: Math.max(prev.bestStreak, nextStreak),
+              };
+            });
+          }
           setIsResultDismissed(false);
           setIsHistoryOpen(false);
           setIsMarkMode(false);
@@ -558,7 +601,7 @@ export default function AtlasLinkPage() {
         setSubmitting(false);
       }
     },
-    [guessedNormalized, hiddenAutoKeys, isGameOver, loading, manualMarkings, maxClicks, persistDaily, records, submitting, token],
+    [guessedNormalized, hiddenAutoKeys, isGameOver, loading, manualMarkings, maxClicks, mode, persistDaily, records, submitting, token],
   );
 
   const handleGiveUp = useCallback(async () => {
@@ -577,6 +620,24 @@ export default function AtlasLinkPage() {
       setCategories(response.categories);
       setFlagClueUsed(response.flag_clue_used);
       setCandidateCountries([]);
+      const nextFinal = Array.isArray(response.final_candidates)
+        ? response.final_candidates
+        : [];
+      const nextSteps = Array.isArray(response.reveal_steps)
+        ? response.reveal_steps
+        : [];
+      setFinalCandidates(nextFinal);
+      setRevealSteps(nextSteps);
+      setShowPostGamePool(mode === 'endless' && nextFinal.length > 0);
+      setIsEndlessDossierOpen(false);
+      if (mode === 'endless') {
+        setEndlessStats((prev) => ({
+          played: prev.played + 1,
+          won: prev.won,
+          streak: 0,
+          bestStreak: prev.bestStreak,
+        }));
+      }
       setPinnedClueKey(null);
       setIsGameOver(true);
       setWon(false);
@@ -600,7 +661,7 @@ export default function AtlasLinkPage() {
     } finally {
       setSubmitting(false);
     }
-  }, [isGameOver, loading, persistDaily, records, submitting, token]);
+  }, [isGameOver, loading, mode, persistDaily, records, submitting, token]);
 
   const shareText = useMemo(() => {
     const score = won ? `${records.length}/${maxClicks}` : `X/${maxClicks}`;
@@ -613,6 +674,31 @@ export default function AtlasLinkPage() {
       ? `${header}\n${trail}\nhttps://countrydle.online/atlas-link`
       : `${header}\nhttps://countrydle.online/atlas-link`;
   }, [difficulty, maxClicks, mode, records, seed, sessionDate, won]);
+
+  const handleCopyShare = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      toast.success('Result copied to clipboard!');
+    } catch {
+      toast.error('Could not copy result.');
+    }
+  }, [shareText]);
+
+  const countryIsoByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of countries) {
+      map.set(c.name, c.iso2);
+    }
+    return map;
+  }, [countries]);
+
+  const revealStepByClick = useMemo(() => {
+    const map = new Map<number, AtlasLinkRevealStep>();
+    for (const step of revealSteps) {
+      map.set(step.click_number, step);
+    }
+    return map;
+  }, [revealSteps]);
 
   const filteredCountries = useMemo(() => {
     const q = normalizeLookup(searchQuery);
@@ -738,7 +824,20 @@ export default function AtlasLinkPage() {
 
   const hiddenAutoSet = useMemo(() => new Set(hiddenAutoKeys), [hiddenAutoKeys]);
 
+  const isPostGamePoolVisibleOnMap =
+    isGameOver && mode === 'endless' && showPostGamePool && finalCandidates.length > 0;
+
   const autoEntityMarkings = useMemo(() => {
+    if (isPostGamePoolVisibleOnMap) {
+      const targetNorm = targetCountry ? normalizeLookup(targetCountry.name) : '';
+      const markings: Record<string, MapMarkerColor> = {};
+      for (const name of finalCandidates) {
+        const norm = normalizeLookup(name);
+        if (guessedNormalized.has(norm) || (targetNorm && norm === targetNorm)) continue;
+        markings[normalizeAutoKey(name)] = 'blue';
+      }
+      return markings;
+    }
     if (isHard) return {};
     const markings: Record<string, MapMarkerColor> = {};
     for (const name of activeBlueCountries) {
@@ -748,7 +847,15 @@ export default function AtlasLinkPage() {
       }
     }
     return markings;
-  }, [activeBlueCountries, hiddenAutoSet, isHard]);
+  }, [
+    activeBlueCountries,
+    finalCandidates,
+    guessedNormalized,
+    hiddenAutoSet,
+    isHard,
+    isPostGamePoolVisibleOnMap,
+    targetCountry,
+  ]);
 
   const visibleBlueCount = useMemo(
     () => Object.keys(autoEntityMarkings).length,
@@ -759,7 +866,9 @@ export default function AtlasLinkPage() {
     () => ({
       entityMarkings,
       autoEntityMarkings,
-      showAutoMarkings: !isHard && showMatchingHighlight && !isGameOver,
+      showAutoMarkings: isPostGamePoolVisibleOnMap
+        ? true
+        : !isHard && showMatchingHighlight && !isGameOver,
       onToggleAutoMarkings: isHard ? undefined : toggleMatchingHighlight,
       activeMarkerColor: (activeNoteTool === 'erase' ? 'red' : activeNoteTool) as MapMarkerColor,
       setActiveMarkerColor: (color: MapMarkerColor) => setActiveNoteTool(color),
@@ -777,6 +886,7 @@ export default function AtlasLinkPage() {
       isGameOver,
       isHard,
       isMarkMode,
+      isPostGamePoolVisibleOnMap,
       showMatchingHighlight,
       toggleMatchingHighlight,
     ],
@@ -1812,7 +1922,7 @@ export default function AtlasLinkPage() {
               </button>
             </form>
           ) : (
-            <div className="flex h-10 items-center justify-between gap-2 px-3">
+            <div className="flex h-10 items-center justify-between gap-2 px-2.5 sm:px-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Trophy
                   size={14}
@@ -1823,20 +1933,375 @@ export default function AtlasLinkPage() {
                   {won ? `Solved in ${clicksUsed}/${maxClicks} · +${points} pts` : `Target: ${targetCountry?.name || '—'}`}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsResultDismissed(false)}
-                className="shrink-0 rounded-sm bg-[#2a5942] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#224836] cursor-pointer"
-              >
-                View Result
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {mode === 'endless' && finalCandidates.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={showPostGamePool}
+                    onClick={() => setShowPostGamePool((prev) => !prev)}
+                    title="Toggle system-highlighted countries on map"
+                    className={`flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      showPostGamePool
+                        ? 'border-[#355c7d]/45 bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
+                        : 'border-app-border/35 bg-app-surface text-app-text-muted hover:text-app-text'
+                    }`}
+                  >
+                    <Eye size={12} aria-hidden="true" />
+                    <span className="font-mono text-[10px] font-semibold">
+                      {finalCandidates.length}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsResultDismissed(false)}
+                  className="shrink-0 rounded-sm bg-[#2a5942] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#224836] cursor-pointer"
+                >
+                  {mode === 'endless' ? 'Result' : 'View Result'}
+                </button>
+                {mode === 'endless' && (
+                  <button
+                    type="button"
+                    onClick={() => void loadSession('endless', endlessDifficulty, true)}
+                    aria-label="Next endless round"
+                    title="Next endless round"
+                    className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-sm border border-app-border/35 bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text cursor-pointer"
+                  >
+                    <RefreshCw size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* 5. Shared Game Result Dashboard */}
-      {showResultModal && targetCountry && (() => {
+      {/* 5. Result View: Shared Dashboard for Daily, Dedicated Round Recap for Endless */}
+      {showResultModal && targetCountry && mode === 'endless' && (() => {
+        const dossierEntries = Object.entries(targetCountry.summary_facts);
+        const targetNorm = normalizeLookup(targetCountry.name);
+        const activeDiffOption = DIFFICULTY_OPTIONS.find((d) => d.id === difficulty);
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Atlas Link endless round result"
+            onClick={() => setIsResultDismissed(true)}
+            className="fixed inset-0 z-[1200] flex items-center justify-center bg-[#1f1b16]/55 p-2.5 backdrop-blur-sm animate-in fade-in duration-150 sm:p-6 cursor-pointer"
+          >
+            <section
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[calc(var(--app-height,100dvh)-1.25rem)] w-full max-w-2xl cursor-default flex-col overflow-hidden rounded-md border border-app-border border-t-2 border-t-app-accent bg-app-canvas text-left text-app-text shadow-[0_24px_60px_rgba(44,36,27,0.28)] sm:max-h-[calc(var(--app-height,100dvh)-2.5rem)]"
+            >
+              {/* Header */}
+              <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app-border/60 bg-app-canvas/95 px-4 py-3 backdrop-blur-md sm:px-6">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-app-accent shrink-0">
+                    Atlas Link · Endless
+                  </span>
+                  <span
+                    className={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider shrink-0 ${
+                      activeDiffOption?.activeClass ?? ''
+                    }`}
+                  >
+                    {difficultyDisplayLabel(difficulty)}
+                  </span>
+                  {endlessStats.played > 0 && (
+                    <span className="hidden font-mono text-[11px] text-app-text-muted sm:inline">
+                      · Streak {endlessStats.streak} · {endlessStats.won}/{endlessStats.played} won
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsResultDismissed(true)}
+                  aria-label="Close endless result"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-app-border/60 bg-app-surface text-app-text-secondary hover:border-app-accent hover:text-app-text cursor-pointer"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </header>
+
+              {/* Scrollable Body */}
+              <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 custom-scrollbar sm:space-y-5 sm:p-6">
+                {/* Outcome + Target Reveal */}
+                <div className="flex items-start gap-3.5 sm:items-center sm:gap-5">
+                  {targetCountry.iso2 && (
+                    <div className="shrink-0 overflow-hidden rounded-sm border border-app-border/70 bg-app-surface p-1 shadow-sm">
+                      <img
+                        src={`https://flagcdn.com/w160/${targetCountry.iso2}.png`}
+                        alt={`Flag of ${targetCountry.name}`}
+                        className="h-12 w-[4.5rem] rounded-[2px] object-contain sm:h-14 sm:w-20"
+                      />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                          won
+                            ? 'border-app-accent/30 bg-app-accent/10 text-app-accent'
+                            : 'border-[#a84436]/30 bg-[#a84436]/10 text-[#c85243]'
+                        }`}
+                      >
+                        {won ? <Trophy size={11} aria-hidden="true" /> : <Flag size={11} aria-hidden="true" />}
+                        <span>
+                          {won
+                            ? `Solved in ${clicksUsed}/${maxClicks}`
+                            : clicksUsed >= maxClicks
+                              ? 'Out of clicks'
+                              : `Gave up (${clicksUsed}/${maxClicks})`}
+                        </span>
+                      </span>
+                      {won && points > 0 && (
+                        <span className="font-mono text-xs font-bold text-app-accent tabular-nums">
+                          +{points} pts
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="break-words font-serif text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
+                      {targetCountry.name}
+                    </h2>
+                    {targetCountry.official_name &&
+                      targetCountry.official_name !== targetCountry.name && (
+                        <p className="text-xs text-app-text-secondary">
+                          {targetCountry.official_name}
+                        </p>
+                      )}
+                  </div>
+                </div>
+
+                {/* Action Bar */}
+                <div className="flex flex-col gap-2.5 border-y border-app-border/50 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void loadSession('endless', endlessDifficulty, true)}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-[#2a5942] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#224836] sm:flex-initial cursor-pointer"
+                    >
+                      <RefreshCw size={13} aria-hidden="true" />
+                      <span>Next Round</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (finalCandidates.length > 0) setShowPostGamePool(true);
+                        setIsResultDismissed(true);
+                      }}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-sm border border-app-border/70 bg-app-surface px-3.5 py-2 text-xs font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted sm:flex-initial cursor-pointer"
+                    >
+                      <MapIcon size={13} aria-hidden="true" />
+                      <span>View on Map</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyShare()}
+                      aria-label="Share endless result"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-sm border border-app-border/70 bg-app-surface px-3 py-2 text-xs font-semibold text-app-text-secondary transition-colors hover:border-app-accent hover:text-app-text cursor-pointer"
+                    >
+                      <Copy size={13} aria-hidden="true" />
+                      <span>Share</span>
+                    </button>
+                  </div>
+
+                  {/* Quick Next Difficulty Switcher */}
+                  <div
+                    role="group"
+                    aria-label="Next round difficulty"
+                    className="inline-flex w-fit items-stretch overflow-hidden rounded-sm border border-app-border/60 bg-app-surface"
+                  >
+                    {DIFFICULTY_OPTIONS.map((opt, idx) => {
+                      const active = difficulty === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => void loadSession('endless', opt.id, true, true)}
+                          className={`px-2.5 py-1.5 text-[11px] transition-colors cursor-pointer ${
+                            idx > 0 ? 'border-l border-app-border/40' : ''
+                          } ${
+                            active
+                              ? `${opt.activeClass} font-semibold`
+                              : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Under-the-Hood System-Highlighted Pool */}
+                {finalCandidates.length > 0 && (
+                  <section
+                    aria-label="System-highlighted candidate pool"
+                    className="space-y-2.5 rounded-md border border-[#355c7d]/35 bg-[#355c7d]/[0.06] p-3.5 sm:p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#284966] dark:text-[#86b6de]">
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 rounded-full bg-[#355c7d] dark:bg-[#86b6de]"
+                          />
+                          <span>System-highlighted pool ({finalCandidates.length})</span>
+                        </h3>
+                        <p className="mt-0.5 text-[11px] text-app-text-secondary">
+                          {isHard
+                            ? 'Hidden during Hard mode — countries matching all your clues under the hood.'
+                            : 'Countries matching all your clues under the hood when the round ended.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowPostGamePool(true);
+                          setIsResultDismissed(true);
+                        }}
+                        className="shrink-0 rounded-sm border border-[#355c7d]/40 bg-app-surface px-2.5 py-1 text-[11px] font-semibold text-[#284966] transition-colors hover:bg-[#355c7d]/15 dark:text-[#86b6de] cursor-pointer"
+                      >
+                        Show on map
+                      </button>
+                    </div>
+
+                    <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1 custom-scrollbar">
+                      {finalCandidates.map((countryName) => {
+                        const iso = countryIsoByName.get(countryName);
+                        const isTarget = normalizeLookup(countryName) === targetNorm;
+                        return (
+                          <li
+                            key={countryName}
+                            className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[11px] ${
+                              isTarget
+                                ? 'border-[#2a5942]/55 bg-[#2a5942]/15 font-semibold text-[#1f4d36] dark:border-[#6ebd92]/55 dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                                : 'border-app-border/45 bg-app-surface text-app-text'
+                            }`}
+                          >
+                            {iso && (
+                              <img
+                                src={`https://flagcdn.com/w40/${iso}.png`}
+                                alt=""
+                                className="h-3 w-4 shrink-0 border border-app-border/20 object-cover"
+                              />
+                            )}
+                            <span>{countryName}</span>
+                            {isTarget && (
+                              <span className="rounded-[2px] bg-[#2a5942] px-1 py-[1px] font-mono text-[8px] font-bold uppercase text-white dark:bg-[#6ebd92] dark:text-[#0f2419]">
+                                Target
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+
+                {/* Click Trail & Under-the-Hood Narrowing */}
+                {records.length > 0 && (
+                  <section aria-label="Click trail and narrowing" className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-app-text-muted">
+                        Click Trail ({records.length}/{maxClicks})
+                      </h3>
+                      <span className="text-sm tracking-wider" aria-hidden="true">
+                        {records.map((r) => heatToEmoji(r.heat)).join('')}
+                      </span>
+                    </div>
+                    <ol className="divide-y divide-app-border/30 rounded-sm border border-app-border/50 bg-app-surface">
+                      {records.map((rec) => {
+                        const revealedStep = revealStepByClick.get(rec.click_number);
+                        const before = rec.candidates_before ?? revealedStep?.candidates_before;
+                        const after = rec.candidates_after ?? revealedStep?.candidates_after;
+                        return (
+                          <li
+                            key={rec.click_number}
+                            className="flex items-start gap-2 px-3 py-2 text-xs"
+                          >
+                            <span className="mt-0.5 w-5 shrink-0 font-mono text-[10px] text-app-text-muted">
+                              #{rec.click_number}
+                            </span>
+                            {rec.iso2 && (
+                              <img
+                                src={`https://flagcdn.com/w40/${rec.iso2}.png`}
+                                alt=""
+                                className="mt-0.5 h-3.5 w-5 shrink-0 border border-app-border/20 object-cover"
+                              />
+                            )}
+                            <div className="min-w-0 flex-1 leading-snug text-app-text-secondary">
+                              <span className="font-semibold text-app-text">{rec.country_name}</span>
+                              <span className="mx-1.5 text-app-text-muted">·</span>
+                              <span>{rec.correct ? 'Target found!' : rec.clue?.label}</span>
+                            </div>
+                            {before != null && after != null && (
+                              <span
+                                title={`Under-the-hood pool: ${before} → ${after}`}
+                                className={`ml-auto mt-0.5 flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                  rec.correct
+                                    ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                                    : 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
+                                }`}
+                              >
+                                {before}→{after}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                )}
+
+                {/* Collapsible Country Dossier */}
+                {dossierEntries.length > 0 && (
+                  <section
+                    aria-label="Country dossier"
+                    className="rounded-sm border border-app-border/50 bg-app-surface"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setIsEndlessDossierOpen((prev) => !prev)}
+                      aria-expanded={isEndlessDossierOpen}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-app-surface-muted/60 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 font-serif text-sm font-semibold text-app-text">
+                        <BookOpen size={14} className="text-app-accent" aria-hidden="true" />
+                        <span>Country Dossier</span>
+                      </span>
+                      <ChevronDown
+                        size={15}
+                        className={`text-app-text-muted transition-transform ${
+                          isEndlessDossierOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {isEndlessDossierOpen && (
+                      <div className="grid grid-cols-2 gap-2 border-t border-app-border/40 p-3.5 sm:grid-cols-3">
+                        {dossierEntries.map(([section, values]) => (
+                          <div
+                            key={section}
+                            className="rounded-sm border border-app-border/35 bg-app-surface-raised/60 px-2.5 py-1.5"
+                          >
+                            <div className="text-[9px] font-semibold uppercase tracking-[0.08em] text-app-text-muted">
+                              {section}
+                            </div>
+                            <div className="mt-0.5 text-xs text-app-text">{values.join(', ')}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
+              </div>
+            </section>
+          </div>
+        );
+      })()}
+
+      {showResultModal && targetCountry && mode === 'daily' && (() => {
         const dossierEntries = Object.entries(targetCountry.summary_facts);
         const detailTabs: ResultDashboardDetailTab[] = [];
         if (dossierEntries.length > 0) {

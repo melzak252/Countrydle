@@ -86,6 +86,12 @@ class AtlasLinkGuessRecord(BaseModel):
     candidates_after: Optional[int] = None
 
 
+class AtlasLinkRevealStep(BaseModel):
+    click_number: int
+    candidates_before: int
+    candidates_after: int
+
+
 class AtlasLinkGuessResponse(BaseModel):
     correct: bool
     click_number: int
@@ -97,6 +103,8 @@ class AtlasLinkGuessResponse(BaseModel):
     categories: list[AtlasLinkCategorySlot]
     flag_clue_used: bool
     candidate_countries: list[str] = Field(default_factory=list)
+    final_candidates: list[str] = Field(default_factory=list)
+    reveal_steps: list[AtlasLinkRevealStep] = Field(default_factory=list)
     target_country: Optional[AtlasLinkTargetCountry] = None
 
 

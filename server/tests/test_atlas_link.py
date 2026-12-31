@@ -695,3 +695,64 @@ def test_atlas_link_api_routes(monkeypatch):
         json={"token": "invalid.token", "guess": "France", "previous_guesses": []},
     )
     assert bad.status_code == 403
+
+
+def test_postgame_reveal_exposes_under_the_hood_pool_on_hard_mode_only_at_game_over(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import atlas_link.routes as routes
+
+    index = _idx()
+    monkeypatch.setattr(routes, "get_atlas_link_index", lambda: index)
+
+    async def dummy_db():
+        yield None
+
+    async def noop_record(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(routes, "_record_daily_completion", noop_record)
+
+    test_app = FastAPI()
+    test_app.include_router(routes.router)
+    test_app.dependency_overrides[routes.get_db] = dummy_db
+    client = TestClient(test_app)
+
+    sess_res = client.get("/atlas-link/session?mode=endless&difficulty=hard&seed=reveal-test-hard")
+    assert sess_res.status_code == 200
+    sess = sess_res.json()
+    assert sess["difficulty"] == "hard"
+
+    # Active Hard-mode guess must NOT leak candidate pool or reveal steps
+    guess_res = client.post(
+        "/atlas-link/guess",
+        json={"token": sess["token"], "guess": "France", "previous_guesses": []},
+    )
+    assert guess_res.status_code == 200
+    guess_data = guess_res.json()
+    if not guess_data["is_game_over"]:
+        assert guess_data["candidate_countries"] == []
+        assert guess_data["final_candidates"] == []
+        assert guess_data["reveal_steps"] == []
+
+        # Giving up reveals the exact under-the-hood pool and narrowing counts
+        gu_res = client.post(
+            "/atlas-link/give-up",
+            json={"token": sess["token"], "previous_guesses": ["France"]},
+        )
+        assert gu_res.status_code == 200
+        gu_data = gu_res.json()
+        assert gu_data["is_game_over"] is True
+        target_name = gu_data["target_country"]["name"]
+        assert gu_data["final_candidates"]
+        assert target_name in gu_data["final_candidates"]
+        assert "France" not in gu_data["final_candidates"]
+        assert len(gu_data["reveal_steps"]) == 1
+        step = gu_data["reveal_steps"][0]
+        assert step["click_number"] == 1
+        assert step["candidates_before"] == len(index.eligible_ids)
+        assert step["candidates_after"] == len(gu_data["final_candidates"])
+    else:
+        target_name = guess_data["target_country"]["name"]
+        assert guess_data["reveal_steps"]
+        assert guess_data["reveal_steps"][0]["candidates_after"] == 1

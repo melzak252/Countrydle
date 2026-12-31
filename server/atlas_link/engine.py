@@ -25,6 +25,7 @@ from schemas.atlas_link import (
     AtlasLinkGuessRecord,
     AtlasLinkHeat,
     AtlasLinkRarity,
+    AtlasLinkRevealStep,
     AtlasLinkTargetCountry,
     AtlasLinkTier,
 )
@@ -1646,6 +1647,80 @@ def replay_state(
             break
 
     return clue_pool, rem_unguessed, used_feats, guessed_ids, flag_used, already_won, slots
+
+
+def build_postgame_reveal(
+    index: AtlasLinkIndex,
+    target_id: int,
+    guesses: Sequence[str],
+    *,
+    max_clicks: int = MAX_CLICKS,
+    seed: str = "",
+    difficulty: AtlasLinkDifficulty = "normal",
+) -> tuple[list[str], list[AtlasLinkRevealStep]]:
+    """Replay a finished round to expose the under-the-hood candidate pool & narrowing steps."""
+    clue_pool = set(index.eligible_ids)
+    rem_unguessed = set(index.eligible_ids)
+    used_feats: set[str] = set()
+    used_cats: set[AtlasLinkCategory] = set()
+    guessed_ids: set[int] = set()
+    flag_used = False
+    steps: list[AtlasLinkRevealStep] = []
+
+    for raw in guesses:
+        gid = index.resolve_country_id(raw)
+        if gid is None or gid in guessed_ids:
+            continue
+        before_count = len(rem_unguessed)
+        guessed_ids.add(gid)
+        click_num = len(guessed_ids)
+        if gid == target_id:
+            steps.append(
+                AtlasLinkRevealStep(
+                    click_number=click_num,
+                    candidates_before=before_count,
+                    candidates_after=1,
+                )
+            )
+            break
+        rem_unguessed.discard(gid)
+        clue, _heat, short_label, clue_pool, rem_unguessed, used_fk, used_flag_now = (
+            _pick_clue_for_click(
+                index,
+                gid,
+                target_id,
+                clue_pool,
+                rem_unguessed,
+                used_feats,
+                flag_used,
+                click_number=click_num,
+                seed=seed,
+                difficulty=difficulty,
+                used_cats=used_cats,
+            )
+        )
+        if used_fk is not None:
+            used_feats.add(used_fk)
+        if used_flag_now:
+            flag_used = True
+        if not clue.is_dry_fallback and short_label:
+            used_cats.add(clue.category)
+        steps.append(
+            AtlasLinkRevealStep(
+                click_number=click_num,
+                candidates_before=before_count,
+                candidates_after=len(rem_unguessed),
+            )
+        )
+        if click_num >= max_clicks:
+            break
+
+    final_candidates = (
+        sorted(index.countries[cid].name for cid in rem_unguessed)
+        if len(clue_pool) < len(index.eligible_ids)
+        else []
+    )
+    return final_candidates, steps
 
 
 def evaluate_turn(

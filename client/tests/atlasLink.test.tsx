@@ -197,6 +197,11 @@ mock.module('../src/services/api', () => ({
             : slot,
         ),
         candidate_countries: [],
+        final_candidates: ['Spain', 'Italy'],
+        reveal_steps: [
+          { click_number: 1, candidates_before: 196, candidates_after: 2 },
+          { click_number: 2, candidates_before: 2, candidates_after: 1 },
+        ],
         target_country: {
           id: 1,
           name: 'Spain',
@@ -209,9 +214,38 @@ mock.module('../src/services/api', () => ({
         },
       };
     },
-    giveUp: async (): Promise<AtlasLinkGuessResponse> => {
-      throw new Error('not used');
-    },
+    giveUp: async (): Promise<AtlasLinkGuessResponse> => ({
+      correct: false,
+      click_number: 1,
+      clicks_remaining: 0,
+      is_game_over: true,
+      won: false,
+      points: 0,
+      flag_clue_used: false,
+      record: {
+        click_number: 1,
+        country_name: 'Spain',
+        iso2: 'es',
+        correct: false,
+        clue: null,
+        heat: 'dry',
+      },
+      categories: mockSession.categories,
+      candidate_countries: [],
+      final_candidates: ['Spain', 'Italy'],
+      reveal_steps: [
+        { click_number: 1, candidates_before: 196, candidates_after: 2 },
+      ],
+      target_country: {
+        id: 1,
+        name: 'Spain',
+        official_name: 'Kingdom of Spain',
+        iso2: 'es',
+        summary_facts: {
+          Region: ['Europe', 'Iberia'],
+        },
+      },
+    }),
   },
 }));
 
@@ -677,6 +711,82 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
       expect(dom.document.querySelector('[role="dialog"]')).toBeNull();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  test('shows dedicated Endless result modal with under-the-hood highlighted pool and map toggle on Hard mode', async () => {
+    const { container, root, AtlasLinkPage, cleanup } = await setupDom(true, true);
+
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter>
+            <AtlasLinkPage />
+          </MemoryRouter>,
+        );
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      // Switch to Endless -> Hard
+      const endlessBtn = Array.from(
+        container.querySelectorAll('[role="group"][aria-label="Game mode"] button'),
+      ).find((b) => b.textContent?.includes('Endless')) as HTMLButtonElement;
+      await act(async () => {
+        endlessBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      const hardBtn = Array.from(
+        container.querySelectorAll('[role="group"][aria-label="Difficulty"] button'),
+      ).find((b) => b.textContent?.includes('Hard')) as HTMLButtonElement;
+      await act(async () => {
+        hardBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      // Submit France, then Give up
+      const clickFrance = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Click France',
+      )!;
+      await act(async () => {
+        clickFrance.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      const giveUpBtn = container.querySelector('button[aria-label="Give up"]') as HTMLButtonElement;
+      expect(giveUpBtn).toBeTruthy();
+      await act(async () => {
+        giveUpBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+
+      // Must show dedicated Endless modal, NOT Daily GameResultDashboard
+      expect(container.querySelector('section[aria-label="Atlas Link result dashboard"]')).toBeNull();
+      const endlessDialog = container.querySelector(
+        '[role="dialog"][aria-label="Atlas Link endless round result"]',
+      );
+      expect(endlessDialog).not.toBeNull();
+      expect(endlessDialog?.textContent).toContain('System-highlighted pool (2)');
+      expect(endlessDialog?.textContent).toContain('Spain');
+      expect(endlessDialog?.textContent).toContain('Italy');
+      expect(endlessDialog?.textContent).toContain('196→2');
+      expect(endlessDialog?.textContent).toContain('Hidden during Hard mode');
+
+      // Clicking "View on Map" dismisses modal and shows under-the-hood blue candidates on map even in Hard mode
+      const viewOnMapBtn = Array.from(endlessDialog!.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('View on Map'),
+      ) as HTMLButtonElement;
+      await act(async () => {
+        viewOnMapBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(
+        container.querySelector('[role="dialog"][aria-label="Atlas Link endless round result"]'),
+      ).toBeNull();
+      expect(lastMapInteraction?.showAutoMarkings).toBe(true);
+      expect(lastMapInteraction?.autoEntityMarkings?.ITALY).toBe('blue');
+      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBeUndefined();
     } finally {
       await cleanup();
     }
