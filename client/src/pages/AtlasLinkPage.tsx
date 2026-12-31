@@ -92,21 +92,21 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
     id: 'easy',
     label: 'Easy',
     shortLabel: 'E',
-    title: 'Easy: sharpest clues from click 1 + orange highlights',
+    title: 'Easy: sharpest clues from click 1 + blue highlights',
     activeClass: 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]',
   },
   {
     id: 'medium',
     label: 'Med',
     shortLabel: 'M',
-    title: 'Medium: broader clues early, sharper each click + orange highlights',
+    title: 'Medium: broader clues early, sharper each click + blue highlights',
     activeClass: 'bg-[#9a6b2f]/15 text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]',
   },
   {
     id: 'hard',
     label: 'Hard',
     shortLabel: 'H',
-    title: 'Hard: progressive clues with no orange map highlights',
+    title: 'Hard: progressive clues with no blue map highlights',
     activeClass: 'bg-[#a84436]/15 text-[#8c3226] dark:bg-[#ea8a7c]/20 dark:text-[#f2a69b]',
   },
 ];
@@ -126,18 +126,7 @@ function difficultyDisplayLabel(difficulty: AtlasLinkDifficulty): string {
 }
 
 function heatToMarkerColor(heat: AtlasLinkHeat): MapMarkerColor {
-  switch (heat) {
-    case 'win':
-    case 'border':
-      return 'green';
-    case 'rare':
-      return 'yellow';
-    case 'medium':
-    case 'broad':
-      return 'blue';
-    case 'dry':
-      return 'red';
-  }
+  return heat === 'win' ? 'green' : 'orange';
 }
 
 function heatToEmoji(heat: AtlasLinkHeat): string {
@@ -589,7 +578,7 @@ export default function AtlasLinkPage() {
     if (isHard) return {};
     const markings: Record<string, MapMarkerColor> = {};
     for (const name of activeOrangeCountries) {
-      markings[normalizeAutoKey(name)] = 'orange';
+      markings[normalizeAutoKey(name)] = 'blue';
     }
     return markings;
   }, [activeOrangeCountries, isHard]);
@@ -763,17 +752,17 @@ export default function AtlasLinkPage() {
               aria-pressed={showMatchingHighlight}
               aria-label={
                 showMatchingHighlight
-                  ? 'Hide orange matching countries'
-                  : 'Show orange matching countries'
+                  ? 'Hide blue matching countries'
+                  : 'Show blue matching countries'
               }
               title={
                 showMatchingHighlight
-                  ? 'Matching countries highlighted in orange (click to turn off)'
-                  : 'Turn on orange highlight for matching countries'
+                  ? 'Possible countries highlighted in blue (click to turn off)'
+                  : 'Turn on blue highlight for possible countries'
               }
               className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 showMatchingHighlight
-                  ? 'bg-[#d96b43]/15 text-[#9c3e20] dark:bg-[#d96b43]/25 dark:text-[#f29c79] hover:bg-[#d96b43]/25'
+                  ? 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de] hover:bg-[#355c7d]/25'
                   : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
               }`}
             >
@@ -781,7 +770,7 @@ export default function AtlasLinkPage() {
                 aria-hidden="true"
                 className={`h-2.5 w-2.5 shrink-0 rounded-full transition-colors ${
                   showMatchingHighlight
-                    ? 'bg-[#d96b43]'
+                    ? 'bg-[#355c7d] dark:bg-[#86b6de]'
                     : 'border border-app-text-muted/60 bg-transparent'
                 }`}
               />
@@ -880,13 +869,13 @@ export default function AtlasLinkPage() {
               </ol>
               <div className="mt-2.5 space-y-1 border-t border-app-border/15 pt-2 text-[11px] leading-relaxed text-app-text-secondary">
                 <p>
-                  <span className="font-semibold text-[#1f4d36] dark:text-[#8be0b0]">Easy</span>: Sharpest clues from click 1 + orange highlights.
+                  <span className="font-semibold text-[#1f4d36] dark:text-[#8be0b0]">Easy</span>: Sharpest clues from click 1 + blue highlights.
                 </p>
                 <p>
-                  <span className="font-semibold text-[#7a5320] dark:text-[#f2c88a]">Medium</span>: Broader clues early, sharper each click + orange highlights.
+                  <span className="font-semibold text-[#7a5320] dark:text-[#f2c88a]">Medium</span>: Broader clues early, sharper each click + blue highlights.
                 </p>
                 <p>
-                  <span className="font-semibold text-[#8c3226] dark:text-[#f2a69b]">Hard</span>: Same progressive clues as Medium, no orange highlights.
+                  <span className="font-semibold text-[#8c3226] dark:text-[#f2a69b]">Hard</span>: Same progressive clues as Medium, no blue highlights.
                 </p>
               </div>
             </div>
@@ -951,11 +940,11 @@ export default function AtlasLinkPage() {
                               title={
                                 isPinned
                                   ? 'Showing countries for this clue — click to show all combined'
-                                  : 'Click to highlight countries matching this clue in orange'
+                                  : 'Click to highlight countries matching this clue in blue'
                               }
                               className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] px-1 py-0.5 font-semibold transition-colors cursor-pointer ${
                                 isPinned
-                                  ? 'bg-[#d96b43]/20 text-[#9c3e20] ring-1 ring-[#d96b43]/60 dark:bg-[#d96b43]/25 dark:text-[#f29c79]'
+                                  ? 'bg-[#355c7d]/20 text-[#284966] ring-1 ring-[#355c7d]/60 dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
                                   : isNewestClue
                                     ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0] hover:bg-[#2a5942]/25'
                                     : 'text-app-text hover:bg-app-surface-muted'

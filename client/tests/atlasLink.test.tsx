@@ -28,6 +28,7 @@ const mockSession: AtlasLinkSessionResponse = {
 
 let lastGuessPayload: unknown = null;
 let lastMapInteraction: {
+  entityMarkings?: Record<string, string>;
   autoEntityMarkings?: Record<string, string>;
   showAutoMarkings?: boolean;
 } | null = null;
@@ -39,6 +40,7 @@ mock.module('../src/components/MapBox', () => ({
   }: {
     onCountryClick?: (name: string) => void;
     interaction?: {
+      entityMarkings?: Record<string, string>;
       autoEntityMarkings?: Record<string, string>;
       showAutoMarkings?: boolean;
     };
@@ -224,12 +226,13 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('Borders France!');
       expect(container.textContent).toContain('New');
       expect(lastMapInteraction?.showAutoMarkings).toBe(true);
-      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBe('orange');
-      expect(lastMapInteraction?.autoEntityMarkings?.ITALY).toBe('orange');
+      expect(lastMapInteraction?.entityMarkings?.FRANCE).toBe('orange');
+      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBe('blue');
+      expect(lastMapInteraction?.autoEntityMarkings?.ITALY).toBe('blue');
 
-      // Toggle orange highlight off and back on
+      // Toggle blue highlight off and back on
       const toggleOffBtn = container.querySelector(
-        'button[aria-label="Hide orange matching countries"]',
+        'button[aria-label="Hide blue matching countries"]',
       ) as HTMLButtonElement;
       expect(toggleOffBtn).toBeTruthy();
       await act(async () => {
@@ -239,7 +242,7 @@ describe('AtlasLinkPage', () => {
       expect(lastMapInteraction?.showAutoMarkings).toBe(false);
 
       const toggleOnBtn = container.querySelector(
-        'button[aria-label="Show orange matching countries"]',
+        'button[aria-label="Show blue matching countries"]',
       ) as HTMLButtonElement;
       expect(toggleOnBtn).toBeTruthy();
       await act(async () => {
@@ -282,7 +285,7 @@ describe('AtlasLinkPage', () => {
       });
       expect(hardBtn.getAttribute('aria-pressed')).toBe('true');
       expect(
-        container.querySelector('button[aria-label*="orange matching countries"]'),
+        container.querySelector('button[aria-label*="matching countries"]'),
       ).toBeNull();
       expect(lastMapInteraction?.showAutoMarkings).toBe(false);
     } finally {
