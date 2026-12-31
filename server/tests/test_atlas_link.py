@@ -106,6 +106,17 @@ def test_curated_groups_resolve_cleanly_and_boost_sparse_countries():
     }
     assert arctic_names == {"Canada", "Denmark", "Iceland", "Norway", "Russia", "United States"}
 
+    assert "religion:Christian" in index.features
+    assert "religion:Christianity" not in index.features
+    christian_names = {
+        index.countries[cid].name for cid in index.features["religion:Christian"].member_ids
+    }
+    assert len(christian_names) >= 95
+    assert {"Poland", "Greece", "Denmark", "Canada", "Brazil"}.issubset(christian_names)
+    assert "religion:Catholic" in index.features
+    assert "religion:Protestant" in index.features
+    assert "religion:Orthodox" in index.features
+
     # Sparse countries gain meaningful non-filler clues
     for cname, min_feats in (
         ("Mongolia", 6),
@@ -228,7 +239,8 @@ def test_true_tier_ladder_progresses_cleanly_and_avoids_click1_op_or_rw_flag():
         assert clue.tier != "border"
         if clue.shared_count is not None:
             assert clue.shared_count >= 10, f"Unexpected OP click-1 clue: {clue.label} ({clue.shared_count})"
-    assert len(seen_labels) >= 3, f"Expected diverse Poland click-1 clues in [40%, 75%], got {seen_labels}"
+    assert len(seen_labels) >= 4, f"Expected diverse Poland click-1 clues in [40%, 75%], got {seen_labels}"
+    assert "Religion: Christian" in seen_labels
 
     # Once 1 structural opener has been used, Click 2 must never emit another structural opener
     italy = index.resolve_country_id("Italy")

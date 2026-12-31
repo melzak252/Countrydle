@@ -104,6 +104,9 @@ CURATED_WATER_BODIES: dict[str, tuple[str, ...]] = {
         "United States",
     ),
 }
+CHRISTIAN_RELIGIONS: frozenset[str] = frozenset(
+    {"Catholic", "Protestant", "Orthodox", "Christianity"}
+)
 
 EXCLUDED_COUNTRY_FEATURES: set[tuple[str, str]] = {
     ("Qatar", "org:OPEC"),
@@ -985,7 +988,32 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
 
         for cid, row in raw_rows.items():
             rel = (row["dominant_religion"] or "").strip()
-            if rel:
+            if not rel:
+                continue
+            if rel in CHRISTIAN_RELIGIONS:
+                add_feat(
+                    "religion:Christian",
+                    "religion",
+                    1,
+                    "core",
+                    "Religion: Christian",
+                    "Christian",
+                    cid,
+                )
+                if rel != "Christianity":
+                    add_feat(
+                        f"religion:{rel}",
+                        "religion",
+                        1,
+                        "core",
+                        f"Religion: {rel}",
+                        rel,
+                        cid,
+                    )
+                    add_dossier(cid, "Religion", rel)
+                else:
+                    add_dossier(cid, "Religion", "Christian")
+            else:
                 add_feat(
                     f"religion:{rel}",
                     "religion",

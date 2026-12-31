@@ -296,9 +296,54 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('History (1/8)');
       expect(container.textContent).toContain('196→2');
 
+      // On Normal mode, enter Mark mode (defaults to Unhighlight / Erase) to hide Spain from blue highlights
+      lastGuessPayload = null;
+      const normalMarkBtn = container.querySelector(
+        'button[aria-label="Mark countries on map"]',
+      ) as HTMLButtonElement;
+      expect(normalMarkBtn).toBeTruthy();
+      await act(async () => {
+        normalMarkBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.isMarkMode).toBe(true);
+      const eraseBtn = container.querySelector(
+        'button[aria-label="Unhighlight / Erase"]',
+      ) as HTMLButtonElement;
+      expect(eraseBtn).toBeTruthy();
+      expect(eraseBtn.getAttribute('aria-pressed')).toBe('true');
+
       const clickSpain = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click Spain',
       )!;
+      await act(async () => {
+        clickSpain.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBeUndefined();
+      expect(lastMapInteraction?.autoEntityMarkings?.ITALY).toBe('blue');
+      expect(lastGuessPayload).toBeNull();
+
+      // Clear map notes restores Spain into blue highlights
+      const normalClearBtn = container.querySelector(
+        'button[aria-label="Clear map notes"]',
+      ) as HTMLButtonElement;
+      await act(async () => {
+        normalClearBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBe('blue');
+
+      // Exit Mark mode via Done, then click Spain to win
+      const normalDoneBtn = Array.from(
+        container.querySelector('[role="toolbar"][aria-label="Map note colors"]')!.querySelectorAll('button'),
+      ).find((b) => b.textContent === 'Done') as HTMLButtonElement;
+      await act(async () => {
+        normalDoneBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.isMarkMode).toBe(false);
+
       await act(async () => {
         clickSpain.click();
         await new Promise<void>((r) => setTimeout(r, 10));
