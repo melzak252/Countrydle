@@ -262,7 +262,7 @@ export default function AtlasLinkPage() {
       return false;
     }
   });
-  const [helpTab, setHelpTab] = useState<'basics' | 'hard'>('basics');
+  const [helpTab, setHelpTab] = useState<'basics' | 'marking' | 'hard'>('basics');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -273,7 +273,7 @@ export default function AtlasLinkPage() {
   const ribbonScrollRef = useRef<HTMLDivElement>(null);
 
   const openHelp = useCallback(
-    (tab?: 'basics' | 'hard') => {
+    (tab?: 'basics' | 'marking' | 'hard') => {
       setHelpTab(tab ?? (difficulty === 'hard' ? 'hard' : 'basics'));
       setIsHelpOpen(true);
     },
@@ -1058,12 +1058,18 @@ export default function AtlasLinkPage() {
               <div className="flex items-start justify-between gap-4 border-b border-app-border/15 pb-4 text-left">
                 <div>
                   <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-app-text">
-                    {helpTab === 'hard' ? 'Hard Mode & Map Marking' : 'How to play Atlas Link'}
+                    {helpTab === 'marking'
+                      ? 'Map Marking & Notes'
+                      : helpTab === 'hard'
+                        ? 'Hard Mode'
+                        : 'How to play Atlas Link'}
                   </h2>
                   <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-app-text-secondary">
-                    {helpTab === 'hard'
-                      ? 'No auto-highlights in Hard mode — use Mark mode to stripe the map and paint your own clues.'
-                      : `Click countries on the map to uncover shared links with the hidden target and pinpoint it in ${maxClicks} clicks.`}
+                    {helpTab === 'marking'
+                      ? "Available on every difficulty — stripe the map to paint custom colors or unhighlight countries you've ruled out."
+                      : helpTab === 'hard'
+                        ? 'Endless Hard mode removes automatic blue highlights so every deduction is yours alone.'
+                        : `Click countries on the map to uncover shared links with the hidden target and pinpoint it in ${maxClicks} clicks.`}
                   </p>
                 </div>
                 <button
@@ -1098,6 +1104,20 @@ export default function AtlasLinkPage() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={helpTab === 'marking'}
+                  onClick={() => setHelpTab('marking')}
+                  className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    helpTab === 'marking'
+                      ? 'border-app-accent text-app-text'
+                      : 'border-transparent text-app-text-muted hover:text-app-text'
+                  }`}
+                >
+                  <Pencil size={12} aria-hidden="true" />
+                  <span>Marking</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={helpTab === 'hard'}
                   onClick={() => setHelpTab('hard')}
                   className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
@@ -1106,8 +1126,8 @@ export default function AtlasLinkPage() {
                       : 'border-transparent text-app-text-muted hover:text-app-text'
                   }`}
                 >
-                  <Pencil size={12} aria-hidden="true" />
-                  <span>Hard Mode &amp; Marking</span>
+                  <SlidersHorizontal size={12} aria-hidden="true" />
+                  <span>Hard Mode</span>
                 </button>
               </div>
 
@@ -1170,6 +1190,57 @@ export default function AtlasLinkPage() {
 
                   <AtlasLinkWalkthroughDemo compact />
                 </>
+              ) : helpTab === 'marking' ? (
+                <>
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <Pencil size={15} className="shrink-0" aria-hidden="true" />
+                          <span>1. Mark mode (stripes)</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          Click <strong>Mark</strong> in the bottom bar to stripe unmarked countries. Paint with <strong>Blue</strong>, <strong>Red</strong>, <strong>Green</strong>, or <strong>Orange</strong> freely without using clicks.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Click Done to guess again
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <EyeOff size={15} className="shrink-0" aria-hidden="true" />
+                          <span>2. Unhighlight blue matches</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          On <strong>Easy</strong> &amp; <strong>Normal</strong>, pick the <strong>Unhighlight (eye-off)</strong> tool to hide blue countries you&apos;ve ruled out (e.g. after a &quot;nothing in common&quot; click).
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Updates your Highlight count live
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
+                          <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
+                          <span>3. Right-click shortcut</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-app-text-secondary">
+                          On desktop, right-click any country to toggle your active note tool immediately—even while Mark mode is off.
+                        </p>
+                      </div>
+                      <span className="block pt-1 font-mono text-[10px] text-app-accent">
+                        Notes save automatically
+                      </span>
+                    </div>
+                  </div>
+
+                  <AtlasLinkHardWalkthroughDemo compact />
+                </>
               ) : (
                 <>
                   <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
@@ -1180,7 +1251,7 @@ export default function AtlasLinkPage() {
                           <span>1. No auto-blue</span>
                         </div>
                         <p className="text-xs leading-relaxed text-app-text-secondary">
-                          Hard mode gives the same progressive clue ladder as Normal, without highlighting possible countries for you.
+                          Hard mode uses the same progressive clue ladder as Normal, without auto-highlighting possible countries or showing candidate counts.
                         </p>
                       </div>
                       <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1192,29 +1263,29 @@ export default function AtlasLinkPage() {
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
                           <Pencil size={15} className="shrink-0" aria-hidden="true" />
-                          <span>2. Mark mode (stripes)</span>
+                          <span>2. Track clues with Mark</span>
                         </div>
                         <p className="text-xs leading-relaxed text-app-text-secondary">
-                          Click <strong>Mark</strong> in the bottom bar to stripe unmarked countries. Pick one of 4 colors and paint freely without using clicks.
+                          Pair Hard mode with the <strong>Mark</strong> paint tool (4 colors) to build your own candidate map as clues narrow the world down.
                         </p>
                       </div>
                       <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                        Click Done to guess again
+                        Zero clicks spent marking
                       </span>
                     </div>
 
                     <div className="flex flex-col justify-between space-y-2 rounded-sm border border-app-border/15 bg-app-surface p-4">
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-app-text-secondary">
-                          <MousePointerClick size={15} className="shrink-0" aria-hidden="true" />
-                          <span>3. Right-click anytime</span>
+                          <Trophy size={15} className="shrink-0" aria-hidden="true" />
+                          <span>3. Endless mode challenge</span>
                         </div>
                         <p className="text-xs leading-relaxed text-app-text-secondary">
-                          On desktop, right-click any country to toggle your active note color immediately—even while Mark mode is off.
+                          Daily is always Normal for fair leaderboard comparison. Switch to <strong>Endless → Hard</strong> anytime for the toughest challenge.
                         </p>
                       </div>
                       <span className="block pt-1 font-mono text-[10px] text-app-accent">
-                        Notes save automatically
+                        Available in Endless mode
                       </span>
                     </div>
                   </div>

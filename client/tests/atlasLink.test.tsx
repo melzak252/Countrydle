@@ -565,8 +565,25 @@ describe('AtlasLinkPage', () => {
 
       const dialog = dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]');
       expect(dialog).not.toBeNull();
+      const tabs = Array.from(dialog!.querySelectorAll('[role="tab"]'));
+      expect(tabs.map((t) => t.textContent?.trim())).toEqual(['How to Play', 'Marking', 'Hard Mode']);
       expect(dialog?.querySelector('[data-testid="atlas-link-walkthrough-demo"]')).not.toBeNull();
       expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
+
+      // Verify Marking tab content
+      await act(async () => {
+        (tabs[1] as HTMLButtonElement).click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(dialog?.textContent).toContain('Map Marking & Notes');
+      expect(dialog?.textContent).toContain('Unhighlight blue matches');
+      expect(dialog?.querySelector('[data-testid="atlas-link-hard-walkthrough-demo"]')).not.toBeNull();
+
+      // Switch back to How to Play and dismiss
+      await act(async () => {
+        (tabs[0] as HTMLButtonElement).click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
 
       const dismissBtn = Array.from(dialog!.querySelectorAll('button')).find((b) =>
         b.textContent?.includes("Got it, let's play"),
@@ -631,7 +648,7 @@ describe('AtlasLinkPage', () => {
       expect(dialog).not.toBeNull();
       expect(dialog?.querySelector('[data-testid="atlas-link-hard-walkthrough-demo"]')).not.toBeNull();
       expect(dialog?.querySelectorAll('[aria-label^="Jump to step "]').length).toBe(4);
-      expect(dialog?.textContent).toContain('Hard Mode & Map Marking');
+      expect(dialog?.textContent).toContain('Hard Mode');
 
       const dismissBtn = Array.from(dialog!.querySelectorAll('button')).find((b) =>
         b.textContent?.includes("Got it, let's play Hard"),
