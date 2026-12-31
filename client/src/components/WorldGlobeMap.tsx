@@ -206,7 +206,8 @@ export default function WorldGlobeMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mapReadyRef = useRef(false);
-  const hoveredIdRef = useRef<number | null>(null);
+  const hoveredIdsRef = useRef<number[]>([]);
+  const hoveredKeyRef = useRef<string | null>(null);
   const prevPaintRef = useRef<Map<number, FeaturePaintState>>(new Map());
   const prevAutoRef = useRef<Record<string, string>>({});
   const prevShowAutoRef = useRef<boolean>(interaction.showAutoMarkings !== false);
@@ -238,6 +239,22 @@ export default function WorldGlobeMap({
     [geoJsonData],
   );
 
+  const featureIdsByName = useMemo(() => {
+    const map = new Map<string, number[]>();
+    for (const feature of indexedGeoJson.features) {
+      const name = getFeatureName(feature, featureNameProp);
+      if (!name || typeof feature.id !== 'number') continue;
+      const key = normalizeGlobeName(name);
+      const list = map.get(key);
+      if (list) {
+        list.push(feature.id);
+      } else {
+        map.set(key, [feature.id]);
+      }
+    }
+    return map;
+  }, [indexedGeoJson, featureNameProp]);
+
   const initialGeoJsonRef = useRef(indexedGeoJson);
   const initialDarkRef = useRef(isDark);
   const initialCenterRef = useRef(initialCenter);
@@ -264,6 +281,7 @@ export default function WorldGlobeMap({
     hideUnlistedTooltips,
     visibleNameSet,
     indexedGeoJson,
+    featureIdsByName,
     isDark,
   });
   useLayoutEffect(() => {
@@ -284,6 +302,7 @@ export default function WorldGlobeMap({
       hideUnlistedTooltips,
       visibleNameSet,
       indexedGeoJson,
+      featureIdsByName,
       isDark,
     };
   }, [
@@ -303,6 +322,7 @@ export default function WorldGlobeMap({
     hideUnlistedTooltips,
     visibleNameSet,
     indexedGeoJson,
+    featureIdsByName,
     isDark,
   ]);
 
@@ -694,10 +714,13 @@ export default function WorldGlobeMap({
       typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
     const clearHover = () => {
-      if (hoveredIdRef.current !== null && mapReadyRef.current) {
-        map.setFeatureState({ source: 'countries', id: hoveredIdRef.current }, { hovered: false });
-        hoveredIdRef.current = null;
+      if (hoveredIdsRef.current.length > 0 && mapReadyRef.current) {
+        for (const hid of hoveredIdsRef.current) {
+          map.setFeatureState({ source: 'countries', id: hid }, { hovered: false });
+        }
       }
+      hoveredIdsRef.current = [];
+      hoveredKeyRef.current = null;
       setTooltip(null);
       map.getCanvas().style.cursor = initialInteractiveRef.current ? 'grab' : 'default';
     };
@@ -772,30 +795,38 @@ export default function WorldGlobeMap({
         return;
       }
 
-      const id = typeof feature.id === 'number' ? feature.id : null;
-      if (hoveredIdRef.current !== id) {
-        if (hoveredIdRef.current !== null && mapReadyRef.current) {
-          map.setFeatureState({ source: 'countries', id: hoveredIdRef.current }, { hovered: false });
+      const hoverKey = normalizeGlobeName(name);
+      if (hoveredKeyRef.current !== hoverKey) {
+        if (hoveredIdsRef.current.length > 0 && mapReadyRef.current) {
+          for (const hid of hoveredIdsRef.current) {
+            map.setFeatureState({ source: 'countries', id: hid }, { hovered: false });
+          }
         }
-        hoveredIdRef.current = id;
-        if (id !== null && mapReadyRef.current) {
-          map.setFeatureState({ source: 'countries', id }, { hovered: true });
+        const nextIds =
+          currentRef.current.featureIdsByName.get(hoverKey) ??
+          (typeof feature.id === 'number' ? [feature.id] : []);
+        hoveredKeyRef.current = hoverKey;
+        hoveredIdsRef.current = nextIds;
+        if (mapReadyRef.current) {
+          for (const nid of nextIds) {
+            map.setFeatureState({ source: 'countries', id: nid }, { hovered: true });
+          }
         }
       }
 
       map.getCanvas().style.cursor = 'pointer';
       if (
         currentRef.current.hideUnlistedTooltips &&
-        !currentRef.current.visibleNameSet.has(normalizeGlobeName(name))
+        !currentRef.current.visibleNameSet.has(hoverKey)
       ) {
         setTooltip(null);
         return;
       }
       const admin = feature.properties?.ADMIN;
-      const sub = typeof admin === 'string' && admin !== name ? ` (${admin})` : '';
+      const hasDistinctAdmin = typeof admin === 'string' && admin.trim().length > 0 && admin !== name;
       setTooltip({
-        name,
-        sub,
+        name: hasDistinctAdmin ? admin : name,
+        sub: hasDistinctAdmin ? ` (${name})` : '',
         x: event.point.x,
         y: event.point.y,
       });
@@ -861,7 +892,8 @@ export default function WorldGlobeMap({
       observer?.disconnect();
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       mapReadyRef.current = false;
-      hoveredIdRef.current = null;
+      hoveredIdsRef.current = [];
+      hoveredKeyRef.current = null;
       mapRef.current = null;
       map.remove();
     };

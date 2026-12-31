@@ -659,11 +659,27 @@ export function ControlledMapBox({
   const revealedName = isGameOver && correctCountryName && eligibleNames.has(countryNameKey(correctCountryName))
     ? correctCountryName
     : undefined;
+  const featuresByCountryKey = useMemo(() => {
+    const map = new Map<string, Feature[]>();
+    if (!leafletGeoJsonData) return map;
+    for (const feature of leafletGeoJsonData.features) {
+      const sov = feature.properties?.SOVEREIGNT;
+      if (typeof sov !== 'string' || !sov.trim()) continue;
+      const key = countryNameKey(sov);
+      const list = map.get(key);
+      if (list) {
+        list.push(feature);
+      } else {
+        map.set(key, [feature]);
+      }
+    }
+    return map;
+  }, [leafletGeoJsonData]);
   // Leaflet retains handlers from layer creation; refs keep them on the current props.
-  const current = useRef({ interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap });
+  const current = useRef({ interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap, featuresByCountryKey });
   useLayoutEffect(() => {
-    current.current = { interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap };
-  }, [interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap]);
+    current.current = { interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap, featuresByCountryKey };
+  }, [interaction, revealedName, onCountryClick, eligibleNames, isDark, isWorldMap, featuresByCountryKey]);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const activeHoverLayerRef = useRef<FeatureLayer | null>(null);
 
@@ -917,7 +933,11 @@ export function ControlledMapBox({
         activeHoverLayerRef.current = l;
         if (hoverLayerRef.current) {
           hoverLayerRef.current.clearLayers();
-          hoverLayerRef.current.addData(feature);
+          const groupFeatures =
+            current.current.featuresByCountryKey.get(countryNameKey(countryName)) ?? [feature];
+          for (const groupFeature of groupFeatures) {
+            hoverLayerRef.current.addData(groupFeature);
+          }
           hoverLayerRef.current.bringToFront();
         }
         l.openTooltip?.(e.latlng);
@@ -933,11 +953,16 @@ export function ControlledMapBox({
     });
 
     if (feature.properties && !perf.isTouch) {
-      const name = feature.properties.SOVEREIGNT || feature.properties.ADMIN;
-      const sub = feature.properties.ADMIN && feature.properties.ADMIN !== feature.properties.SOVEREIGNT
-        ? ` (${feature.properties.ADMIN})`
-        : '';
-      layer.bindTooltip(`<b>${name}</b>${sub}`, {
+      const sov = feature.properties.SOVEREIGNT;
+      const admin = feature.properties.ADMIN;
+      const hasDistinctAdmin =
+        typeof admin === 'string' &&
+        admin.trim().length > 0 &&
+        typeof sov === 'string' &&
+        admin !== sov;
+      const primaryName = hasDistinctAdmin ? admin : (sov || admin);
+      const sub = hasDistinctAdmin ? ` (${sov})` : '';
+      layer.bindTooltip(`<b>${primaryName}</b>${sub}`, {
         sticky: true,
         direction: 'auto',
         opacity: 0.95,
