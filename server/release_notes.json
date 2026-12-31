@@ -1,5 +1,5 @@
 {
-  "version": "2.11.2",
-  "title": "Security & Dependency Updates",
-  "body": "- Updated core frontend dependencies (Axios, React Router, i18next, and Zod) to patch known security advisories.\n- Hardened internal SQLite knowledge-base vocabulary and highlight queries with explicit query allowlists and validated identifiers."
+  "version": "2.12.0",
+  "title": "Atlas Link Game Mode & Redesigned Geography Blog",
+  "body": "- Launched Atlas Link, a new map-based deduction game mode with Daily (Normal) and Endless (Easy, Normal, Hard) challenges, progressive clues, client-side map marking, interactive walkthrough guides, and community result sharing.\n- Redesigned daily Blog recaps to highlight Country at a Glance dossiers and an interactive Where Players Missed comparison map right at the top.\n- Replaced the single-question blog quiz with 4 to 5 categorized Wikipedia curiosities featuring verified section links, and upgraded the recap generator model for more reliable daily articles."
 }
