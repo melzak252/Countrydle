@@ -33,8 +33,24 @@ BlogFactValue = Union[
 class BlogCuriosity(BaseModel):
     title: StrictStr
     description: StrictStr
+    category: Optional[StrictStr] = None
+    wiki_section: Optional[StrictStr] = None
+    wiki_url: Optional[StrictStr] = None
 
     model_config = ConfigDict(extra="allow")
+
+    @field_validator("wiki_url")
+    @classmethod
+    def validate_wiki_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        parsed = TypeAdapter(HttpUrl).validate_python(value)
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("Wikipedia URLs must not include credentials")
+        normalized = str(parsed)
+        if len(normalized) > 2048:
+            raise ValueError("Normalized Wikipedia URLs must not exceed 2048 characters")
+        return normalized
 
 
 class BlogDeductionStep(BaseModel):

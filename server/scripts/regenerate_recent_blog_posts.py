@@ -48,10 +48,10 @@ async def regenerate_recent(days_count: int = 14):
             if not replaced:
                 logger.warning(f"  Skipped {post.country_name}: article changed or was deleted during generation.")
                 continue
-            quiz = (new_post.deduction_masterclass or {}).get("quiz")
-            quiz_q = quiz.get("question") if quiz else "No quiz"
+            fun_facts = new_post.fun_facts or []
+            fact_titles = ", ".join(f.get("title", "?") for f in fun_facts if isinstance(f, dict))
             logger.info(f"  ✓ Updated {post.country_name}: '{new_post.title}'")
-            logger.info(f"    Quiz: {quiz_q}")
+            logger.info(f"    Fun facts ({len(fun_facts)}): {fact_titles}")
         except Exception as e:
             logger.error(f"  ✗ Error regenerating {post.country_name}: {e}")
 

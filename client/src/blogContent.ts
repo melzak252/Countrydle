@@ -14,7 +14,15 @@ export const blogSourceSchema = z.object({
   url: z.string().trim().max(2048).refine((value) => safeSourceUrl(value) !== null, 'Use an HTTP(S) URL without credentials.'),
 });
 export const blogFactsSchema = z.record(z.string(), z.union([z.string(), z.number().finite(), z.boolean(), z.null()])).nullable();
-export const blogFunFactsSchema = z.array(z.object({ title: z.string(), description: z.string() }).passthrough()).max(50);
+export const blogFunFactsSchema = z.array(
+  z.object({
+    title: z.string(),
+    description: z.string(),
+    category: z.string().optional(),
+    wiki_section: z.string().optional(),
+    wiki_url: z.string().optional(),
+  }).passthrough(),
+).max(50);
 const blogQuizSchema = z.object({
   question: z.string().trim().min(1),
   correct_answer: z.string().trim().min(1),

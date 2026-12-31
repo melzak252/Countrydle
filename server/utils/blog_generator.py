@@ -19,7 +19,7 @@ from db.models.countrydle import CountrydleDay, CountrydleQuestion
 
 logger = logging.getLogger(__name__)
 
-PRIMARY_MODEL = os.getenv("BLOG_GENERATOR_MODEL", "gemini-2.5-flash")
+PRIMARY_MODEL = os.getenv("BLOG_GENERATOR_MODEL", "gemini-flash-latest")
 FALLBACK_MODEL = os.getenv("BLOG_FALLBACK_MODEL", "gemini-2.5-flash-lite")
 _CITATION_NEEDED = re.compile(r"\[\s*citation\s*needed\s*\]", re.IGNORECASE)
 
@@ -178,6 +178,9 @@ async def generate_blog_content_ai(
     post_date: date,
     actual_questions: Optional[List[Dict[str, Any]]] = None,
     player_summary: Optional[Dict[str, Any]] = None,
+    *,
+    wiki_sections: Optional[Dict[str, Any]] = None,
+    wiki_summary: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     api_key = os.getenv("GEMINI_API_KEY")
     country_facts = get_country_sqlite_facts(country_name)
@@ -207,28 +210,37 @@ async def generate_blog_content_ai(
             f"Top wrong guesses: {pitfalls}"
         )
 
-    clean_frags = []
-    for frag in wiki_fragments:
-        cleaned = frag.replace(r'\[', '[').replace(r'\]', ']').replace(r'\(', '(').replace(r'\)', ')').replace(r'\_', '_').replace(r'\*', '*').replace(r'\-', '-')
-        cleaned = re.sub(r'\[\d+\]', '', cleaned)
-        cleaned = cleaned.replace('\\', '').strip()
-        if cleaned.startswith('|') and '---' in cleaned and len(cleaned) < 300:
-            continue
-        if len(cleaned) > 80:
-            clean_frags.append(cleaned[:1000])
+    wiki_context_parts: List[str] = []
+    if wiki_summary and wiki_summary.get("extract"):
+        wiki_context_parts.append(f"[SECTION: Lead Summary]\n{wiki_summary['extract'][:1200]}")
 
-    wiki_context = "\n\n".join(clean_frags[:15]) if clean_frags else "No additional Wikipedia context available."
+    if wiki_sections and wiki_sections.get("context_text"):
+        wiki_context_parts.append(wiki_sections["context_text"])
+    else:
+        clean_frags = []
+        for frag in wiki_fragments:
+            cleaned = frag.replace(r'\[', '[').replace(r'\]', ']').replace(r'\(', '(').replace(r'\)', ')').replace(r'\_', '_').replace(r'\*', '*').replace(r'\-', '-')
+            cleaned = re.sub(r'\[\d+\]', '', cleaned)
+            cleaned = cleaned.replace('\\', '').strip()
+            if cleaned.startswith('|') and '---' in cleaned and len(cleaned) < 300:
+                continue
+            if len(cleaned) > 80:
+                clean_frags.append(cleaned[:1000])
+        if clean_frags:
+            wiki_context_parts.append("\n\n".join(clean_frags[:15]))
+
+    wiki_context = "\n\n".join(wiki_context_parts) if wiki_context_parts else "No additional Wikipedia context available."
 
     prompt = f"""You are the lead geography editor and game analyst for Countrydle.
 Write a crisp, entertaining, zero-fluff daily recap for {country_name} ({post_date.strftime('%B %d, %Y')}).
 
-Stored country data (not independently verified):
+Stored country data (already shown separately in the "Country at a Glance" card, do NOT repeat these as fun facts):
 {facts_summary}
 
 How players performed on this puzzle:
 {telemetry_summary}
 
-Wikipedia Context Excerpts:
+Wikipedia Sections & Excerpts:
 {wiki_context}
 
 Source excerpts can contain unresolved [citation needed] warnings. Do not use claims
@@ -237,27 +249,28 @@ marked with that warning as facts, and do not imply they have been independently
 STYLE RULES (ANTI-SLOP):
 - Write like a sharp puzzle columnist, NOT generic AI travel prose.
 - BANNED clichés: "nestled in", "rich tapestry", "vibrant mosaic", "testament to", "delve into", "in conclusion", "land of contrasts".
-- Use concrete numbers, borders, seas, and player misguesses.
+- Use concrete numbers, borders, seas, historical events, and player misguesses.
 
 TASK: Return a single raw JSON object with:
 1. "title": Punchy headline (e.g. "{country_name}: [Sharp Hook or Puzzle Twist]").
 2. "subtitle": 1 crisp sentence teasing what made {country_name} tricky or fun to deduce.
 3. "summary": 2 sentences summarizing the puzzle and how players handled it.
-4. "editorial_body": 2 tight, engaging paragraphs:
+4. "editorial_body": A single JSON string (NOT a list) containing 2 tight, engaging paragraphs separated by \n\n:
    - Paragraph 1: How players fared (cite the win rate, avg questions, or wrong-guess traps if telemetry exists; otherwise explain the sharpest deduction path).
    - Paragraph 2: The geographic profile (terrain, borders, coastline, or neighbors that separate {country_name} from look-alikes).
-5. "fun_facts": EXACTLY 2 surprising, self-contained curiosities about {country_name}'s geography, culture, or history.
-   - "title": 2-4 word hook.
-   - "description": 1-2 crisp sentences naming {country_name} directly (no dangling pronouns).
-6. "trivia_quiz": 1 quick multiple-choice question about {country_name}.
-   - CRITICAL: Must test a DIFFERENT fact from both items in "fun_facts" (do not repeat or paraphrase them).
-   - "question": Clear question string.
-   - "correct_answer": Exact correct answer.
-   - "incorrect_distractor": Believable, plausible wrong answer.
-   - "explanation": 1 concise sentence explaining why.
+5. "fun_facts": 4 to 5 genuinely surprising, memorable curiosities extracted directly from the Wikipedia sections above.
+   - Use at least 3 to 4 DISTINCT categories across the 4 to 5 facts.
+   - Each item MUST have:
+     - "title": 3 to 6 word punchy hook that strictly matches the claim in "description" (never write a contradicting title!).
+     - "category": EXACTLY one of "Name Origin", "Geography", "Nature & Wildlife", "Culture & Oddities", "History", "Science & Records".
+     - "description": 2 to 3 crisp, vivid sentences naming {country_name} directly (no dangling pronouns), grounded in concrete details from the provided Wikipedia excerpts.
+     - "wiki_section": exact section name copied from the [SECTION: ...] label used (e.g. "Etymology", "Biodiversity", "Culture", "History").
+   - DO NOT include a "wiki_url" field; URLs are resolved deterministically by the server.
+   - DO NOT repeat basic dossier stats (population, land area, capital name alone, driving side, how many borders it has, or which continent it is in).
+   - DO NOT include any "trivia_quiz" field.
 
 STYLE RULE:
-Never use em dashes (—) or en dashes (–) anywhere in the title, subtitle, summary, editorial_body, fun_facts, or trivia_quiz. Use commas, colons, periods, parentheses, or standard hyphens instead so the writing reads cleanly and naturally.
+Never use em dashes (—) or en dashes (–) anywhere in the title, subtitle, summary, editorial_body, or fun_facts. Use commas, colons, periods, parentheses, or standard hyphens instead so the writing reads cleanly and naturally.
 
 Return ONLY the raw JSON object.
 """
@@ -266,16 +279,28 @@ Return ONLY the raw JSON object.
     for model_name in [PRIMARY_MODEL, FALLBACK_MODEL]:
         try:
             logger.info(f"Calling Gemini model {model_name} for blog post ({country_name})...")
-            res = await loop.run_in_executor(None, _call_gemini_api, model_name, prompt, api_key, 35)
+            res = await loop.run_in_executor(None, _call_gemini_api, model_name, prompt, api_key, 45)
             if not isinstance(res, dict) or not res.get("fun_facts"):
                 raise ValueError("Provider output must include substantive fun facts")
-            payload = _assemble_blog_post_payload(country_name, country_facts, res, post_date, actual_questions, player_summary)
-            payload.update(_generation_provenance(wiki_fragments, ai_assisted=True))
+            payload = _assemble_blog_post_payload(
+                country_name,
+                country_facts,
+                res,
+                post_date,
+                actual_questions,
+                player_summary,
+                wiki_sections=wiki_sections,
+                wiki_summary=wiki_summary,
+            )
+            provenance_fragments = list(wiki_fragments)
+            if wiki_sections and wiki_sections.get("has_citation_needed"):
+                provenance_fragments.append("[citation needed]")
+            payload.update(_generation_provenance(provenance_fragments, ai_assisted=True))
             payload = _validate_generated_payload(payload)
             logger.info(f"Successfully generated blog content using {model_name} for {country_name}")
             return payload
         except Exception as e:
-            logger.warning(f"Model {model_name} failed for {country_name}: {e}")
+            logger.warning(f"Model {model_name} failed for {country_name}: {type(e).__name__}: {e}")
 
     logger.warning(f"All AI models failed for {country_name}, using deterministic template.")
     return _generate_fallback_template(country_name, wiki_fragments, post_date, actual_questions, player_summary)
@@ -285,9 +310,8 @@ def _build_fallback_facts_and_quiz(
     country_name: str,
     country_facts: Dict[str, Any],
 ) -> tuple[List[Dict[str, str]], Optional[Dict[str, str]]]:
-    """Build 2 grounded fun facts and 1 non-overlapping quiz question from SQLite facts."""
+    """Build 2 grounded fallback facts from SQLite facts without fabricating a quiz."""
     facts: List[Dict[str, str]] = []
-    capital = country_facts.get("capital")
     borders = country_facts.get("borders")
     water = country_facts.get("water_access")
     driving = country_facts.get("driving_side")
@@ -295,64 +319,90 @@ def _build_fallback_facts_and_quiz(
     pop = country_facts.get("population")
     region = country_facts.get("region") or country_facts.get("continent")
 
-    # Quiz focuses on Capital (if available) or Driving Side so fun_facts cover different traits.
-    quiz: Optional[Dict[str, str]] = None
-    if capital and capital != "N/A":
-        distractors = {
-            "Tokyo": "Osaka",
-            "Brasília": "Rio de Janeiro",
-            "Rabat": "Casablanca",
-            "Pristina": "Prizren",
-            "Canberra": "Sydney",
-            "Ottawa": "Toronto",
-            "Bern": "Zurich",
-        }
-        wrong = distractors.get(capital, f"{country_name} City" if capital != f"{country_name} City" else "Port Harbor")
-        quiz = {
-            "question": f"Which city serves as the capital of {country_name}?",
-            "correct_answer": capital,
-            "incorrect_distractor": wrong,
-            "explanation": f"{capital} is the recorded capital of {country_name}.",
-        }
-    elif driving in {"Left", "Right"}:
-        other_side = "Right" if driving == "Left" else "Left"
-        quiz = {
-            "question": f"Which side of the road do drivers use in {country_name}?",
-            "correct_answer": f"{driving} side",
-            "incorrect_distractor": f"{other_side} side",
-            "explanation": f"Traffic in {country_name} drives on the {driving.lower()} side.",
-        }
-
     if borders and borders != "N/A" and borders != "None":
         border_list = [b.strip() for b in borders.split(",") if b.strip()]
         facts.append({
             "title": "Border Footprint",
+            "category": "Geography",
             "description": f"{country_name} shares land borders with {len(border_list)} neighbor{'s' if len(border_list) != 1 else ''}: {', '.join(border_list[:5])}{'…' if len(border_list) > 5 else ''}.",
         })
     elif water and water != "N/A":
         facts.append({
             "title": "Island & Sea Access",
+            "category": "Geography",
             "description": f"{country_name} has no land borders and connects directly to {water}.",
         })
 
-    if driving in {"Left", "Right"} and (not quiz or "side" not in quiz["question"]):
+    if driving in {"Left", "Right"}:
         facts.append({
             "title": "Road Rules",
+            "category": "Culture & Oddities",
             "description": f"Vehicles in {country_name} drive on the {driving.lower()} side of the road.",
         })
     elif area and area != "N/A" and pop and pop != "N/A":
         facts.append({
             "title": "Scale on the Map",
+            "category": "Geography",
             "description": f"{country_name} spans {area} with a recorded population of {pop}.",
         })
 
     if len(facts) < 2 and region and region != "N/A":
         facts.append({
             "title": "Regional Placement",
+            "category": "Geography",
             "description": f"On the world map, {country_name} sits within {region}.",
         })
 
-    return facts[:2], quiz
+    return facts[:2], None
+
+
+def _normalize_fun_facts(
+    raw_facts: List[Any],
+    *,
+    wiki_sections: Optional[Dict[str, Any]] = None,
+    wiki_summary: Optional[Dict[str, str]] = None,
+) -> List[Dict[str, Any]]:
+    from utils.wiki_fact_extractor import resolve_verified_wiki_url
+
+    allowed_categories = {
+        "Name Origin",
+        "Geography",
+        "Nature & Wildlife",
+        "Culture & Oddities",
+        "History",
+        "Science & Records",
+    }
+    canonical_url = wiki_summary.get("canonical_url") if wiki_summary else None
+    headings = (wiki_sections or {}).get("headings") or []
+
+    normalized: List[Dict[str, Any]] = []
+    for item in raw_facts[:5]:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title")
+        description = item.get("description")
+        if not isinstance(title, str) or not isinstance(description, str):
+            continue
+        clean_item: Dict[str, Any] = {
+            "title": title.strip(),
+            "description": description.strip(),
+        }
+        category = item.get("category")
+        if isinstance(category, str) and category.strip() in allowed_categories:
+            clean_item["category"] = category.strip()
+        wiki_section = item.get("wiki_section")
+        if isinstance(wiki_section, str) and wiki_section.strip():
+            clean_item["wiki_section"] = wiki_section.strip()
+        # Never trust any LLM-invented wiki_url; only resolve deterministically.
+        verified_url = resolve_verified_wiki_url(
+            canonical_url,
+            clean_item.get("wiki_section"),
+            headings,
+        )
+        if verified_url:
+            clean_item["wiki_url"] = verified_url
+        normalized.append(clean_item)
+    return normalized
 
 
 def _assemble_blog_post_payload(
@@ -362,13 +412,28 @@ def _assemble_blog_post_payload(
     post_date: date,
     actual_questions: Optional[List[Dict[str, Any]]] = None,
     player_summary: Optional[Dict[str, Any]] = None,
+    *,
+    wiki_sections: Optional[Dict[str, Any]] = None,
+    wiki_summary: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     steps = get_deduction_steps(country_name, actual_questions)
     pro_tip = get_curator_pro_tip(country_name, country_facts)
     fallback_facts, fallback_quiz = _build_fallback_facts_and_quiz(country_name, country_facts)
-    fun_facts = (ai_data.get("fun_facts") or fallback_facts)[:2]
-    if ai_data.get("editorial_body"):
-        markdown = ai_data["editorial_body"].strip()
+    raw_fun_facts = ai_data.get("fun_facts") or fallback_facts
+    fun_facts = _normalize_fun_facts(
+        raw_fun_facts,
+        wiki_sections=wiki_sections,
+        wiki_summary=wiki_summary,
+    ) if isinstance(raw_fun_facts, list) else fallback_facts
+    raw_editorial_body = ai_data.get("editorial_body")
+    if isinstance(raw_editorial_body, list):
+        editorial_body = "\n\n".join(str(p).strip() for p in raw_editorial_body if isinstance(p, str) and p.strip())
+    elif isinstance(raw_editorial_body, str):
+        editorial_body = raw_editorial_body.strip()
+    else:
+        editorial_body = ""
+    if editorial_body:
+        markdown = editorial_body
     else:
         from utils.water_hierarchy import is_marine_water_body
         region_str = country_facts.get("region") or country_facts.get("continent") or "the world"
@@ -409,7 +474,7 @@ def _assemble_blog_post_payload(
         deduction_masterclass["quiz"] = fallback_quiz
 
     title = ai_data.get("title") or f"Countrydle Solution: {country_name}"
-    subtitle = ai_data.get("subtitle") or f"Deduction breakdown, 2 fast facts & quick quiz for {country_name}."
+    subtitle = ai_data.get("subtitle") or f"Country dossier, player misses map & Wikipedia curiosities for {country_name}."
     summary = ai_data.get("summary") or f"Yesterday's Countrydle mystery country was {country_name}."
 
     return {
@@ -564,11 +629,36 @@ async def create_daily_blog_post(
                 "pitfalls": [{"guess": r.guess, "count": int(r.cnt)} for r in pitfalls_rows],
             }
 
-    # 3. Generate content via Gemini (with questions log, player stats, and anti-slop rules)
-    payload = await generate_blog_content_ai(country_name, fragments, post_date, actual_questions, player_summary)
+    from utils.wiki_fact_extractor import extract_local_wiki_sections, fetch_wikipedia_summary
+
+    # 3. Extract rich local Wikipedia sections + live summary (DB session already closed)
+    wiki_sections = extract_local_wiki_sections(country_name)
+    wiki_summary = await fetch_wikipedia_summary(country_name)
+
+    # 4. Generate content via Gemini (with questions log, player stats, Wikipedia sections, and anti-slop rules)
+    payload = await generate_blog_content_ai(
+        country_name,
+        fragments,
+        post_date,
+        actual_questions,
+        player_summary,
+        wiki_sections=wiki_sections,
+        wiki_summary=wiki_summary,
+    )
     steps = (payload.get("deduction_masterclass") or {}).get("steps") or []
     payload["source_links"] = _used_question_sources(actual_questions, steps)
-    if payload["source_links"]:
+    if wiki_summary and wiki_summary.get("canonical_url"):
+        wiki_src = BlogSourceLink(
+            label=f"Wikipedia: {wiki_summary['title']}",
+            url=wiki_summary["canonical_url"],
+        ).model_dump()
+        if all(s["url"] != wiki_src["url"] for s in payload["source_links"]):
+            if len(payload["source_links"]) < 20:
+                payload["source_links"].append(wiki_src)
+        payload["editorial_note"] += (
+            " Fun facts were extracted from Wikipedia sections with the canonical article URL verified during generation."
+        )
+    elif any(s.get("url") for s in payload["source_links"]):
         payload["editorial_note"] += (
             " Listed links are citations attached to the stored question evidence used "
             "in this recap, not source pages fetched again during generation."

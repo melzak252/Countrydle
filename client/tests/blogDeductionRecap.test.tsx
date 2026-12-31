@@ -172,3 +172,62 @@ test('deduction analysis renders candidate funnel and comparison table when anal
 
   expect(htmlWithoutAnalysis).not.toContain('<table');
 });
+
+test('removes legacy 1-question quiz UI and renders categorized Wikipedia curiosity cards safely', () => {
+  const html = renderArticle({
+    id: 106,
+    date: '2026-10-01',
+    slug: '2026-10-01-poland',
+    title: 'Poland: Castle Records',
+    subtitle: '',
+    summary: 'Summary.',
+    country_name: 'Poland',
+    reading_time_minutes: 2,
+    created_at: null,
+    updated_at: '2026-10-02',
+    editorial_status: 'reviewed',
+    reviewed_at: '2026-10-02T10:00:00Z',
+    reviewer_name: 'Lead Editor',
+    ai_assisted: true,
+    content_markdown: 'Poland sits in Central Europe.',
+    fast_facts: { capital: 'Warsaw', borders: 'Germany, Czechia' },
+    fun_facts: [
+      {
+        title: 'Name Rooted in Fields',
+        category: 'Name Origin',
+        description: 'Poland comes from the Polans tribe.',
+        wiki_section: 'Etymology',
+        wiki_url: 'https://en.wikipedia.org/wiki/Poland#Etymology',
+      },
+      {
+        title: 'Unsafe Link Stripped',
+        category: 'History',
+        description: 'Historic fact with an unsafe link that must not render.',
+        wiki_section: 'History',
+        wiki_url: 'javascript:alert(1)',
+      },
+    ],
+    deduction_masterclass: {
+      pro_tip: 'Questions about region, borders, and access to water can help narrow the candidates.',
+      quiz: {
+        question: 'Which city serves as the capital of Poland?',
+        correct_answer: 'Warsaw',
+        incorrect_distractor: 'Poland City',
+        explanation: 'Warsaw is the capital.',
+      },
+    },
+    source_links: [{ label: 'Wikipedia: Poland', url: 'https://en.wikipedia.org/wiki/Poland' }],
+    editorial_note: null,
+  });
+
+  // Legacy 1-question quiz and hardcoded pro-tip must NOT render
+  expect(html).not.toContain('Quick memory check');
+  expect(html).not.toContain('Which city serves as the capital of Poland?');
+  expect(html).not.toContain('Strategy Pro-Tip');
+
+  // Categorized Wikipedia cards render cleanly with safe links only
+  expect(html).toContain('Worth knowing');
+  expect(html).toContain('Name Origin');
+  expect(html).toContain('https://en.wikipedia.org/wiki/Poland#Etymology');
+  expect(html).not.toContain('href="javascript:');
+});

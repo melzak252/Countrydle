@@ -14,6 +14,8 @@ import { isPrerenderCapture } from '../lib/pageMetadata';
 interface RecapComparisonMapProps {
   targetName: string;
   wrongGuesses: Array<{ guess: string; count: number }>;
+  selectedGuess?: string | null;
+  onSelectGuess?: (guess: string | null) => void;
   className?: string;
 }
 
@@ -43,6 +45,8 @@ function featureMatchesName(feature: Feature | undefined, searchName: string): b
 export default function RecapComparisonMap({
   targetName,
   wrongGuesses,
+  selectedGuess = null,
+  onSelectGuess,
   className = '',
 }: RecapComparisonMapProps) {
   const capture = isPrerenderCapture();
@@ -50,8 +54,8 @@ export default function RecapComparisonMap({
   const [map, setMap] = useState<L.Map | null>(null);
   const [renderer] = useState(createMapRenderer);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
-
-
+  const onSelectGuessRef = useRef(onSelectGuess);
+  onSelectGuessRef.current = onSelectGuess;
 
   // Track which countries were successfully matched in the GeoJSON
   const { absentTarget, absentGuesses } = useMemo(() => {
@@ -74,19 +78,44 @@ export default function RecapComparisonMap({
     return { absentTarget: !hasTarget, absentGuesses: absent };
   }, [geoJsonData, targetName, wrongGuesses]);
 
-  // Styling rule
+  // Styling rule: emphasize target and actively selected misguess pair
   const getStyle = useCallback(
     (feature?: Feature): PathOptions => {
       if (!feature?.properties) return {};
 
-      if (featureMatchesName(feature, targetName)) return MAP_THEME.countries.correct;
-      if (wrongGuesses.some((wg) => featureMatchesName(feature, wg.guess))) return MAP_THEME.countries.markers.red;
+      if (featureMatchesName(feature, targetName)) {
+        return {
+          ...MAP_THEME.countries.correct,
+          weight: 2.2,
+          fillOpacity: 0.85,
+        };
+      }
+      const matchedGuess = wrongGuesses.find((wg) => featureMatchesName(feature, wg.guess));
+      if (matchedGuess) {
+        const hasSelection = Boolean(selectedGuess);
+        const isSelected = hasSelection && canonicalNameKey(matchedGuess.guess) === canonicalNameKey(selectedGuess!);
+        if (isSelected) {
+          return {
+            ...MAP_THEME.countries.markers.red,
+            color: '#9f1239',
+            fillColor: '#e11d48',
+            weight: 2.5,
+            fillOpacity: 0.82,
+          };
+        }
+        return {
+          ...MAP_THEME.countries.markers.red,
+          weight: hasSelection ? 1 : 1.5,
+          fillOpacity: hasSelection ? 0.35 : 0.65,
+          opacity: hasSelection ? 0.65 : 0.9,
+        };
+      }
       return MAP_THEME.countries.available;
     },
-    [targetName, wrongGuesses],
+    [targetName, wrongGuesses, selectedGuess],
   );
 
-  // Bind read-only tooltips with DOM textContent
+  // Bind read-only tooltips and optional click handler on misguesses
   const onEachFeature = useCallback(
     (feature: Feature, layer: L.Layer) => {
       if (!feature.properties) return;
@@ -114,13 +143,51 @@ export default function RecapComparisonMap({
         el.appendChild(document.createElement('br'));
         const s = document.createElement('span');
         s.style.color = MAP_THEME.countries.markers.red.color;
-        s.textContent = `${matchedGuess.count} recorded misguesses`;
+        s.textContent = `${matchedGuess.count} recorded misguess${matchedGuess.count === 1 ? '' : 'es'}`;
         el.appendChild(s);
+        if (onSelectGuessRef.current) {
+          const hint = document.createElement('div');
+          hint.style.fontSize = '10px';
+          hint.style.opacity = '0.75';
+          hint.textContent = 'Click to compare';
+          el.appendChild(hint);
+        }
         layer.bindTooltip(el, { sticky: true });
+
+        layer.on('click', () => {
+          onSelectGuessRef.current?.(matchedGuess.guess);
+        });
+        layer.on('mouseover', () => {
+          const elPath = (layer as L.Path).getElement?.();
+          if (elPath && onSelectGuessRef.current) {
+            (elPath as HTMLElement).style.cursor = 'pointer';
+          }
+        });
       }
     },
     [targetName, wrongGuesses],
   );
+
+  // Re-apply styles and layer z-order when selectedGuess changes without remounting GeoJSON
+  useEffect(() => {
+    const group = geoJsonLayerRef.current;
+    if (!group) return;
+    group.setStyle(getStyle);
+    const targetLayers: L.Path[] = [];
+    const selectedLayers: L.Path[] = [];
+    group.eachLayer((layer) => {
+      const feat = (layer as L.Layer & { feature?: Feature }).feature;
+      const pathLayer = layer as L.Path;
+      if (!feat || typeof pathLayer.bringToFront !== 'function') return;
+      if (selectedGuess && featureMatchesName(feat, selectedGuess)) {
+        selectedLayers.push(pathLayer);
+      } else if (featureMatchesName(feat, targetName)) {
+        targetLayers.push(pathLayer);
+      }
+    });
+    selectedLayers.forEach((l) => l.bringToFront());
+    targetLayers.forEach((l) => l.bringToFront());
+  }, [getStyle, geoJsonData, targetName, selectedGuess]);
 
   // Auto-fit bounds to highlighted target and wrong guesses
   useEffect(() => {
@@ -138,13 +205,15 @@ export default function RecapComparisonMap({
         }
       });
       if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [32, 32], maxZoom: 5 });
+        map.fitBounds(bounds, {
+          padding: [36, 36],
+          maxZoom: wrongGuesses.length > 0 ? 5 : 4,
+        });
       }
     } catch {
       // ignore
     }
   }, [map, geoJsonData, targetName, wrongGuesses]);
-
 
   if (capture) {
     const guessList = wrongGuesses.length > 0
@@ -172,8 +241,10 @@ export default function RecapComparisonMap({
 
   return (
     <div className={`space-y-2 ${className}`}>
-      <div className="relative h-64 sm:h-80 md:h-96 w-full rounded-lg border border-[var(--map-frame-border)] bg-[var(--map-ocean)] overflow-hidden" style={MAP_THEME_CSS_VARIABLES as CSSProperties}>
-
+      <div
+        className="relative h-72 sm:h-80 md:h-96 w-full rounded-sm border border-[var(--map-frame-border)] bg-[var(--map-ocean)] overflow-hidden"
+        style={MAP_THEME_CSS_VARIABLES as CSSProperties}
+      >
         {(!geoJsonData || mapError) && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--map-ocean)]">
             <MapLoading className="h-full" error={Boolean(mapError)} onRetry={retry} />
@@ -207,6 +278,7 @@ export default function RecapComparisonMap({
 
             {geoJsonData && (
               <GeoJSON
+                key={`recap-geojson-${targetName}`}
                 data={geoJsonData}
                 style={getStyle}
                 onEachFeature={onEachFeature}
@@ -225,10 +297,14 @@ export default function RecapComparisonMap({
             <span className="inline-block h-3 w-3 rounded-sm border border-emerald-700 bg-emerald-600/80" />
             <span>Target ({targetName})</span>
           </span>
-          <span className="flex items-center gap-1.5 font-medium text-app-text">
-            <span className="inline-block h-3 w-3 rounded-sm border border-rose-700 bg-rose-600/80" />
-            <span>Common misguesses</span>
-          </span>
+          {wrongGuesses.length > 0 ? (
+            <span className="flex items-center gap-1.5 font-medium text-app-text">
+              <span className="inline-block h-3 w-3 rounded-sm border border-rose-700 bg-rose-600/80" />
+              <span>Common misguesses</span>
+            </span>
+          ) : (
+            <span className="italic text-app-text-muted">No recorded misguesses for this puzzle</span>
+          )}
           <span className="flex items-center gap-1.5 text-app-text-muted">
             <span className="inline-block h-3 w-3 rounded-sm border border-app-border/50 bg-[#e1d7bf]" />
             <span>Other mapped areas</span>
