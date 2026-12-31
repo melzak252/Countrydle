@@ -71,6 +71,7 @@ test('desktop Explore more link opens the Explore view', async () => {
     const nav = container.querySelector('nav[aria-label="Main navigation"]')!;
     nav.querySelector('summary[aria-label="Choose a game"]')!.closest('details')!.setAttribute('open', '');
     expect(nav.querySelector('a[href="/atlas-link"]')).not.toBeNull();
+    expect(nav.querySelector('a[href="/us-states"]')).toBeNull();
     const exploreMore = findExploreMoreLink(nav);
 
     await act(async () => {
@@ -95,6 +96,7 @@ test('mobile Explore more link opens the Explore view', async () => {
     const nav = dom.document.querySelector('nav[aria-label="Mobile navigation"]')!;
     nav.querySelector('summary[aria-label="Choose a game"]')!.closest('details')!.setAttribute('open', '');
     expect(nav.querySelector('a[href="/atlas-link"]')).not.toBeNull();
+    expect(nav.querySelector('a[href="/us-states"]')).toBeNull();
     const exploreMore = findExploreMoreLink(nav);
 
     await act(async () => {
