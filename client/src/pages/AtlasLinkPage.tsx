@@ -6,11 +6,13 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Eraser,
   HelpCircle,
   Loader2,
   Lock,
   MousePointerClick,
   Palette,
+  Pencil,
   RefreshCw,
   RotateCcw,
   Search,
@@ -21,7 +23,7 @@ import {
 import AtlasLinkWalkthroughDemo from '../components/AtlasLinkWalkthroughDemo';
 import { ControlledMapBox } from '../components/MapBox';
 import { useDailyDate } from '../hooks/useDailyClock';
-import { normalizeAutoKey } from '../lib/mapMarkings';
+import { normalizeAutoKey, toggleMapMarking } from '../lib/mapMarkings';
 import { isPrerenderCapture } from '../lib/pageMetadata';
 import { atlasLinkService } from '../services/api';
 import type { MapMarkerColor } from '../stores/gameStore';
@@ -47,6 +49,7 @@ interface StoredDailyState {
   categories: AtlasLinkCategorySlot[];
   flagClueUsed: boolean;
   candidateCountries?: string[];
+  manualMarkings?: Record<string, MapMarkerColor>;
   isGameOver: boolean;
   won: boolean;
   points: number;
@@ -89,6 +92,18 @@ const HIGHLIGHT_STORAGE_KEY = 'atlas_link_highlight_matches';
 const DIFFICULTY_STORAGE_KEY = 'atlas_link_difficulty';
 const GUIDE_SEEN_KEY = 'atlas_link_guide_seen';
 
+const HARD_NOTE_COLORS: ReadonlyArray<{
+  color: MapMarkerColor;
+  label: string;
+  swatch: string;
+  ring: string;
+}> = [
+  { color: 'blue', label: 'Blue (possible)', swatch: '#7793a1', ring: 'ring-[#7793a1]' },
+  { color: 'red', label: 'Red (ruled out)', swatch: '#c77b63', ring: 'ring-[#c77b63]' },
+  { color: 'green', label: 'Green (strong pick)', swatch: '#92ad78', ring: 'ring-[#92ad78]' },
+  { color: 'orange', label: 'Orange (maybe)', swatch: '#d96b43', ring: 'ring-[#d96b43]' },
+];
+
 const DIFFICULTY_OPTIONS: ReadonlyArray<{
   id: AtlasLinkDifficulty;
   label: string;
@@ -114,7 +129,7 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
     id: 'hard',
     label: 'Hard',
     shortLabel: 'H',
-    title: 'Hard: progressive clues (no filler) + no blue map highlights',
+    title: 'Hard: progressive clues (no filler) + no auto-highlights (use Mark mode for manual notes)',
     activeClass: 'bg-[#a84436]/15 text-[#8c3226] dark:bg-[#ea8a7c]/20 dark:text-[#f2a69b]',
   },
 ];
@@ -211,6 +226,9 @@ export default function AtlasLinkPage() {
   const [categories, setCategories] = useState<AtlasLinkCategorySlot[]>(DEFAULT_CATEGORIES);
   const [flagClueUsed, setFlagClueUsed] = useState(false);
   const [candidateCountries, setCandidateCountries] = useState<string[]>([]);
+  const [manualMarkings, setManualMarkings] = useState<Record<string, MapMarkerColor>>({});
+  const [isMarkMode, setIsMarkMode] = useState(false);
+  const [activeNoteColor, setActiveNoteColor] = useState<MapMarkerColor>('blue');
   const [showMatchingHighlight, setShowMatchingHighlight] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(HIGHLIGHT_STORAGE_KEY) !== 'false';
@@ -276,6 +294,7 @@ export default function AtlasLinkPage() {
       setIsHistoryOpen(false);
       setIsResultDismissed(false);
       setPinnedClueKey(null);
+      setIsMarkMode(false);
       try {
         window.localStorage.setItem(DIFFICULTY_STORAGE_KEY, nextDifficulty);
       } catch {
@@ -306,6 +325,9 @@ export default function AtlasLinkPage() {
                   ? saved.candidateCountries
                   : [],
             );
+            setManualMarkings(
+              resolvedDiff === 'hard' && saved.manualMarkings ? saved.manualMarkings : {},
+            );
             setIsGameOver(Boolean(saved.isGameOver));
             setWon(Boolean(saved.won));
             setPoints(saved.points || 0);
@@ -319,6 +341,7 @@ export default function AtlasLinkPage() {
         setCategories(session.categories);
         setFlagClueUsed(false);
         setCandidateCountries([]);
+        setManualMarkings({});
         setIsGameOver(false);
         setWon(false);
         setPoints(0);
@@ -373,6 +396,7 @@ export default function AtlasLinkPage() {
           categories,
           flagClueUsed,
           candidateCountries,
+          manualMarkings,
           isGameOver,
           won,
           points,
@@ -389,6 +413,7 @@ export default function AtlasLinkPage() {
       difficulty,
       flagClueUsed,
       isGameOver,
+      manualMarkings,
       maxClicks,
       mode,
       points,
@@ -447,13 +472,19 @@ export default function AtlasLinkPage() {
         if (response.is_game_over) {
           setIsResultDismissed(false);
           setIsHistoryOpen(false);
+          setIsMarkMode(false);
         }
+
+        const nextManualMarkings = { ...manualMarkings };
+        delete nextManualMarkings[cleaned.toUpperCase()];
+        setManualMarkings(nextManualMarkings);
 
         persistDaily({
           records: nextRecords,
           categories: response.categories,
           flagClueUsed: response.flag_clue_used,
           candidateCountries: nextCandidates,
+          manualMarkings: nextManualMarkings,
           isGameOver: response.is_game_over,
           won: response.won,
           points: response.points,
@@ -474,7 +505,7 @@ export default function AtlasLinkPage() {
         setSubmitting(false);
       }
     },
-    [guessedNormalized, isGameOver, loading, maxClicks, persistDaily, records, submitting, token],
+    [guessedNormalized, isGameOver, loading, manualMarkings, maxClicks, persistDaily, records, submitting, token],
   );
 
   const handleGiveUp = useCallback(async () => {
@@ -500,6 +531,7 @@ export default function AtlasLinkPage() {
       setTargetCountry(response.target_country);
       setIsResultDismissed(false);
       setIsHistoryOpen(false);
+      setIsMarkMode(false);
 
       persistDaily({
         categories: response.categories,
@@ -555,9 +587,29 @@ export default function AtlasLinkPage() {
     }
   };
 
-  // Color clicked countries on the map by clue heat
+  const isHard = difficulty === 'hard';
+
+  const handleManualMapMark = useCallback(
+    (upperName: string, isSecondary = false) => {
+      if (!isHard || isGameOver || (!isMarkMode && !isSecondary)) return;
+      if (guessedNormalized.has(normalizeLookup(upperName))) return;
+      setManualMarkings((prev) => {
+        const next = toggleMapMarking(prev, upperName, activeNoteColor);
+        persistDaily({ manualMarkings: next });
+        return next;
+      });
+    },
+    [activeNoteColor, guessedNormalized, isGameOver, isHard, isMarkMode, persistDaily],
+  );
+
+  const clearManualMarkings = useCallback(() => {
+    setManualMarkings({});
+    persistDaily({ manualMarkings: {} });
+  }, [persistDaily]);
+
+  // Color clicked countries on the map by clue heat (overlaying manual Hard-mode notes)
   const entityMarkings = useMemo(() => {
-    const markings: Record<string, MapMarkerColor> = {};
+    const markings: Record<string, MapMarkerColor> = isHard ? { ...manualMarkings } : {};
     for (const rec of records) {
       const upper = rec.country_name.toUpperCase();
       markings[upper] = heatToMarkerColor(rec.heat);
@@ -576,7 +628,7 @@ export default function AtlasLinkPage() {
       }
     }
     return markings;
-  }, [records]);
+  }, [isHard, manualMarkings, records]);
 
   const clueMatchesByKey = useMemo(() => {
     const map = new Map<string, { countries: string[]; clickNumber: number }>();
@@ -592,8 +644,6 @@ export default function AtlasLinkPage() {
     }
     return map;
   }, [records]);
-
-  const isHard = difficulty === 'hard';
 
   const latestNonDryMatches = useMemo(() => {
     for (let i = records.length - 1; i >= 0; i -= 1) {
@@ -632,13 +682,23 @@ export default function AtlasLinkPage() {
       autoEntityMarkings,
       showAutoMarkings: !isHard && showMatchingHighlight && !isGameOver,
       onToggleAutoMarkings: isHard ? undefined : toggleMatchingHighlight,
-      activeMarkerColor: 'blue' as MapMarkerColor,
-      setActiveMarkerColor: () => {},
-      handleEntityMapClick: () => {},
-      clearMapMarkings: () => {},
+      activeMarkerColor: activeNoteColor,
+      setActiveMarkerColor: setActiveNoteColor,
+      handleEntityMapClick: handleManualMapMark,
+      clearMapMarkings: clearManualMarkings,
       isGameOver,
     }),
-    [autoEntityMarkings, entityMarkings, isGameOver, isHard, showMatchingHighlight, toggleMatchingHighlight],
+    [
+      activeNoteColor,
+      autoEntityMarkings,
+      clearManualMarkings,
+      entityMarkings,
+      handleManualMapMark,
+      isGameOver,
+      isHard,
+      showMatchingHighlight,
+      toggleMatchingHighlight,
+    ],
   );
 
   const eligibleMapCountries = useMemo(
@@ -689,6 +749,7 @@ export default function AtlasLinkPage() {
 
   const hasDiscovered = discoveredSlots.length > 0;
   const clicksUsed = records.length;
+  const manualCount = Object.keys(manualMarkings).length;
   const showResultModal = isGameOver && Boolean(targetCountry) && !isResultDismissed;
 
   useEffect(() => {
@@ -710,7 +771,7 @@ export default function AtlasLinkPage() {
           eligibleCountries={eligibleMapCountries}
           correctCountryName={isGameOver ? targetCountry?.name : undefined}
           interaction={mapInteraction}
-          onCountryClick={(name) => void handleGuess(name)}
+          onCountryClick={isHard && isMarkMode ? undefined : (name) => void handleGuess(name)}
           hideMarkerControls
           className="h-full w-full rounded-none border-0 shadow-none"
         />
@@ -822,6 +883,34 @@ export default function AtlasLinkPage() {
               {showMatchingHighlight && activeBlueCountries.length > 0 && (
                 <span className="font-mono text-[10px] font-semibold">
                   {activeBlueCountries.length}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Sudoku-style manual map coloring toggle (Hard mode) */}
+          {!isGameOver && isHard && (
+            <button
+              type="button"
+              onClick={() => setIsMarkMode((prev) => !prev)}
+              aria-pressed={isMarkMode}
+              aria-label={isMarkMode ? 'Exit map notes mode' : 'Mark countries on map'}
+              title={
+                isMarkMode
+                  ? 'Exit manual note mode (left-click submits guesses again)'
+                  : 'Paint countries with pencil notes (right-click anytime in Hard mode)'
+              }
+              className={`flex items-center gap-1.5 px-2.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                isMarkMode
+                  ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0] hover:bg-[#2a5942]/25'
+                  : 'text-app-text-muted hover:bg-app-surface-muted hover:text-app-text'
+              }`}
+            >
+              <Pencil size={12} aria-hidden="true" />
+              <span className="hidden sm:inline">Mark</span>
+              {manualCount > 0 && (
+                <span className="font-mono text-[10px] font-semibold">
+                  {manualCount}
                 </span>
               )}
             </button>
@@ -959,7 +1048,7 @@ export default function AtlasLinkPage() {
                     <p className="text-xs leading-relaxed text-app-text-secondary">
                       <strong className="text-[#1f4d36] dark:text-[#8be0b0]">Easy</strong>: sharpest clues &amp; combined intersection.{' '}
                       <strong className="text-[#7a5320] dark:text-[#f2c88a]">Mid</strong>: no filler, single-clue blue.{' '}
-                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: no filler, no blue highlights.
+                      <strong className="text-[#8c3226] dark:text-[#f2a69b]">Hard</strong>: no auto-highlights; use <strong>Mark</strong> mode (or right-click) to paint your own notes.
                     </p>
                   </div>
                   <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1189,6 +1278,64 @@ export default function AtlasLinkPage() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {/* Hard-mode Sudoku-style manual map coloring palette */}
+          {isHard && !isGameOver && isMarkMode && (
+            <div
+              role="toolbar"
+              aria-label="Map note colors"
+              className="flex items-center justify-between gap-2 border-b border-app-border/15 px-3 py-1.5 text-xs"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium text-app-text-muted">Mark:</span>
+                <div className="flex items-center gap-1.5">
+                  {HARD_NOTE_COLORS.map((opt) => {
+                    const isSelected = activeNoteColor === opt.color;
+                    return (
+                      <button
+                        key={opt.color}
+                        type="button"
+                        aria-pressed={isSelected}
+                        aria-label={opt.label}
+                        title={opt.label}
+                        onClick={() => setActiveNoteColor(opt.color)}
+                        className={`flex h-6 w-6 items-center justify-center rounded-sm border transition-all cursor-pointer ${
+                          isSelected
+                            ? `border-app-text bg-app-surface-muted ring-1 ${opt.ring}`
+                            : 'border-app-border/25 hover:border-app-border/50'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 rounded-full"
+                          style={{ backgroundColor: opt.swatch }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={clearManualMarkings}
+                  disabled={manualCount === 0}
+                  aria-label="Clear map notes"
+                  className="flex items-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium text-app-text-secondary transition-colors hover:bg-app-surface-muted hover:text-app-text disabled:opacity-40 cursor-pointer"
+                >
+                  <Eraser size={12} aria-hidden="true" />
+                  <span>Clear</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsMarkMode(false)}
+                  className="rounded-sm bg-[#2a5942]/15 px-2 py-1 text-[11px] font-semibold text-[#1f4d36] transition-colors hover:bg-[#2a5942]/25 dark:bg-[#6ebd92]/20 dark:text-[#8be0b0] cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
           )}
 
           {/* Latest Clue Line (only after at least 1 click) */}

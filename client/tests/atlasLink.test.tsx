@@ -31,6 +31,7 @@ let lastMapInteraction: {
   entityMarkings?: Record<string, string>;
   autoEntityMarkings?: Record<string, string>;
   showAutoMarkings?: boolean;
+  handleEntityMapClick?: (name: string, isSecondary?: boolean) => void;
 } | null = null;
 
 mock.module('../src/components/MapBox', () => ({
@@ -43,16 +44,37 @@ mock.module('../src/components/MapBox', () => ({
       entityMarkings?: Record<string, string>;
       autoEntityMarkings?: Record<string, string>;
       showAutoMarkings?: boolean;
+      handleEntityMapClick?: (name: string, isSecondary?: boolean) => void;
     };
   }) => {
     lastMapInteraction = interaction ?? null;
     return (
       <div data-testid="mock-map">
-        <button type="button" onClick={() => onCountryClick?.('France')}>
+        <button
+          type="button"
+          onClick={() => {
+            interaction?.handleEntityMapClick?.('FRANCE', false);
+            onCountryClick?.('France');
+          }}
+        >
           Click France
         </button>
-        <button type="button" onClick={() => onCountryClick?.('Spain')}>
+        <button
+          type="button"
+          onClick={() => {
+            interaction?.handleEntityMapClick?.('SPAIN', false);
+            onCountryClick?.('Spain');
+          }}
+        >
           Click Spain
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            interaction?.handleEntityMapClick?.('SPAIN', true);
+          }}
+        >
+          Right-click Spain
         </button>
       </div>
     );
@@ -277,7 +299,7 @@ describe('AtlasLinkPage', () => {
       expect(container.textContent).toContain('Share');
       expect(container.textContent).toContain('Play Endless');
 
-      // Switch to Hard difficulty: orange highlight toggle disappears and showAutoMarkings is false
+      // Switch to Hard difficulty: blue highlight toggle disappears, showAutoMarkings is false, and Mark mode works
       const hardBtn = Array.from(
         container.querySelectorAll('[role="group"][aria-label="Difficulty"] button'),
       ).find((b) => b.textContent?.includes('Hard')) as HTMLButtonElement;
@@ -291,6 +313,96 @@ describe('AtlasLinkPage', () => {
         container.querySelector('button[aria-label*="matching countries"]'),
       ).toBeNull();
       expect(lastMapInteraction?.showAutoMarkings).toBe(false);
+
+      // Enter Mark mode and verify 4 pencil color buttons
+      lastGuessPayload = null;
+      const markToggleBtn = container.querySelector(
+        'button[aria-label="Mark countries on map"]',
+      ) as HTMLButtonElement;
+      expect(markToggleBtn).toBeTruthy();
+      await act(async () => {
+        markToggleBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      const colorToolbar = container.querySelector('[role="toolbar"][aria-label="Map note colors"]');
+      expect(colorToolbar).toBeTruthy();
+      expect(colorToolbar?.querySelectorAll('button[aria-pressed]').length).toBe(4);
+
+      // Left-click France in Mark mode paints blue without submitting a guess
+      const clickFranceHard = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Click France',
+      )!;
+      await act(async () => {
+        clickFranceHard.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.entityMarkings?.FRANCE).toBe('blue');
+      expect(lastGuessPayload).toBeNull();
+
+      // Switch to Red (ruled out) and paint Spain
+      const redBtn = container.querySelector(
+        'button[aria-label="Red (ruled out)"]',
+      ) as HTMLButtonElement;
+      expect(redBtn).toBeTruthy();
+      await act(async () => {
+        redBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      const clickSpainHard = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Click Spain',
+      )!;
+      await act(async () => {
+        clickSpainHard.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.entityMarkings?.SPAIN).toBe('red');
+      expect(lastGuessPayload).toBeNull();
+
+      // Clear map notes empties markings
+      const clearBtn = container.querySelector(
+        'button[aria-label="Clear map notes"]',
+      ) as HTMLButtonElement;
+      expect(clearBtn).toBeTruthy();
+      await act(async () => {
+        clearBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.entityMarkings?.FRANCE).toBeUndefined();
+      expect(lastMapInteraction?.entityMarkings?.SPAIN).toBeUndefined();
+
+      // Exit Mark mode: right-click still toggles a pencil mark without guessing, left-click guesses
+      const doneBtn = Array.from(colorToolbar!.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Done',
+      ) as HTMLButtonElement;
+      await act(async () => {
+        doneBtn.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(container.querySelector('[role="toolbar"][aria-label="Map note colors"]')).toBeNull();
+
+      const rightClickSpain = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Right-click Spain',
+      )!;
+      await act(async () => {
+        rightClickSpain.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.entityMarkings?.SPAIN).toBe('red');
+      expect(lastGuessPayload).toBeNull();
+
+      // Toggle off via right-click
+      await act(async () => {
+        rightClickSpain.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect(lastMapInteraction?.entityMarkings?.SPAIN).toBeUndefined();
+
+      // Left-click now submits a guess
+      await act(async () => {
+        clickFranceHard.click();
+        await new Promise<void>((r) => setTimeout(r, 10));
+      });
+      expect((lastGuessPayload as { guess: string } | null)?.guess).toBe('France');
     } finally {
       await cleanup();
     }
