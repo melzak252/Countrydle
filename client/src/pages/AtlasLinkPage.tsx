@@ -119,7 +119,7 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
     activeClass: 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]',
   },
   {
-    id: 'medium',
+    id: 'normal',
     label: 'Normal',
     shortLabel: 'N',
     title: 'Normal: progressive clues (no filler) + combined blue intersection',
@@ -137,11 +137,11 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
 function readStoredDifficulty(): AtlasLinkDifficulty {
   try {
     const raw = window.localStorage.getItem(DIFFICULTY_STORAGE_KEY);
-    if (raw === 'easy' || raw === 'medium' || raw === 'hard') return raw;
+    if (raw === 'easy' || raw === 'normal' || raw === 'hard') return raw;
   } catch {
     // Ignore storage errors
   }
-  return 'medium';
+  return 'normal';
 }
 
 function difficultyDisplayLabel(difficulty: AtlasLinkDifficulty): string {

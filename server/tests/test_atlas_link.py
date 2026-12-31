@@ -389,8 +389,8 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     spain = index.resolve_country_id("Spain")
     assert france is not None and spain is not None
 
-    # Click 1 on Medium holds back direct land border and returns a broader Tier 1 clue
-    clue_med_1, *_ = _pick_clue_for_click(
+    # Click 1 on Normal holds back direct land border and returns a broader Tier 1 clue
+    clue_norm_1, *_ = _pick_clue_for_click(
         index,
         guess_id=france,
         target_id=spain,
@@ -400,16 +400,16 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
         flag_used=False,
         click_number=1,
         seed="det-seed-1",
-        difficulty="medium",
+        difficulty="normal",
     )
-    assert clue_med_1.tier != "border"
-    assert clue_med_1.tier_rank in (1, 2)
-    assert "Hemisphere" not in clue_med_1.label
-    assert clue_med_1.label != "Government: Republic"
-    assert clue_med_1.label != "Drives on the right"
+    assert clue_norm_1.tier != "border"
+    assert clue_norm_1.tier_rank in (1, 2)
+    assert "Hemisphere" not in clue_norm_1.label
+    assert clue_norm_1.label != "Government: Republic"
+    assert clue_norm_1.label != "Drives on the right"
 
     # Deterministic replay: same seed + click_number yields identical clue
-    clue_med_1_repeat, *_ = _pick_clue_for_click(
+    clue_norm_1_repeat, *_ = _pick_clue_for_click(
         index,
         guess_id=france,
         target_id=spain,
@@ -419,25 +419,25 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
         flag_used=False,
         click_number=1,
         seed="det-seed-1",
-        difficulty="medium",
+        difficulty="normal",
     )
-    assert clue_med_1_repeat == clue_med_1
+    assert clue_norm_1_repeat == clue_norm_1
 
-    # Easy and Normal (medium) both return combined candidate_countries; Hard omits both.
+    # Easy and Normal both return combined candidate_countries; Hard omits both.
     _rec_easy, *_ , cand_easy = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="easy"
     )
-    rec_med, *_ , cand_med = evaluate_turn(
-        index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="medium"
+    rec_norm, *_ , cand_norm = evaluate_turn(
+        index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="normal"
     )
     rec_hard, *_ , cand_hard = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="hard"
     )
     assert cand_easy
-    assert rec_med.clue is not None and rec_hard.clue is not None
-    assert rec_hard.clue.label == rec_med.clue.label
-    assert rec_med.clue.matching_countries
-    assert cand_med
+    assert rec_norm.clue is not None and rec_hard.clue is not None
+    assert rec_hard.clue.label == rec_norm.clue.label
+    assert rec_norm.clue.matching_countries
+    assert cand_norm
     assert rec_hard.clue.matching_countries == []
     assert cand_hard == []
 

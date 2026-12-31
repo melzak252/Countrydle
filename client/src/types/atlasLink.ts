@@ -16,7 +16,7 @@ export type AtlasLinkHeat = 'win' | 'border' | 'rare' | 'medium' | 'broad' | 'dr
 
 export type AtlasLinkMode = 'daily' | 'endless';
 
-export type AtlasLinkDifficulty = 'easy' | 'medium' | 'hard';
+export type AtlasLinkDifficulty = 'easy' | 'normal' | 'hard';
 
 export interface AtlasLinkClue {
   tier: AtlasLinkTier;

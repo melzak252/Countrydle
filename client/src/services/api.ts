@@ -1250,7 +1250,7 @@ export const worldChallengeService = {
 export const atlasLinkService = {
   getSession: async (
     mode: import('../types').AtlasLinkMode = 'daily',
-    difficulty: import('../types').AtlasLinkDifficulty = 'medium',
+    difficulty: import('../types').AtlasLinkDifficulty = 'normal',
     seed?: string,
   ): Promise<import('../types').AtlasLinkSessionResponse> => {
     const params: Record<string, string> = { mode, difficulty };

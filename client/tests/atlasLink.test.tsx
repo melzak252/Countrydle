@@ -88,7 +88,7 @@ mock.module('../src/services/api', () => ({
     getServerTime: async () => new Date('2026-12-29T12:00:00Z').toISOString(),
   },
   atlasLinkService: {
-    getSession: async (mode = 'daily', difficulty = 'medium') => ({
+    getSession: async (mode = 'daily', difficulty = 'normal') => ({
       ...mockSession,
       mode,
       difficulty,

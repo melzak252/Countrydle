@@ -572,7 +572,7 @@ class AtlasLinkTokenPayload:
     mode: Literal["daily", "endless"]
     target_id: int
     max_clicks: int
-    difficulty: AtlasLinkDifficulty = "medium"
+    difficulty: AtlasLinkDifficulty = "normal"
 
 
 @dataclass
@@ -1135,10 +1135,10 @@ def _pick_clue_for_click(
     *,
     click_number: int = 1,
     seed: str = "",
-    difficulty: AtlasLinkDifficulty = "medium",
+    difficulty: AtlasLinkDifficulty = "normal",
 ) -> tuple[AtlasLinkClue, AtlasLinkHeat, str, set[int], set[int], Optional[str], bool]:
     guess = index.countries[guess_id]
-    progressive = difficulty in ("medium", "hard")
+    progressive = difficulty in ("normal", "hard")
     hide_matches = difficulty == "hard"
 
     # Optional direct land border candidate
@@ -1402,7 +1402,7 @@ def generate_atlas_link_token(
     mode: Literal["daily", "endless"],
     target_id: int,
     max_clicks: int = MAX_CLICKS,
-    difficulty: AtlasLinkDifficulty = "medium",
+    difficulty: AtlasLinkDifficulty = "normal",
 ) -> str:
     raw = json.dumps(
         {"s": seed, "m": mode, "t": target_id, "x": max_clicks, "d": difficulty},
@@ -1429,8 +1429,8 @@ def verify_atlas_link_token(token: str) -> Optional[AtlasLinkTokenPayload]:
         mode = data["m"]
         if mode not in ("daily", "endless"):
             return None
-        difficulty = data.get("d", "medium")
-        if difficulty not in ("easy", "medium", "hard"):
+        difficulty = data.get("d", "normal")
+        if difficulty not in ("easy", "normal", "hard"):
             return None
         return AtlasLinkTokenPayload(
             seed=str(data["s"]),
@@ -1450,7 +1450,7 @@ def replay_state(
     max_clicks: int = MAX_CLICKS,
     *,
     seed: str = "",
-    difficulty: AtlasLinkDifficulty = "medium",
+    difficulty: AtlasLinkDifficulty = "normal",
 ) -> tuple[
     set[int],
     set[int],
@@ -1511,7 +1511,7 @@ def evaluate_turn(
     max_clicks: int = MAX_CLICKS,
     *,
     seed: str = "",
-    difficulty: AtlasLinkDifficulty = "medium",
+    difficulty: AtlasLinkDifficulty = "normal",
 ) -> tuple[
     AtlasLinkGuessRecord,
     list[AtlasLinkCategorySlot],

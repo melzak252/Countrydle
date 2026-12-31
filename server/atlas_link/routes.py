@@ -84,7 +84,7 @@ async def _record_daily_completion(
 @router.get("/session", response_model=AtlasLinkSessionResponse)
 async def get_session(
     mode: Literal["daily", "endless"] = Query("daily"),
-    difficulty: AtlasLinkDifficulty = Query("medium"),
+    difficulty: AtlasLinkDifficulty = Query("normal"),
     seed: Optional[str] = Query(None, max_length=64),
 ):
     """Initialize a daily or endless Atlas Link session without leaking the target."""
