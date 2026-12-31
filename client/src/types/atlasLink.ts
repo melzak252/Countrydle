@@ -70,6 +70,8 @@ export interface AtlasLinkGuessRecord {
   correct: boolean;
   clue: AtlasLinkClue | null;
   heat: AtlasLinkHeat;
+  candidates_before?: number | null;
+  candidates_after?: number | null;
 }
 
 export interface AtlasLinkGuessResponse {

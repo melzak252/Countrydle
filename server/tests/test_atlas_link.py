@@ -514,8 +514,12 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     assert rec_hard.clue.label == rec_norm.clue.label
     assert rec_norm.clue.matching_countries
     assert cand_norm
+    assert rec_norm.candidates_before == len(index.eligible_ids)
+    assert rec_norm.candidates_after == len(cand_norm)
     assert rec_hard.clue.matching_countries == []
     assert cand_hard == []
+    assert rec_hard.candidates_before is None
+    assert rec_hard.candidates_after is None
 
 
 def test_tokens_deterministic_target_and_tamper_rejection():
@@ -562,6 +566,8 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert "Japan" in rec1.clue.matching_countries
     assert "Japan" in cand1
     assert "Brazil" not in cand1
+    assert rec1.candidates_before == len(index.eligible_ids)
+    assert rec1.candidates_after == len(cand1)
     assert over1 is False
     assert won1 is False
     assert pts1 == 0
@@ -573,11 +579,13 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
 
     # Correct guess on click 2 awards 1100 - 2*100 = 900 pts
     rec2, _cats2, over2, won2, pts2, _, cand2 = evaluate_turn(
-        index, target, ["Brazil"], "Japan", max_clicks=MAX_CLICKS
+        index, target, ["Brazil"], "Japan", max_clicks=MAX_CLICKS, difficulty="easy"
     )
     assert rec2.click_number == 2
     assert rec2.correct is True
     assert rec2.heat == "win"
+    assert rec2.candidates_before == len(cand1)
+    assert rec2.candidates_after == 1
     assert over2 is True
     assert won2 is True
     assert pts2 == 900

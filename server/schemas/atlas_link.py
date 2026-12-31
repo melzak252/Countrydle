@@ -82,6 +82,8 @@ class AtlasLinkGuessRecord(BaseModel):
     correct: bool
     clue: Optional[AtlasLinkClue] = None
     heat: AtlasLinkHeat
+    candidates_before: Optional[int] = None
+    candidates_after: Optional[int] = None
 
 
 class AtlasLinkGuessResponse(BaseModel):

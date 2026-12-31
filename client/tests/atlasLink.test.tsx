@@ -111,6 +111,8 @@ mock.module('../src/services/api', () => ({
             iso2: 'fr',
             correct: false,
             heat: 'border',
+            candidates_before: 196,
+            candidates_after: 2,
             clue: {
               tier: 'border',
               tier_rank: 1,
@@ -147,6 +149,8 @@ mock.module('../src/services/api', () => ({
           iso2: 'es',
           correct: true,
           heat: 'win',
+          candidates_before: 2,
+          candidates_after: 1,
           clue: null,
         },
         categories: mockSession.categories.map((slot) =>
@@ -290,6 +294,7 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
       expect(container.textContent).toContain('History (1/8)');
+      expect(container.textContent).toContain('196→2');
 
       const clickSpain = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click Spain',

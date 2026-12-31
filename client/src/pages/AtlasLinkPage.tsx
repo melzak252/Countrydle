@@ -1347,10 +1347,31 @@ export default function AtlasLinkPage() {
                       <span className="font-semibold text-app-text">{rec.country_name}</span>
                       <span className="mx-1.5 text-app-text-muted">·</span>
                       <span>{rec.correct ? 'Target found!' : rec.clue?.label}</span>
+                      {!rec.correct && rec.clue?.shared_count != null && (
+                        <span className="ml-1 font-mono text-[10px] text-app-text-muted">
+                          ({rec.clue.shared_count})
+                        </span>
+                      )}
                     </div>
-                    {!rec.correct && rec.clue?.shared_count && (
-                      <span className="ml-auto mt-0.5 shrink-0 font-mono text-[10px] text-app-text-muted">
-                        {rec.clue.shared_count}
+                    {!isHard && rec.candidates_before != null && rec.candidates_after != null && (
+                      <span
+                        title={`Highlighted countries: ${rec.candidates_before} → ${rec.candidates_after}`}
+                        aria-label={`Highlighted countries changed from ${rec.candidates_before} to ${rec.candidates_after}`}
+                        className={`ml-auto mt-0.5 flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          rec.correct
+                            ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                            : 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            rec.correct
+                              ? 'bg-[#2a5942] dark:bg-[#6ebd92]'
+                              : 'bg-[#355c7d] dark:bg-[#86b6de]'
+                          }`}
+                        />
+                        {rec.candidates_before}→{rec.candidates_after}
                       </span>
                     )}
                   </li>
@@ -1472,11 +1493,34 @@ export default function AtlasLinkPage() {
                       ? `Found in ${latestRecord.click_number}/${maxClicks}!`
                       : latestRecord.clue?.label}
                   </span>
-                  {!latestRecord.correct && latestRecord.clue?.shared_count && (
+                  {!latestRecord.correct && latestRecord.clue?.shared_count != null && (
                     <span className="ml-1.5 hidden shrink-0 font-mono text-[10px] text-app-text-muted sm:inline">
                       ({latestRecord.clue.shared_count})
                     </span>
                   )}
+                  {!isHard &&
+                    latestRecord.candidates_before != null &&
+                    latestRecord.candidates_after != null && (
+                      <span
+                        title={`Highlighted countries: ${latestRecord.candidates_before} → ${latestRecord.candidates_after}`}
+                        aria-label={`Highlighted countries changed from ${latestRecord.candidates_before} to ${latestRecord.candidates_after}`}
+                        className={`ml-1.5 inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          latestRecord.correct
+                            ? 'bg-[#2a5942]/15 text-[#1f4d36] dark:bg-[#6ebd92]/20 dark:text-[#8be0b0]'
+                            : 'bg-[#355c7d]/15 text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            latestRecord.correct
+                              ? 'bg-[#2a5942] dark:bg-[#6ebd92]'
+                              : 'bg-[#355c7d] dark:bg-[#86b6de]'
+                          }`}
+                        />
+                        {latestRecord.candidates_before}→{latestRecord.candidates_after}
+                      </span>
+                    )}
                 </div>
               </div>
 

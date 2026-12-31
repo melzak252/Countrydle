@@ -1588,6 +1588,7 @@ def evaluate_turn(
 
     click_number = len(guessed_ids) + 1
     guess_entry = index.countries[guess_id]
+    before_count = len(rem_unguessed)
 
     if guess_id == target_id:
         points = max(100, 1100 - click_number * 100)
@@ -1598,6 +1599,8 @@ def evaluate_turn(
             correct=True,
             clue=None,
             heat="win",
+            candidates_before=before_count if difficulty != "hard" else None,
+            candidates_after=1 if difficulty != "hard" else None,
         )
         ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
         return record, ordered_slots, True, True, points, flag_used, []
@@ -1636,6 +1639,8 @@ def evaluate_turn(
         correct=False,
         clue=clue,
         heat=heat,
+        candidates_before=before_count if difficulty != "hard" else None,
+        candidates_after=len(new_rem) if difficulty != "hard" else None,
     )
     is_game_over = click_number >= max_clicks
     ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
