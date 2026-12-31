@@ -464,7 +464,7 @@ export default function AtlasLinkWalkthroughDemo({
               <div className="flex items-stretch">
                 <span className="flex items-center px-1.5 text-app-text-muted">Easy</span>
                 <span className="flex items-center border-l border-app-border/20 bg-[#9a6b2f]/15 px-1.5 font-semibold text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]">
-                  Med
+                  Mid
                 </span>
                 <span className="flex items-center border-l border-app-border/20 px-1.5 text-app-text-muted">Hard</span>
               </div>

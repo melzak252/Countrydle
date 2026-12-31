@@ -105,7 +105,7 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
   },
   {
     id: 'medium',
-    label: 'Med',
+    label: 'Mid',
     shortLabel: 'M',
     title: 'Medium: broader clues early, sharper each click + blue highlights',
     activeClass: 'bg-[#9a6b2f]/15 text-[#7a5320] dark:bg-[#e2b068]/20 dark:text-[#f2c88a]',
