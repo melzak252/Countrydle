@@ -37,7 +37,7 @@ _DATA_DIR = (
 )
 DEFAULT_DB_PATH = _DATA_DIR / "country_facts.sqlite"
 
-MAX_CLICKS = 10
+MAX_CLICKS = 8
 SECRET_KEY = os.getenv("SECRET_KEY", "fallback_countrydle_secret")
 
 CATEGORY_SLOTS: tuple[tuple[AtlasLinkCategory, str], ...] = (

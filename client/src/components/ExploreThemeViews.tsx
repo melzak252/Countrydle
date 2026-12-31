@@ -232,7 +232,7 @@ const WORLD_QUESTION_MODES: readonly QuestionModeItem[] = [
     path: '/atlas-link',
     name: 'Atlas Link',
     scope: 'Worldwide · 195 countries',
-    rules: '10 clicks · Shared links',
+    rules: '8 clicks · Shared links',
     description: 'Click countries on the map to uncover their sharpest shared link with the hidden target.',
     geography: 'worldwide',
   },

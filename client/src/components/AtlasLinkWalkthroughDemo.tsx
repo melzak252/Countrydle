@@ -377,7 +377,7 @@ export default function AtlasLinkWalkthroughDemo({
   }
 
   const latestDock = showSolved
-    ? { iso2: 'it', country: 'Italy', clue: 'Solved in 4/10 · +700 pts', count: null, won: true }
+    ? { iso2: 'it', country: 'Italy', clue: 'Solved in 4/8 · +700 pts', count: null, won: true }
     : clickedAustria
       ? { iso2: 'at', country: 'Austria', clue: 'Borders Austria!', count: 8, won: false }
       : clickedGreece
@@ -470,7 +470,7 @@ export default function AtlasLinkWalkthroughDemo({
               </div>
               <div className="flex items-center px-2 font-mono font-semibold">
                 {clicksUsed}
-                <span className="font-normal text-app-text-muted">/10</span>
+                <span className="font-normal text-app-text-muted">/8</span>
               </div>
               {!showSolved && (
                 <div className="flex items-center gap-1 bg-[#355c7d]/15 px-2 font-medium text-[#284966] dark:bg-[#355c7d]/30 dark:text-[#86b6de]">
@@ -555,7 +555,7 @@ export default function AtlasLinkWalkthroughDemo({
               <div className="flex h-7 items-center justify-between px-2.5">
                 <div className="flex items-center gap-1.5 text-[10px] font-semibold text-app-text">
                   <Trophy size={11} className="text-[#2a5942] dark:text-[#6ebd92]" aria-hidden="true" />
-                  <span>Solved in 4/10 · +700 pts</span>
+                  <span>Solved in 4/8 · +700 pts</span>
                 </div>
                 <span className="rounded-sm bg-[#2a5942] px-2 py-0.5 text-[8.5px] font-semibold text-white">
                   View Result

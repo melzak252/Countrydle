@@ -90,7 +90,7 @@ const utilityPages: Record<string, [string, string]> = {
   '/archive': ['Puzzle Archive', 'Browse past Countrydle puzzle answers.'],
   '/game': ['Play Today’s Country', 'Play today’s world-country deduction puzzle.'],
   '/world-challenge': ['World Challenge: Countrydle With Random Rules', 'Deduce a mystery world country under daily or random rule bans like No Continents, No Hemispheres, No Neighbors, and Chaos Roulette.'],
-  '/atlas-link': ['Atlas Link: 10-Click Detective Map Game', 'Click countries on the interactive globe or map to uncover their sharpest new link to the hidden target country in 10 clicks.'],
+  '/atlas-link': ['Atlas Link: 8-Click Detective Map Game', 'Click countries on the interactive globe or map to uncover their sharpest new link to the hidden target country in 8 clicks.'],
   '/powiaty': ['Play Today’s Polish County', 'Play today’s Polish-county deduction puzzle.'],
   '/us-states': ['Play Today’s US State', 'Play today’s US-state deduction puzzle.'],
   '/countydle': ['Play Today’s English County', 'Play today’s English ceremonial county deduction puzzle.'],

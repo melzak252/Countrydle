@@ -205,7 +205,7 @@ export default function AtlasLinkPage() {
   const [token, setToken] = useState('');
   const [seed, setSeed] = useState('');
   const [sessionDate, setSessionDate] = useState(today);
-  const [maxClicks, setMaxClicks] = useState(10);
+  const [maxClicks, setMaxClicks] = useState(8);
   const [countries, setCountries] = useState<AtlasLinkCountryOption[]>([]);
   const [records, setRecords] = useState<AtlasLinkGuessRecord[]>([]);
   const [categories, setCategories] = useState<AtlasLinkCategorySlot[]>(DEFAULT_CATEGORIES);

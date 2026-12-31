@@ -345,7 +345,7 @@ def test_tokens_deterministic_target_and_tamper_rejection():
         seed="daily-2026-12-29-hard",
         mode="daily",
         target_id=t1,
-        max_clicks=10,
+        max_clicks=8,
         difficulty="hard",
     )
     parsed = verify_atlas_link_token(tok)
@@ -354,7 +354,7 @@ def test_tokens_deterministic_target_and_tamper_rejection():
     assert parsed.mode == "daily"
     assert parsed.difficulty == "hard"
     assert parsed.target_id == t1
-    assert parsed.max_clicks == 10
+    assert parsed.max_clicks == 8
 
     # Tampering signature must fail
     tampered = tok[:-2] + ("AA" if tok[-2:] != "AA" else "BB")
@@ -403,19 +403,19 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     with pytest.raises(ValueError, match="already won"):
         evaluate_turn(index, target, ["Brazil", "Japan"], "France", max_clicks=MAX_CLICKS)
 
-    # Loss on final click (10)
+    # Loss on final click (8)
     wrong_names = [
         index.countries[cid].name
         for cid in index.eligible_ids
         if cid != target
-    ][:10]
-    rec10, _cats10, over10, won10, pts10, _, _cand10 = evaluate_turn(
-        index, target, wrong_names[:9], wrong_names[9], max_clicks=MAX_CLICKS
+    ][:8]
+    rec8, _cats8, over8, won8, pts8, _, _cand8 = evaluate_turn(
+        index, target, wrong_names[:7], wrong_names[7], max_clicks=MAX_CLICKS
     )
-    assert rec10.click_number == 10
-    assert over10 is True
-    assert won10 is False
-    assert pts10 == 0
+    assert rec8.click_number == 8
+    assert over8 is True
+    assert won8 is False
+    assert pts8 == 0
 
     dossier = build_target_dossier(index, target)
     assert dossier.name == "Japan"
@@ -448,7 +448,7 @@ def test_atlas_link_api_routes(monkeypatch):
     sess = res.json()
     assert sess["mode"] == "daily"
     assert sess["difficulty"] == "hard"
-    assert sess["max_clicks"] == 10
+    assert sess["max_clicks"] == 8
     assert len(sess["categories"]) == 8
     assert len(sess["countries"]) >= 180
 

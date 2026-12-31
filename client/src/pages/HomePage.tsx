@@ -39,7 +39,7 @@ const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: str
     stripe: 'border-l-[#355c7d] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#355c7d]',
   },
   '/atlas-link': {
-    tag: '10 clicks',
+    tag: '8 clicks',
     summary: 'Click countries to uncover shared links to today’s target.',
     stripe: 'border-l-[#9a6b2f] md:border-l md:border-l-app-border md:border-t-[3px] md:border-t-[#9a6b2f]',
   },

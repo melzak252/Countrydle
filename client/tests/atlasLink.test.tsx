@@ -8,7 +8,7 @@ const mockSession: AtlasLinkSessionResponse = {
   seed: 'daily-2026-12-29',
   mode: 'daily',
   date: '2026-12-29',
-  max_clicks: 10,
+  max_clicks: 8,
   categories: [
     { id: 'region', title: 'Region', clues: [], rarity: null, locked: false },
     { id: 'language', title: 'Language', clues: [], rarity: null, locked: false },
@@ -212,7 +212,7 @@ describe('AtlasLinkPage', () => {
       });
 
       expect(container.querySelectorAll('[data-category-slot]').length).toBe(0);
-      expect(container.textContent).toContain('0/10');
+      expect(container.textContent).toContain('0/8');
       expect(container.querySelector('[role="group"][aria-label="Difficulty"]')).toBeTruthy();
 
       const clickFrance = Array.from(container.querySelectorAll('button')).find(
@@ -224,7 +224,7 @@ describe('AtlasLinkPage', () => {
       });
 
       expect((lastGuessPayload as { guess: string }).guess).toBe('France');
-      expect(container.textContent).toContain('1/10');
+      expect(container.textContent).toContain('1/8');
       expect(container.querySelectorAll('[data-category-slot]').length).toBe(1);
       expect(container.textContent).toContain('Borders France!');
       expect(container.textContent).toContain('New');
@@ -261,7 +261,7 @@ describe('AtlasLinkPage', () => {
         historyBtn.click();
         await new Promise<void>((r) => setTimeout(r, 10));
       });
-      expect(container.textContent).toContain('History (1/10)');
+      expect(container.textContent).toContain('History (1/8)');
 
       const clickSpain = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent === 'Click Spain',
@@ -271,7 +271,7 @@ describe('AtlasLinkPage', () => {
         await new Promise<void>((r) => setTimeout(r, 10));
       });
 
-      expect(container.textContent).toContain('Solved in 2/10: Spain');
+      expect(container.textContent).toContain('Solved in 2/8: Spain');
       expect(container.textContent).toContain('+900 pts');
       expect(container.textContent).toContain('Kingdom of Spain');
       expect(container.textContent).toContain('Share');
