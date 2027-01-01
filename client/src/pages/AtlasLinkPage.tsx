@@ -268,6 +268,7 @@ export default function AtlasLinkPage() {
   const [targetCountry, setTargetCountry] = useState<AtlasLinkTargetCountry | null>(null);
   const [isResultDismissed, setIsResultDismissed] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [candidateFilter, setCandidateFilter] = useState<string | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(() => {
     if (isPrerenderCapture()) return false;
     try {
@@ -308,6 +309,7 @@ export default function AtlasLinkPage() {
   }, [helpTab]);
 
   const toggleMatchingHighlight = useCallback(() => {
+    setCandidateFilter(null);
     setShowMatchingHighlight((prev) => {
       const next = !prev;
       try {
@@ -333,6 +335,7 @@ export default function AtlasLinkPage() {
       setSearchQuery('');
       setSearchOpen(false);
       setIsHistoryOpen(false);
+      setCandidateFilter(null);
       setIsResultDismissed(false);
       setPinnedClueKey(null);
       setIsMarkMode(false);
@@ -434,10 +437,12 @@ export default function AtlasLinkPage() {
       if (dockRef.current && !dockRef.current.contains(target)) {
         setSearchOpen(false);
         setIsHistoryOpen(false);
+        setCandidateFilter(null);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        setCandidateFilter(null);
         if (isHelpOpen) {
           closeHelp();
         } else if (isGameOver && mode === 'endless' && !isResultDismissed) {
@@ -513,6 +518,7 @@ export default function AtlasLinkPage() {
       }
 
       setSubmitting(true);
+      setCandidateFilter(null);
       setSearchOpen(false);
       setSearchQuery('');
       try {
@@ -607,6 +613,7 @@ export default function AtlasLinkPage() {
   const handleGiveUp = useCallback(async () => {
     if (!token || isGameOver || submitting || loading) return;
     setSubmitting(true);
+    setCandidateFilter(null);
     try {
       const elapsedSeconds = Math.max(
         0,
@@ -799,7 +806,7 @@ export default function AtlasLinkPage() {
   }, [manualMarkings, records]);
 
   const clueMatchesByKey = useMemo(() => {
-    const map = new Map<string, { countries: string[]; clickNumber: number }>();
+    const map = new Map<string, { countries: string[]; clickNumber: number; label: string }>();
     for (const rec of records) {
       if (rec.correct || !rec.clue || rec.clue.is_dry_fallback) continue;
       const shortLabel = rec.clue.short_label;
@@ -808,6 +815,7 @@ export default function AtlasLinkPage() {
       map.set(`${rec.clue.category}:${shortLabel}`, {
         countries: matches,
         clickNumber: rec.click_number,
+        label: rec.clue.label,
       });
     }
     return map;
@@ -823,6 +831,34 @@ export default function AtlasLinkPage() {
   }, [candidateCountries, clueMatchesByKey, guessedNormalized, isHard, pinnedClueKey]);
 
   const hiddenAutoSet = useMemo(() => new Set(hiddenAutoKeys), [hiddenAutoKeys]);
+  const visibleBlueCountries = useMemo(
+    () => activeBlueCountries.filter((name) => !hiddenAutoSet.has(normalizeAutoKey(name))),
+    [activeBlueCountries, hiddenAutoSet],
+  );
+  const canListCandidates = !isGameOver && showMatchingHighlight && visibleBlueCountries.length > 0;
+  const isCandidatesOpen = canListCandidates && candidateFilter !== null;
+  const candidateQuery = visibleBlueCountries.length > 12
+    ? normalizeLookup(candidateFilter?.trim() ?? '')
+    : '';
+  const listedCountries = useMemo(() => {
+    if (!isCandidatesOpen) return [];
+    return visibleBlueCountries
+      .filter((name) => !candidateQuery || normalizeLookup(name).includes(candidateQuery))
+      .sort((a, b) => a.localeCompare(b));
+  }, [candidateQuery, isCandidatesOpen, visibleBlueCountries]);
+
+  const toggleCandidates = () => {
+    setSearchOpen(false);
+    setIsHistoryOpen(false);
+    setCandidateFilter((current) => current === null ? '' : null);
+  };
+  const unhighlightCandidate = (name: string) => {
+    const nextHidden = [...hiddenAutoKeys, normalizeAutoKey(name)];
+    setHiddenAutoKeys(nextHidden);
+    persistDaily({ hiddenAutoCountries: nextHidden });
+    if (visibleBlueCountries.length === 1) setCandidateFilter(null);
+    else if (visibleBlueCountries.length === 13) setCandidateFilter('');
+  };
 
   const isPostGamePoolVisibleOnMap =
     isGameOver && mode === 'endless' && showPostGamePool && finalCandidates.length > 0;
@@ -840,27 +876,18 @@ export default function AtlasLinkPage() {
     }
     if (isHard) return {};
     const markings: Record<string, MapMarkerColor> = {};
-    for (const name of activeBlueCountries) {
-      const key = normalizeAutoKey(name);
-      if (!hiddenAutoSet.has(key)) {
-        markings[key] = 'blue';
-      }
+    for (const name of visibleBlueCountries) {
+      markings[normalizeAutoKey(name)] = 'blue';
     }
     return markings;
   }, [
-    activeBlueCountries,
     finalCandidates,
     guessedNormalized,
-    hiddenAutoSet,
     isHard,
     isPostGamePoolVisibleOnMap,
     targetCountry,
+    visibleBlueCountries,
   ]);
-
-  const visibleBlueCount = useMemo(
-    () => Object.keys(autoEntityMarkings).length,
-    [autoEntityMarkings],
-  );
 
   const mapInteraction = useMemo(
     () => ({
@@ -908,6 +935,7 @@ export default function AtlasLinkPage() {
   );
 
   const latestRecord = records.length > 0 ? records[records.length - 1] : null;
+  const CandidateCount = canListCandidates ? 'button' : 'span';
   const newestCategory =
     latestRecord && !latestRecord.correct && latestRecord.clue && !latestRecord.clue.is_dry_fallback
       ? latestRecord.clue.category
@@ -1369,7 +1397,7 @@ export default function AtlasLinkPage() {
                           <span>1. No auto-blue</span>
                         </div>
                         <p className="text-xs leading-relaxed text-app-text-secondary">
-                          Hard mode uses the same progressive clue ladder as Normal, without auto-highlighting possible countries or showing candidate counts.
+                          Hard mode uses the progressive clue ladder without blue highlights or candidate counts. It also skips trivia clues such as Olympic medals, space travel, and wildlife.
                         </p>
                       </div>
                       <span className="block pt-1 font-mono text-[10px] text-app-accent">
@@ -1565,6 +1593,60 @@ export default function AtlasLinkPage() {
               : 'border-app-border/25'
           }`}
         >
+          {isCandidatesOpen && (
+            <div
+              role="region"
+              aria-label="Highlighted countries"
+              className="absolute bottom-full inset-x-0 z-[1255] mb-1.5 flex max-h-64 flex-col overflow-hidden rounded-sm border border-app-border/30 bg-app-surface/[0.98] shadow-xl backdrop-blur-md"
+            >
+              <div className="flex items-center gap-2 border-b border-app-border/15 px-3 py-1.5 text-xs font-semibold">
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#355c7d] dark:bg-[#86b6de]" />
+                <span className="min-w-0 flex-1 truncate">
+                  {pinnedClueKey ? `Matching “${clueMatchesByKey.get(pinnedClueKey)?.label}”` : 'Highlighted countries'} ({visibleBlueCountries.length})
+                </span>
+                {pinnedClueKey && (
+                  <button type="button" className="shrink-0 hover:underline" onClick={() => {
+                    setPinnedClueKey(null);
+                    setCandidateFilter('');
+                  }}>Show all</button>
+                )}
+                <button type="button" aria-label="Close highlighted countries" className="p-1" onClick={() => setCandidateFilter(null)}>
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              {visibleBlueCountries.length > 12 && (
+                <input
+                  aria-label="Filter highlighted countries"
+                  placeholder="Filter highlighted…"
+                  value={candidateFilter ?? ''}
+                  onChange={(event) => setCandidateFilter(event.target.value)}
+                  className="border-b border-app-border/15 bg-transparent px-3 py-2 text-xs"
+                />
+              )}
+              <ul className="min-h-0 overflow-y-auto custom-scrollbar">
+                {listedCountries.map((name) => {
+                  const iso2 = countryIsoByName.get(name);
+                  return (
+                    <li key={name} className="flex items-center gap-2 border-b border-app-border/10 px-3 py-1.5 text-xs">
+                      {iso2 && <img src={`https://flagcdn.com/w40/${iso2}.png`} alt="" loading="lazy" className="h-3.5 w-5 shrink-0 object-cover" />}
+                      <span className="min-w-0 flex-1">{name}</span>
+                      <button
+                        type="button"
+                        aria-label={isMarkMode ? `Unhighlight ${name}` : `Guess ${name}`}
+                        disabled={submitting}
+                        onClick={() => isMarkMode ? unhighlightCandidate(name) : void handleGuess(name)}
+                        className="inline-flex items-center gap-1 rounded-sm border border-app-border/25 px-2 py-1 hover:bg-app-surface-muted disabled:opacity-60"
+                      >
+                        {isMarkMode ? <><EyeOff size={12} aria-hidden="true" /> Hide</> : 'Guess'}
+                      </button>
+                    </li>
+                  );
+                })}
+                {listedCountries.length === 0 && <li className="px-3 py-2 text-xs text-app-text-muted">No matching countries.</li>}
+              </ul>
+            </div>
+          )}
+
           {/* History Popover (dropup, closed by default) */}
           {isHistoryOpen && records.length > 0 && (
             <div
@@ -1773,7 +1855,8 @@ export default function AtlasLinkPage() {
                   {!isHard &&
                     latestRecord.candidates_before != null &&
                     latestRecord.candidates_after != null && (
-                      <span
+                      <CandidateCount
+                        {...(canListCandidates ? { type: 'button', onClick: toggleCandidates, 'aria-expanded': isCandidatesOpen } as const : {})}
                         title={`Highlighted countries: ${latestRecord.candidates_before} → ${latestRecord.candidates_after}`}
                         aria-label={`Highlighted countries changed from ${latestRecord.candidates_before} to ${latestRecord.candidates_after}`}
                         className={`inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
@@ -1791,7 +1874,7 @@ export default function AtlasLinkPage() {
                           }`}
                         />
                         {latestRecord.candidates_before}→{latestRecord.candidates_after}
-                      </span>
+                      </CandidateCount>
                     )}
                 </div>
               </div>
@@ -1800,6 +1883,7 @@ export default function AtlasLinkPage() {
                 type="button"
                 onClick={() => {
                   setSearchOpen(false);
+                  setCandidateFilter(null);
                   setIsHistoryOpen((prev) => !prev);
                 }}
                 aria-expanded={isHistoryOpen}
@@ -1849,11 +1933,18 @@ export default function AtlasLinkPage() {
                     }`}
                   />
                   <span className="hidden sm:inline">Highlight</span>
-                  {showMatchingHighlight && visibleBlueCount > 0 && (
-                    <span className="font-mono text-[10px] font-semibold">
-                      {visibleBlueCount}
-                    </span>
-                  )}
+                </button>
+              )}
+              {canListCandidates && (
+                <button
+                  type="button"
+                  onClick={toggleCandidates}
+                  aria-label="List highlighted countries"
+                  aria-expanded={isCandidatesOpen}
+                  title="View list of highlighted countries"
+                  className="flex h-10 shrink-0 items-center gap-1 border-r border-app-border/15 bg-[#355c7d]/15 px-2 font-mono text-[10px] font-semibold text-[#284966] hover:bg-[#355c7d]/25 dark:bg-[#355c7d]/30 dark:text-[#86b6de]"
+                >
+                  <ListOrdered size={13} aria-hidden="true" />{visibleBlueCountries.length}
                 </button>
               )}
               <button
@@ -1894,9 +1985,11 @@ export default function AtlasLinkPage() {
                   value={searchQuery}
                   onFocus={() => {
                     setIsHistoryOpen(false);
+                    setCandidateFilter(null);
                     setSearchOpen(true);
                   }}
                   onChange={(e) => {
+                    setCandidateFilter(null);
                     setSearchQuery(e.target.value);
                     setSearchOpen(true);
                   }}

@@ -93,6 +93,32 @@ SIGNATURE_FEATURE_PREFIXES: frozenset[str] = frozenset(
         "sport",
         "culture",
         "union",
+        "nature",
+    }
+)
+HARD_MODE_EXCLUDED_FEATURES: frozenset[str] = frozenset(
+    {
+        # Sports & pop-culture trivia (hard to deduce without highlights)
+        "sport:summer_olympics",
+        "sport:winter_olympics",
+        "sport:world_cup_winner",
+        "sport:no_olympic_medal",
+        "sport:f1_gp",
+        "culture:eurovision",
+        # Space & niche historical lists
+        "power:citizen_in_space",
+        "power:orbital_launch",
+        "hist:silk_road",
+        # Wildlife ranges
+        "nature:penguins",
+        "nature:tigers",
+        "nature:elephants",
+        # Encyclopedia geography & detail flag emblems
+        "geo:capital_not_largest",
+        "geo:multi_timezone",
+        "geo:peak_4000m",
+        "flag_symbol:weapon",
+        "flag_symbol:animal",
     }
 )
 CURATED_WATER_BODIES: dict[str, tuple[str, ...]] = {
@@ -521,6 +547,200 @@ CURATED_FEATURE_GROUPS: tuple[
         (
             "Chile", "Argentina", "Paraguay", "Brazil", "Namibia", "Botswana",
             "South Africa", "Mozambique", "Madagascar", "Australia",
+        ),
+    ),
+    (
+        "geo:prime_meridian",
+        "geo",
+        "Crosses the Prime Meridian",
+        "Prime Meridian",
+        (
+            "United Kingdom", "France", "Spain", "Algeria", "Mali",
+            "Burkina Faso", "Togo", "Ghana",
+        ),
+    ),
+    (
+        "geo:borders_one_country",
+        "geo",
+        "Borders only 1 country",
+        "1 land border",
+        (
+            "Portugal", "Ireland", "Monaco", "San Marino", "Vatican City",
+            "Lesotho", "Gambia", "Qatar", "Brunei", "South Korea",
+            "East Timor", "Papua New Guinea", "Haiti", "Dominican Republic",
+        ),
+    ),
+    (
+        "geo:imperial_system",
+        "geo",
+        "Uses customary units alongside or instead of metric",
+        "Customary units",
+        ("United States", "Liberia", "Myanmar"),
+    ),
+    (
+        "geo:capital_not_largest",
+        "geo",
+        "Capital is not the largest city",
+        "Capital ≠ largest",
+        (
+            "Australia", "Belize", "Benin", "Bolivia", "Brazil", "Burundi",
+            "Cameroon", "Canada", "China", "Ecuador", "Equatorial Guinea",
+            "Gambia", "India", "Israel", "Ivory Coast", "Kazakhstan",
+            "Liechtenstein", "Federated States of Micronesia", "Malta",
+            "Morocco", "Myanmar", "Nauru", "New Zealand", "Nigeria",
+            "Pakistan", "Palau", "Palestine", "Philippines", "San Marino",
+            "South Africa", "Sri Lanka", "Switzerland", "Taiwan", "Tanzania",
+            "Trinidad and Tobago", "Turkey", "United Arab Emirates",
+            "United States", "Vietnam",
+        ),
+    ),
+    (
+        "geo:multi_timezone",
+        "geo",
+        "Spans multiple time zones",
+        "Multi-timezone",
+        (
+            "France", "Russia", "United States", "Australia", "United Kingdom",
+            "Canada", "New Zealand", "Brazil", "Denmark", "Mexico", "Chile",
+            "Indonesia", "Kiribati", "Democratic Republic of the Congo",
+            "Ecuador", "Federated States of Micronesia", "Netherlands",
+            "Mongolia", "Papua New Guinea", "Portugal", "South Africa", "Spain",
+        ),
+    ),
+    (
+        "geo:peak_4000m",
+        "geo",
+        "Has a peak over 4,000 m",
+        "4,000m+ peak",
+        (
+            "Nepal", "China", "Pakistan", "India", "Bhutan", "Tajikistan",
+            "Afghanistan", "Kyrgyzstan", "Kazakhstan", "Argentina", "Chile",
+            "Peru", "Bolivia", "Ecuador", "United States", "Canada", "Tanzania",
+            "Myanmar", "Colombia", "Russia", "Mexico", "Iran", "Georgia",
+            "Kenya", "Turkey", "Uganda", "Democratic Republic of the Congo",
+            "Venezuela", "Indonesia", "Italy", "France", "Uzbekistan",
+            "Switzerland", "Ethiopia", "Papua New Guinea", "Rwanda",
+            "Azerbaijan", "Mongolia", "Guatemala", "Morocco", "Malaysia",
+            "Armenia", "Cameroon",
+        ),
+    ),
+    (
+        "power:citizen_in_space",
+        "history",
+        "Sent a citizen to space",
+        "Citizen in space",
+        (
+            "Russia", "United States", "Czech Republic", "Poland", "Germany",
+            "Bulgaria", "Hungary", "Vietnam", "Cuba", "Mongolia", "Romania",
+            "France", "India", "Canada", "Saudi Arabia", "Netherlands",
+            "Mexico", "Syria", "Afghanistan", "Japan", "United Kingdom",
+            "Austria", "Belgium", "Italy", "Switzerland", "Ukraine", "Spain",
+            "Slovakia", "South Africa", "Israel", "China", "Brazil", "Iran",
+            "Sweden", "Malaysia", "South Korea", "Denmark", "Kazakhstan",
+            "United Arab Emirates", "Australia", "Portugal", "Egypt",
+            "Antigua and Barbuda", "Pakistan", "Turkey", "Norway", "Belarus",
+            "Malta", "Saint Kitts and Nevis", "Bahamas", "Panama",
+            "New Zealand", "Nigeria",
+        ),
+    ),
+    (
+        "sport:no_olympic_medal",
+        "history",
+        "Never won an Olympic medal",
+        "0 Olympic medals",
+        (
+            "Andorra", "Angola", "Antigua and Barbuda", "Bangladesh", "Belize",
+            "Benin", "Bhutan", "Bolivia", "Bosnia and Herzegovina", "Brunei",
+            "Cambodia", "Central African Republic", "Chad", "Comoros",
+            "Republic of the Congo", "Democratic Republic of the Congo",
+            "El Salvador", "Eswatini", "Equatorial Guinea", "Gambia", "Guinea",
+            "Guinea-Bissau", "Honduras", "Kiribati", "Laos", "Lesotho",
+            "Liberia", "Libya", "Madagascar", "Malawi", "Maldives", "Mali",
+            "Malta", "Marshall Islands", "Mauritania",
+            "Federated States of Micronesia", "Monaco", "Myanmar", "Nauru",
+            "Nepal", "Nicaragua", "Oman", "Palau", "Palestine",
+            "Papua New Guinea", "Rwanda", "Saint Kitts and Nevis",
+            "Saint Vincent and the Grenadines", "Sao Tome and Principe",
+            "Seychelles", "Sierra Leone", "Solomon Islands", "Somalia",
+            "South Sudan", "East Timor", "Tuvalu", "Vanuatu", "Vatican City",
+            "Yemen",
+        ),
+    ),
+    (
+        "sport:f1_gp",
+        "history",
+        "Hosted a Formula 1 Grand Prix",
+        "F1 host",
+        (
+            "Argentina", "Australia", "Austria", "Azerbaijan", "Bahrain",
+            "Belgium", "Brazil", "Canada", "China", "France", "Germany",
+            "Hungary", "India", "Italy", "Japan", "Malaysia", "Mexico",
+            "Monaco", "Morocco", "Netherlands", "Portugal", "Qatar", "Russia",
+            "Saudi Arabia", "Singapore", "South Africa", "South Korea", "Spain",
+            "Sweden", "Switzerland", "Turkey", "United Arab Emirates",
+            "United Kingdom", "United States",
+        ),
+    ),
+    (
+        "nature:penguins",
+        "geo",
+        "Home to native wild penguins",
+        "Wild penguins",
+        (
+            "Argentina", "Chile", "Peru", "Ecuador", "South Africa", "Namibia",
+            "Australia", "New Zealand",
+        ),
+    ),
+    (
+        "nature:tigers",
+        "geo",
+        "Wild tiger range country",
+        "Wild tigers",
+        (
+            "India", "Russia", "China", "Indonesia", "Thailand", "Malaysia",
+            "Nepal", "Bhutan", "Bangladesh", "Myanmar",
+        ),
+    ),
+    (
+        "nature:elephants",
+        "geo",
+        "Wild elephant range country",
+        "Wild elephants",
+        (
+            "Angola", "Benin", "Botswana", "Burkina Faso", "Cameroon",
+            "Central African Republic", "Chad", "Republic of the Congo",
+            "Ivory Coast", "Democratic Republic of the Congo",
+            "Equatorial Guinea", "Eritrea", "Eswatini", "Ethiopia", "Gabon",
+            "Ghana", "Guinea", "Guinea-Bissau", "Kenya", "Liberia", "Malawi",
+            "Mali", "Mozambique", "Namibia", "Niger", "Nigeria", "Rwanda",
+            "Senegal", "Sierra Leone", "Somalia", "South Africa", "South Sudan",
+            "Sudan", "Tanzania", "Togo", "Uganda", "Zambia", "Zimbabwe",
+            "Bangladesh", "Bhutan", "Cambodia", "China", "India", "Indonesia",
+            "Laos", "Malaysia", "Myanmar", "Nepal", "Sri Lanka", "Thailand",
+            "Vietnam",
+        ),
+    ),
+)
+
+CURATED_FLAG_FEATURES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    (
+        "flag_symbol:weapon",
+        "Flag features a weapon",
+        "Weapon on flag",
+        (
+            "Angola", "Barbados", "Bolivia", "Ecuador", "Eswatini", "Guatemala",
+            "Haiti", "Kenya", "Mozambique", "Oman", "Saudi Arabia", "Sri Lanka",
+        ),
+    ),
+    (
+        "flag_symbol:animal",
+        "Flag features an animal",
+        "Animal on flag",
+        (
+            "Albania", "Andorra", "Bhutan", "Bolivia", "Croatia", "Dominica",
+            "Ecuador", "Egypt", "Fiji", "Guatemala", "Kazakhstan", "Kiribati",
+            "Mexico", "Moldova", "Montenegro", "Papua New Guinea", "Serbia",
+            "Spain", "Sri Lanka", "Uganda", "Zambia", "Zimbabwe",
         ),
     ),
 )
@@ -1109,6 +1329,11 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
                         pretty.capitalize(),
                         cid,
                     )
+        for fkey, flabel, fshort, members in CURATED_FLAG_FEATURES:
+            for raw_name in members:
+                cid = name_to_id.get(normalize_country_key(raw_name))
+                if cid is not None and cid in eligible_set:
+                    add_feat(fkey, "flag", 3, "flag", flabel, fshort, cid)
 
         # Filter out features shared by < 3 countries (prevents 1- or 2-country instant giveaways)
         features: dict[str, FeatureDef] = {}
@@ -1305,6 +1530,8 @@ def _pick_clue_for_click(
         )
 
     shared = (index.country_features[guess_id] & index.country_features[target_id]) - used_feats
+    if difficulty == "hard":
+        shared = shared - HARD_MODE_EXCLUDED_FEATURES
 
     def _build_feature_return(
         fk: str, feat: FeatureDef, is_flag: bool
@@ -1477,6 +1704,8 @@ def _pick_clue_for_click(
     overlap_pool = index.country_features[guess_id] & index.country_features[target_id]
     if progressive:
         overlap_pool = overlap_pool - PROGRESSIVE_EXCLUDED_FEATURES
+    if difficulty == "hard":
+        overlap_pool = overlap_pool - HARD_MODE_EXCLUDED_FEATURES
     has_any_core_or_simple_overlap = target_id in index.borders[guess_id] or any(
         index.features[fk].tier_rank in (1, 2) for fk in overlap_pool
     )

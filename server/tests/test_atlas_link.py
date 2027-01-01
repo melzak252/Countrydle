@@ -9,9 +9,11 @@ import pytest
 from atlas_link.engine import (
     CATEGORY_SLOTS,
     CURATED_FEATURE_GROUPS,
+    CURATED_FLAG_FEATURES,
     CURATED_MAJOR_RIVERS,
     EXCLUDED_COUNTRY_FEATURES,
     EXCLUDED_RIVERS,
+    HARD_MODE_EXCLUDED_FEATURES,
     MAX_CLICKS,
     PROGRESSIVE_EXCLUDED_FEATURES,
     _pick_clue_for_click,
@@ -82,7 +84,45 @@ def test_curated_groups_resolve_cleanly_and_boost_sparse_countries():
             )
         assert fkey in index.features, f"Curated group {fkey} missing from index"
 
+    for key, _, _, members in CURATED_FLAG_FEATURES:
+        feature = index.features[key]
+        assert (feature.tier_rank, feature.tier, feature.category) == (3, "flag", "flag")
+        for country in members:
+            if is_country_eligible(country):
+                assert index.resolve_country_id(country) in feature.member_ids
+
+    for key, included, excluded in (
+        ("geo:borders_one_country", ("Portugal", "Lesotho"), ("Lebanon",)),
+        ("sport:no_olympic_medal", ("Bangladesh", "Bolivia", "Tuvalu"),
+         ("Albania", "Dominica", "Saint Lucia", "Cape Verde", "Cameroon", "Burkina Faso")),
+        ("flag_symbol:weapon", ("Mozambique", "Saudi Arabia"), ()),
+        ("flag_symbol:animal", ("Bhutan", "Mexico"), ()),
+        ("nature:tigers", ("India", "Thailand"), ("Cambodia", "Laos", "Vietnam")),
+    ):
+        for country in (*included, *excluded):
+            country_id = index.resolve_country_id(country)
+            assert country_id is not None
+            assert (country_id in index.features[key].member_ids) == (country in included)
+
+    customary = index.features["geo:imperial_system"]
+    assert customary.label == "Uses customary units alongside or instead of metric"
+    assert customary.short_label == "Customary units"
+
     for key in (
+        "geo:prime_meridian",
+        "geo:borders_one_country",
+        "geo:imperial_system",
+        "geo:capital_not_largest",
+        "geo:multi_timezone",
+        "geo:peak_4000m",
+        "power:citizen_in_space",
+        "sport:no_olympic_medal",
+        "sport:f1_gp",
+        "nature:penguins",
+        "nature:tigers",
+        "nature:elephants",
+        "flag_symbol:weapon",
+        "flag_symbol:animal",
         "hist:ww2_allies",
         "hist:ww2_axis",
         "mtn:himalayas",
@@ -533,7 +573,6 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     )
     assert cand_easy
     assert rec_norm.clue is not None and rec_hard.clue is not None
-    assert rec_hard.clue.label == rec_norm.clue.label
     assert rec_norm.clue.matching_countries
     assert cand_norm
     assert rec_norm.candidates_before == len(index.eligible_ids)
@@ -542,6 +581,58 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     assert cand_hard == []
     assert rec_hard.candidates_before is None
     assert rec_hard.candidates_after is None
+
+
+def test_trivia_only_link_is_playable_in_easy_and_normal_but_dry_in_hard():
+    index = _idx()
+    eligible = set(index.eligible_ids)
+    for guess in sorted(eligible):
+        for target in sorted(eligible - {guess} - index.borders[guess]):
+            shared = index.country_features[guess] & index.country_features[target]
+            core = {
+                key for key in shared - PROGRESSIVE_EXCLUDED_FEATURES
+                if index.features[key].tier_rank in (1, 2)
+            }
+            if core and core <= HARD_MODE_EXCLUDED_FEATURES:
+                break
+        else:
+            continue
+        break
+    else:
+        pytest.fail("No non-neighbor pair sharing only trivia clues")
+
+    def pick(difficulty):
+        return _pick_clue_for_click(
+            index, guess, target, eligible, eligible - {guess},
+            used_feats=shared - core, flag_used=True, difficulty=difficulty,
+        )
+
+    for difficulty in ("easy", "normal"):
+        assert pick(difficulty)[5] in core
+    clue, heat, _, _, _, key, _ = pick("hard")
+    assert key is None
+    assert heat == "dry"
+    assert clue.label.startswith("Nothing in common")
+
+
+def test_hard_mode_never_emits_filtered_clues_across_country_pairs():
+    index = _idx()
+    eligible = sorted(index.eligible_ids)
+    pool = set(eligible)
+    pairs = [
+        ("Bangladesh", "Bolivia"), ("Argentina", "Brazil"), ("Poland", "Hungary"),
+        ("Ecuador", "Namibia"), ("Mozambique", "Saudi Arabia"),
+    ]
+    matchups = [(index.resolve_country_id(a), index.resolve_country_id(b)) for a, b in pairs]
+    matchups += [(eligible[i], eligible[-1 - i]) for i in range(50)]
+    for seed, (guess, target) in enumerate(matchups):
+        assert guess is not None and target is not None
+        for click in (1, 4, 8):
+            result = _pick_clue_for_click(
+                index, guess, target, pool, pool - {guess}, set(), False,
+                click_number=click, seed=str(seed), difficulty="hard",
+            )
+            assert result[5] not in HARD_MODE_EXCLUDED_FEATURES
 
 
 def test_tokens_deterministic_target_and_tamper_rejection():

@@ -422,7 +422,21 @@ describe('AtlasLinkPage', () => {
       });
       expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBe('blue');
 
-      // Exit Mark mode via Done, then click Spain to win
+      const listButton = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="List highlighted countries"]',
+      )!;
+      expect(listButton?.textContent).toBe('2');
+      await act(async () => listButton.click());
+      const list = container.querySelector('[role="region"][aria-label="Highlighted countries"]')!;
+      expect(list.textContent).toContain('Italy');
+      expect(list.textContent).toContain('Spain');
+      await act(async () => list.querySelector<HTMLButtonElement>('[aria-label="Unhighlight Spain"]')!.click());
+      expect(listButton.textContent).toBe('1');
+      expect(list.textContent).not.toContain('Spain');
+      expect(lastMapInteraction?.autoEntityMarkings?.SPAIN).toBeUndefined();
+      await act(async () => normalClearBtn.click());
+
+      // Exit Mark mode via Done, then guess Spain directly from the list
       const normalDoneBtn = Array.from(
         container.querySelector('[role="toolbar"][aria-label="Map note colors"]')!.querySelectorAll('button'),
       ).find((b) => b.textContent === 'Done') as HTMLButtonElement;
@@ -433,9 +447,11 @@ describe('AtlasLinkPage', () => {
       expect(lastMapInteraction?.isMarkMode).toBe(false);
 
       await act(async () => {
-        clickSpain.click();
+        list.querySelector<HTMLButtonElement>('[aria-label="Guess Spain"]')!.click();
         await new Promise<void>((r) => setTimeout(r, 10));
       });
+      expect((lastGuessPayload as { guess: string } | null)?.guess).toBe('Spain');
+      expect(container.querySelector('[role="region"][aria-label="Highlighted countries"]')).toBeNull();
 
       const dashboard = container.querySelector(
         'section[aria-label="Atlas Link result dashboard"]',
@@ -679,6 +695,9 @@ describe('AtlasLinkPage', () => {
         hardBtn.click();
         await new Promise<void>((r) => setTimeout(r, 10));
       });
+
+      expect(container.querySelector('[aria-label="List highlighted countries"]')).toBeNull();
+      expect(container.querySelector('[aria-label$="blue matching countries"]')).toBeNull();
 
       const dialog = dom.document.querySelector('[role="dialog"][aria-label="How to play Atlas Link"]');
       expect(dialog).not.toBeNull();
