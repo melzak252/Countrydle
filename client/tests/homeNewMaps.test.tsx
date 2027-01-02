@@ -61,15 +61,15 @@ test('HomePage renders simplified hero, Featured puzzles with Atlas Link, and Ci
       await nextTurn();
     });
 
-    // Minimal hero: Countrydle. + Play + Play with a friend + Suggestions, no globe canvas or badge
+    // Minimal hero: the two main games only, no globe canvas
     expect(container.querySelector('h1')?.textContent?.trim()).toBe('Countrydle.');
-    expect(container.querySelector('a[href="/game"]')?.textContent?.trim()).toBe('Play');
-    expect(container.querySelector('a[href="/friends"]')?.textContent?.trim()).toBe('Play with a friend');
-    expect(container.querySelector('a[href="/contact"]')?.textContent?.trim()).toBe('Suggestions');
+    const hero = container.querySelector('section[aria-labelledby="home-heading"]')!;
+    expect(Array.from(hero.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/game', '/atlas-link']);
+    expect(hero.querySelector('a[href="/atlas-link"]')?.textContent?.trim()).toContain('Play Atlas Link');
+    expect(hero.querySelector('a[href="/game"]')?.textContent).toContain('Play Countrydle');
     expect(container.querySelector('canvas')).toBeNull();
     expect(container.querySelector('[data-testid="game-walkthrough-demo"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-testid="game-walkthrough-demo"] [aria-label^="Jump to step "]')).toHaveLength(6);
-    expect(container.querySelector('[data-testid="game-walkthrough-demo"] button[aria-pressed]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Demo shown"] [aria-pressed="true"]')?.textContent).toBe('Countrydle');
     expect(container.querySelector('section[aria-labelledby="home-heading"] a[href="#new-maps"]')).toBeNull();
     expect(container.querySelectorAll('a[href="/explore"]')).toHaveLength(1);
 
@@ -81,11 +81,11 @@ test('HomePage renders simplified hero, Featured puzzles with Atlas Link, and Ci
     const featuredSection = container.querySelector('#maps')!;
     expect(featuredSection).not.toBeNull();
     const featuredTitles = Array.from(featuredSection.querySelectorAll('h3')).map((h) => h.textContent?.trim());
-    expect(featuredTitles).toEqual(['Countrydle', 'Flagdle', 'Flag Shades', 'Atlas Link']);
+    expect(featuredTitles).toEqual(['Countrydle', 'Atlas Link', 'Flagdle', 'Flag Shades']);
     const atlasLinkCard = featuredSection.querySelector('a[href="/atlas-link"]');
     expect(atlasLinkCard).not.toBeNull();
     expect(atlasLinkCard?.textContent).toContain('New');
-    expect(atlasLinkCard?.querySelector('[data-atlas-link-overlay]')).not.toBeNull();
+    expect(atlasLinkCard?.querySelector('[data-game-artwork="atlas-link"]')).not.toBeNull();
     expect(featuredSection.querySelector('a[href="/world-plates"]')).toBeNull();
     expect(featuredSection.querySelector('a[href="/powiat-map-quiz"]')).toBeNull();
     expect(container.textContent).not.toContain('Also popular');

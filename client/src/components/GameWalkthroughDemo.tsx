@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronUp, Compass, Home, MessageSquare, Minus, Pause, Play, Plus, Send, Target, Trophy, X } from 'lucide-react';
 import { useMapData } from '../hooks/useMapData';
+import { useDemoHandover } from '../hooks/useDemoHandover';
 import { isPrerenderCapture } from '../lib/pageMetadata';
 import { getGlobePalette, normalizeGlobeName } from '../lib/globeHelpers';
 import type { MapInteractionState } from '../lib/mapMarkings';
@@ -19,6 +20,12 @@ const WorldGlobeMap = lazy(() => import('./WorldGlobeMap'));
 interface GameWalkthroughDemoProps {
   className?: string;
   compact?: boolean;
+  /** Stage only: no status header and no caption or step controls. */
+  bare?: boolean;
+  /** Holds its last frame and reports here instead of looping. */
+  onLoopEnd?: () => void;
+  /** False while another demo is on screen. */
+  active?: boolean;
 }
 
 const STAGE_W = 540;
@@ -214,7 +221,7 @@ function SvgFallbackMap({
   );
 }
 
-export default function GameWalkthroughDemo({ className = '', compact = false }: GameWalkthroughDemoProps) {
+export default function GameWalkthroughDemo({ className = '', compact = false, bare = false, onLoopEnd, active = true }: GameWalkthroughDemoProps) {
   const capture = isPrerenderCapture();
   const rootRef = useRef<HTMLElement>(null);
   const stageOuterRef = useRef<HTMLDivElement>(null);
@@ -225,6 +232,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   const [elapsedMs, setElapsedMs] = useState(() => (capture ? 19600 : 0));
   const { data: geoJson, error: mapError } = useMapData('/countries_50m.geojson', !capture);
   const [webglFailed, setWebglFailed] = useState(false);
+  useDemoHandover(elapsedMs, setElapsedMs, LOOP_MS - 1, active, onLoopEnd);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -264,12 +272,12 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
   }, []);
 
   useEffect(() => {
-    if (capture || isPaused || !isVisible || reducedMotion || (!geoJson && !webglFailed && !mapError)) return;
+    if (capture || !active || isPaused || !isVisible || reducedMotion || (!geoJson && !webglFailed && !mapError)) return;
     const timer = window.setInterval(() => {
-      setElapsedMs((prev) => (prev + TICK_MS) % LOOP_MS);
+      setElapsedMs((prev) => (onLoopEnd ? Math.min(prev + TICK_MS, LOOP_MS - 1) : (prev + TICK_MS) % LOOP_MS));
     }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [capture, isPaused, isVisible, reducedMotion, geoJson, webglFailed, mapError]);
+  }, [capture, isPaused, isVisible, reducedMotion, geoJson, webglFailed, mapError, active, onLoopEnd]);
 
   const { allCountryNames, europeAutoMarkings, afterNegativeAutoMarkings } = useMemo(() => {
     const eligible = new Set<string>();
@@ -390,7 +398,7 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
     >
       <div
         ref={stageOuterRef}
-        className="relative aspect-[540/330] w-full overflow-hidden border-b border-app-border/60 bg-app-canvas select-none"
+        className={`relative aspect-[540/330] w-full overflow-hidden bg-app-canvas select-none ${bare ? '' : 'border-b border-app-border/60'}`}
       >
         <div
           style={{
@@ -467,31 +475,33 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
               </div>
 
               {/* Top-center real game-status-bar HUD pill */}
-              <div className="absolute left-1/2 top-2.5 flex -translate-x-1/2 items-stretch divide-x divide-app-border/30 overflow-hidden rounded-sm border border-app-border/45 bg-app-surface-raised text-[8.5px] shadow-md">
-                <div className="flex items-center gap-1 px-2 py-1 tabular-nums">
-                  <span className="text-app-text-muted">Q:</span>
-                  <span className="font-semibold text-app-text">
-                    {remainingQ}
-                    <span className="text-[7px] text-app-text-muted">/10</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 px-2 py-1 tabular-nums">
-                  <span className="text-app-text-muted">G:</span>
-                  <span className="font-semibold text-app-accent">
-                    {remainingG}
-                    <span className="text-[7px] text-app-text-muted">/3</span>
-                  </span>
-                </div>
-                <div className="flex items-center px-1.5 py-1 text-app-text-secondary">
-                  <span>?</span>
-                </div>
-                {showSolved && (
-                  <div className="flex items-center gap-1 bg-app-accent/15 px-2 py-1 font-semibold text-app-accent">
-                    <Trophy size={8} aria-hidden="true" />
-                    <span>Result</span>
+              {!bare && (
+                <div className="absolute left-1/2 top-2.5 flex -translate-x-1/2 items-stretch divide-x divide-app-border/30 overflow-hidden rounded-sm border border-app-border/45 bg-app-surface-raised text-[8.5px] shadow-md">
+                  <div className="flex items-center gap-1 px-2 py-1 tabular-nums">
+                    <span className="text-app-text-muted">Q:</span>
+                    <span className="font-semibold text-app-text">
+                      {remainingQ}
+                      <span className="text-[7px] text-app-text-muted">/10</span>
+                    </span>
                   </div>
-                )}
-              </div>
+                  <div className="flex items-center gap-1 px-2 py-1 tabular-nums">
+                    <span className="text-app-text-muted">G:</span>
+                    <span className="font-semibold text-app-accent">
+                      {remainingG}
+                      <span className="text-[7px] text-app-text-muted">/3</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center px-1.5 py-1 text-app-text-secondary">
+                    <span>?</span>
+                  </div>
+                  {showSolved && (
+                    <div className="flex items-center gap-1 bg-app-accent/15 px-2 py-1 font-semibold text-app-accent">
+                      <Trophy size={8} aria-hidden="true" />
+                      <span>Result</span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Bottom-left real Deduction Notebook (collapsed during globe waves) */}
               {isNotebookCollapsed ? (
@@ -748,48 +758,49 @@ export default function GameWalkthroughDemo({ className = '', compact = false }:
         )}
       </div>
 
-      {/* Caption & Step Controls */}
-      <figcaption className={`flex flex-nowrap items-center justify-between gap-1.5 bg-app-surface px-2.5 sm:gap-2 sm:px-3 ${compact ? 'py-1.5' : 'py-2'}`}>
-        <span title={caption} className="min-w-0 flex-1 truncate text-[11px] font-medium text-app-text-secondary sm:text-xs">
-          {caption}
-        </span>
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          <div role="group" aria-label="Demo steps" className="flex items-center gap-0.5 sm:gap-1">
-            {DEMO_STEPS.map((step, index) => {
-              const isActive = index === activeStep;
-              return (
+      {!bare && (
+          <figcaption className={`flex flex-nowrap items-center justify-between gap-1.5 bg-app-surface px-2.5 sm:gap-2 sm:px-3 ${compact ? 'py-1.5' : 'py-2'}`}>
+            <span title={caption} className="min-w-0 flex-1 truncate text-[11px] font-medium text-app-text-secondary sm:text-xs">
+              {caption}
+            </span>
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+              <div role="group" aria-label="Demo steps" className="flex items-center gap-0.5 sm:gap-1">
+                {DEMO_STEPS.map((step, index) => {
+                  const isActive = index === activeStep;
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => jumpToStep(index)}
+                      aria-label={`Jump to step ${index + 1}: ${step.shortLabel}`}
+                      title={step.caption}
+                      className={`cursor-pointer rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus ${
+                        isActive
+                          ? 'border-app-accent bg-app-accent text-app-canvas'
+                          : 'border-app-border/50 bg-app-surface-muted/70 text-app-text-secondary hover:border-app-accent hover:text-app-text'
+                      }`}
+                    >
+                      <span className="hidden sm:inline">{step.shortLabel}</span>
+                      <span className="sm:hidden">{index + 1}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!reducedMotion && (
                 <button
-                  key={step.id}
                   type="button"
-                  onClick={() => jumpToStep(index)}
-                  aria-label={`Jump to step ${index + 1}: ${step.shortLabel}`}
-                  title={step.caption}
-                  className={`cursor-pointer rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus ${
-                    isActive
-                      ? 'border-app-accent bg-app-accent text-app-canvas'
-                      : 'border-app-border/50 bg-app-surface-muted/70 text-app-text-secondary hover:border-app-accent hover:text-app-text'
-                  }`}
+                  onClick={() => setIsPaused((p) => !p)}
+                  aria-label={isPaused ? 'Play walkthrough animation' : 'Pause walkthrough animation'}
+                  title={isPaused ? 'Play' : 'Pause'}
+                  aria-pressed={isPaused}
+                  className="ml-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm border border-app-border/60 bg-app-surface-muted/70 text-app-accent transition-colors hover:border-app-accent hover:bg-app-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
                 >
-                  <span className="hidden sm:inline">{step.shortLabel}</span>
-                  <span className="sm:hidden">{index + 1}</span>
+                  {isPaused ? <Play size={11} aria-hidden="true" /> : <Pause size={11} aria-hidden="true" />}
                 </button>
-              );
-            })}
-          </div>
-          {!reducedMotion && (
-            <button
-              type="button"
-              onClick={() => setIsPaused((p) => !p)}
-              aria-label={isPaused ? 'Play walkthrough animation' : 'Pause walkthrough animation'}
-              title={isPaused ? 'Play' : 'Pause'}
-              aria-pressed={isPaused}
-              className="ml-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm border border-app-border/60 bg-app-surface-muted/70 text-app-accent transition-colors hover:border-app-accent hover:bg-app-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
-            >
-              {isPaused ? <Play size={11} aria-hidden="true" /> : <Pause size={11} aria-hidden="true" />}
-            </button>
-          )}
-        </div>
-      </figcaption>
+              )}
+            </div>
+          </figcaption>
+      )}
     </figure>
   );
 }

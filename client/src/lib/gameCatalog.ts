@@ -81,9 +81,9 @@ export const gameCatalog: CatalogGroup[] = [
     { path: '/countydle', name: 'Countydle', geography: 'uk' },
   ] },
   { id: 'daily', title: 'Daily guessing', games: [
-    { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide' },
-    { path: '/flagdle', name: 'Flagdle', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 2 },
-    { path: '/flag-shades', name: 'Flag Shades', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 3 },
+    { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide', primary: 2 },
+    { path: '/flagdle', name: 'Flagdle', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 3 },
+    { path: '/flag-shades', name: 'Flag Shades', geography: 'worldwide', artworkUrls: worldFlagSamples, primary: 4 },
     { path: '/world-plates', name: 'World Plates', geography: 'worldwide' },
     { path: '/herby-powiatow', name: 'County Coats of Arms', geography: 'poland' },
     { path: '/flagi-powiatow', name: 'County Flags', geography: 'poland', artworkUrl: countyFlagArtworkUrl, artworkFallbackUrl: countyFlagArtworkFallbackUrl },

@@ -15,7 +15,7 @@ type RouteMetadata = PageMetadataInput & { pageType?: string };
 const publicPages: Record<string, RouteMetadata> = {
   '/': {
     title: 'Countrydle: Daily Country Guessing and Geography Games',
-    description: 'Guess the daily country with yes-or-no questions, then explore geography games featuring flags, coats of arms, continents, regions and friend duels. The daily country resets at 00:00 UTC.',
+    description: 'Guess the daily country with yes-or-no questions or find it in Atlas Link, then try flags, coats of arms, map quizzes and friend duels. Daily puzzles reset at 00:00 UTC.',
   },
   '/about': {
     title: 'About Countrydle: Publisher, Geography Data and Limitations',

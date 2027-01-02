@@ -78,7 +78,7 @@ const EXPLORE_HUB_TILES: readonly ExploreHubTile[] = [
     accent: 'border-t-[#2a5942]',
     description: 'Countrydle yes-or-no deduction and Atlas Link shared-trait detective maps across the world and regions.',
     tags: ['World', 'Atlas Link', 'Continents', 'Regions'],
-    artwork: { name: 'Countrydle', path: '/game', geography: 'worldwide' },
+    artwork: { name: 'Question games', path: '/explore/questions', geography: 'worldwide' },
     cta: 'Open Question Games',
     icon: HelpCircle,
   },

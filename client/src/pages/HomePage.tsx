@@ -1,26 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Keyboard, MapPin, MessageSquare, Play, Users } from 'lucide-react';
+import { ArrowRight, Keyboard, MapPin, Play } from 'lucide-react';
 import ExploreGameArtwork from '../components/ExploreGameArtwork';
+import AtlasLinkWalkthroughDemo from '../components/AtlasLinkWalkthroughDemo';
 import GameWalkthroughDemo from '../components/GameWalkthroughDemo';
 import { useDailyDate } from '../hooks/useDailyClock';
 import { useAuthStore } from '../stores/authStore';
 import { useCountryGameStore } from '../stores/gameStore';
 import { isPrerenderCapture } from '../lib/pageMetadata';
-import { primaryGames, type CatalogGeography } from '../lib/gameCatalog';
+import { primaryGames } from '../lib/gameCatalog';
 import { MAP_QUIZ_CATALOG } from '../lib/mapQuizCatalog';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
-
-const primaryByPath = new Map(primaryGames.map((game) => [game.path, game]));
-const featuredGame = (path: string, name: string, geography: CatalogGeography) =>
-  primaryByPath.get(path) ?? { path, name, geography };
-
-const FEATURED_GAMES = [
-  featuredGame('/game', 'Countrydle', 'worldwide'),
-  featuredGame('/flagdle', 'Flagdle', 'worldwide'),
-  featuredGame('/flag-shades', 'Flag Shades', 'worldwide'),
-  { path: '/atlas-link', name: 'Atlas Link', geography: 'worldwide' as CatalogGeography },
-];
 
 const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: string; badge?: string }> = {
   '/game': {
@@ -51,6 +41,16 @@ const MODE_SUMMARIES: Record<string, { tag: string; summary: string; stripe: str
   },
 };
 
+function readAtlasLinkProgress(date: string): 'new' | 'started' | 'finished' {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`atlas_link_daily_${date}`) ?? 'null');
+    if (saved?.isGameOver) return 'finished';
+    return saved?.records?.length ? 'started' : 'new';
+  } catch {
+    return 'new';
+  }
+}
+
 interface HomeMapTile {
   key: string;
   name: string;
@@ -59,6 +59,11 @@ interface HomeMapTile {
   countLabel: string;
   hasTypeMode: boolean;
 }
+
+const HERO_DEMOS = [
+  { id: 'countrydle', name: 'Countrydle', Demo: GameWalkthroughDemo, activeColor: 'bg-app-accent text-app-canvas' },
+  { id: 'atlas', name: 'Atlas Link', Demo: AtlasLinkWalkthroughDemo, activeColor: 'bg-[#8a5f28] text-white' },
+] as const;
 
 const CITY_TILES: HomeMapTile[] = MAP_QUIZ_CATALOG
   .filter((entry) => entry.category === 'city')
@@ -106,6 +111,7 @@ export default function HomePage() {
   const authLoading = useAuthStore((state) => state.isLoading);
   const { gameState, dailyDate, isGuest, isLoading, error, fetchGameState } = useCountryGameStore();
   const [newMapCategory, setNewMapCategory] = useState<'city' | 'region'>('city');
+  const [demo, setDemo] = useState<(typeof HERO_DEMOS)[number]['id']>('countrydle');
   const capture = isPrerenderCapture();
 
   useEffect(() => {
@@ -128,56 +134,56 @@ export default function HomePage() {
     : null;
   const hasStarted = currentGuestState && (currentGuestState.questions_asked > 0 || currentGuestState.guesses_made > 0);
 
-  const playLabel = currentGuestState?.is_game_over
-    ? 'View result'
+  // Atlas Link keeps daily progress in localStorage for guests and accounts alike.
+  const atlasProgress = capture ? 'new' : readAtlasLinkProgress(today);
+  const atlasLabel = {
+    new: 'Play Atlas Link',
+    started: 'Continue Atlas Link',
+    finished: 'View Atlas Link result',
+  }[atlasProgress];
+
+  const countrydleLabel = currentGuestState?.is_game_over
+    ? 'View Countrydle result'
     : hasStarted
-      ? 'Continue'
-      : 'Play';
+      ? 'Continue Countrydle'
+      : 'Play Countrydle';
 
   const progressNote = currentGuestState?.is_game_over
-    ? 'Today’s puzzle is complete.'
+    ? 'Today’s Countrydle is complete.'
     : hasStarted
-      ? `${currentGuestState.remaining_questions} questions and ${currentGuestState.remaining_guesses} guesses left today.`
+      ? `Countrydle: ${currentGuestState.remaining_questions} questions and ${currentGuestState.remaining_guesses} guesses left today.`
       : null;
+
+  const mainGames = [
+    { path: '/game', label: countrydleLabel, color: 'bg-app-accent text-app-canvas hover:bg-app-accent-hover' },
+    { path: '/atlas-link', label: atlasLabel, color: 'bg-[#8a5f28] text-white hover:bg-[#74501f]' },
+  ];
 
   const activeTiles = newMapCategory === 'city' ? CITY_TILES : REGION_TILES;
 
   return (
     <div className="mx-auto min-w-0 max-w-6xl space-y-10 pb-10 text-app-text md:space-y-12 md:pb-14">
       {/* Hero */}
-      <section aria-labelledby="home-heading" className="grid min-w-0 items-center gap-7 border-b border-app-border py-6 text-center sm:py-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-10 lg:py-9">
+      <section aria-labelledby="home-heading" className="grid min-w-0 grid-cols-1 items-center gap-7 border-b border-app-border py-6 text-center sm:py-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-10 lg:py-9">
         <div className="min-w-0">
           <h1 id="home-heading" className="font-serif text-[2.5rem] font-semibold leading-[1.04] tracking-tight text-app-text sm:text-5xl md:text-[3.5rem] lg:text-[4rem] xl:text-[4.5rem]">
             Countrydle<span className="text-app-accent">.</span>
           </h1>
           <p className="mt-2.5 font-serif text-lg font-medium text-app-accent sm:text-xl lg:text-[1.2rem] xl:text-[1.35rem]">
-            One hidden country. 10 questions, 3 guesses.
+            Two daily ways to find the hidden country.
           </p>
 
-          <div className="mx-auto mt-7 flex w-full max-w-[440px] flex-col gap-2.5 sm:mt-8 sm:gap-3 lg:mt-8 lg:max-w-full">
-            <Link
-              to="/game"
-              className="inline-flex min-h-[58px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm bg-app-accent px-6 py-4 text-base font-semibold text-app-canvas shadow-[0_2px_10px_rgba(85,75,57,0.2)] transition-all hover:-translate-y-0.5 hover:bg-app-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[62px] sm:text-[17px] lg:min-h-[66px] lg:text-lg"
-            >
-              <span>{playLabel}</span>
-              <ArrowRight size={18} className="shrink-0" aria-hidden="true" />
-            </Link>
-            <div className="grid grid-cols-2 gap-2.5 lg:gap-3">
+          <div className="mx-auto mt-7 grid w-full max-w-[440px] grid-cols-1 gap-3 sm:mt-8">
+            {mainGames.map((game) => (
               <Link
-                to="/friends"
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-2.5 py-3 text-[13px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[50px] sm:px-4 sm:text-[14px] lg:min-h-[54px] lg:text-[15px]"
+                key={game.path}
+                to={game.path}
+                className={`flex min-h-[58px] w-full items-center justify-center gap-1.5 rounded-sm px-3 py-4 text-base font-semibold shadow-[0_2px_10px_rgba(85,75,57,0.2)] transition-all hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus lg:min-h-[66px] lg:text-lg ${game.color}`}
               >
-                <Users size={15} className="shrink-0 text-app-accent" aria-hidden="true" />
-                <span>Play with a friend</span>
+                {game.label}
+                <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
               </Link>
-              <Link
-                to="/contact"
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-app-border bg-app-surface px-2.5 py-3 text-[13px] font-semibold text-app-text transition-colors hover:border-app-accent hover:bg-app-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-focus sm:min-h-[50px] sm:px-4 sm:text-[14px] lg:min-h-[54px] lg:text-[15px]"
-              >
-                <MessageSquare size={15} className="shrink-0 text-app-accent" aria-hidden="true" />
-                <span>Suggestions</span>
-              </Link>
-            </div>
+            ))}
           </div>
 
           {progressNote && (
@@ -188,7 +194,37 @@ export default function HomePage() {
         </div>
 
         <div className="mx-auto w-full max-w-[540px] lg:max-w-none">
-          <GameWalkthroughDemo />
+          <div role="group" aria-label="Demo shown" className="mx-auto mb-2.5 flex w-fit gap-0.5 rounded-sm border border-app-border bg-app-surface-muted p-0.5">
+            {HERO_DEMOS.map(({ id, name, activeColor }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={demo === id}
+                onClick={() => setDemo(id)}
+                className={`cursor-pointer rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  demo === id ? activeColor : 'text-app-text-secondary hover:text-app-text'
+                }`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {/* Both demos stay mounted in one cell, so switching cross-fades without reloading a globe. */}
+          <div className="grid grid-cols-1">
+            {HERO_DEMOS.map(({ id, Demo }, index) => {
+              const active = demo === id;
+              if (capture && !active) return null;
+              return (
+                <div
+                  key={id}
+                  inert={!active}
+                  className={`col-start-1 row-start-1 min-w-0 transition-opacity duration-700 motion-reduce:transition-none ${active ? 'opacity-100' : 'opacity-0'}`}
+                >
+                  <Demo bare active={active} onLoopEnd={() => setDemo(HERO_DEMOS[(index + 1) % HERO_DEMOS.length].id)} />
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -201,7 +237,7 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-          {FEATURED_GAMES.map((game) => {
+          {primaryGames.map((game) => {
             const meta = MODE_SUMMARIES[game.path] ?? {
               tag: 'Daily puzzle',
               summary: 'Test your geography knowledge.',
