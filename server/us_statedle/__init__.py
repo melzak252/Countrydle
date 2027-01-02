@@ -1,7 +1,8 @@
 from db.models import USStatedleGuess, USStatedleQuestion, USStatedleState
+from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
-    lock_question_state, claim_guest_progress, parse_guest_sync_date,
+    lock_question_state,
 )
 import time
 from typing import Union, List
@@ -9,7 +10,7 @@ from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, Response
 from utils.guest_session import (
-    create_guest_game_token, read_guest_game_token, record_guest_action, link_guest_participation,
+    create_guest_game_token, read_guest_game_token, record_guest_action,
     get_guest_identity,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
@@ -113,31 +114,26 @@ async def sync_guest_data(
     if not day_state:
         raise HTTPException(status_code=404, detail="Game for this date not found.")
 
-    state = await USStatedleStateRepository(session).get_state(user, day_state)
+    state_repo = USStatedleStateRepository(session)
+    state = await state_repo.get_state(user, day_state)
     if state is None:
-        state = await USStatedleStateRepository(session).create_state(
+        state = await state_repo.create_state(
             user,
             day_state,
             max_questions=USSTATEDLE_CONFIG.max_questions,
             max_guesses=USSTATEDLE_CONFIG.max_guesses,
         )
-    state = await lock_question_state(session, USStatedleState, user.id, day_state.id) or state
-    
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        linked = await link_guest_participation(session, request, "us_statedle", day_state.id, user.id)
-        if linked is not None:
-            await session.commit()
-        return await get_state(user, session)
-
-    await claim_guest_progress(
+    state = await reconcile_guest_progress(
         session, request, state, "us_statedle", USSTATEDLE_CONFIG, USStatedleGuess, USStatedleQuestion,
         question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
-    
+    if state is None:
+        return await get_state(user, session)
+
     if state.won:
-        streak = (await USStatedleStateRepository(session).get_current_streak(user.id, day_state.date)) + 1
-        state.points = await USStatedleStateRepository(session).calc_points(state, streak=streak)
-    await USStatedleStateRepository(session).update_state(state)
+        streak = (await state_repo.get_current_streak(user.id, day_state.date)) + 1
+        state.points = await state_repo.calc_points(state, streak=streak)
+    await state_repo.update_state(state)
     
     return await get_state(user, session)
 

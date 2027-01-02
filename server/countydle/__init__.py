@@ -16,12 +16,11 @@ from db.repositories.countydle import (
     CountydleStateRepository,
 )
 from db.repositories.english_county import EnglishCountyRepository
+from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
-    claim_guest_progress,
     consume_question,
     is_answered,
     lock_question_state,
-    parse_guest_sync_date,
     record_invalid_question,
     require_question_available,
     unresolved_question,
@@ -47,7 +46,6 @@ from utils.geo import enhance_guess_with_hint
 from utils.guest_session import (
     create_guest_game_token,
     get_guest_identity,
-    link_guest_participation,
     read_guest_game_token,
     record_guest_action,
 )
@@ -157,26 +155,21 @@ async def sync_guest_data(
     if not day_state:
         raise HTTPException(status_code=404, detail="Game for this date not found.")
 
-    state = await CountydleStateRepository(session).get_state(user, day_state)
+    state_repo = CountydleStateRepository(session)
+    state = await state_repo.get_state(user, day_state)
     if state is None:
-        state = await CountydleStateRepository(session).create_state(
+        state = await state_repo.create_state(
             user,
             day_state,
             max_questions=COUNTYDLE_CONFIG.max_questions,
             max_guesses=COUNTYDLE_CONFIG.max_guesses,
         )
-    state = await lock_question_state(session, CountydleState, user.id, day_state.id) or state
-
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        linked = await link_guest_participation(session, request, "countydle", day_state.id, user.id)
-        if linked is not None:
-            await session.commit()
-        return await get_state(user, session)
-
-    await claim_guest_progress(
+    state = await reconcile_guest_progress(
         session, request, state, "countydle", COUNTYDLE_CONFIG, CountydleGuess, CountydleQuestion,
         question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
+    if state is None:
+        return await get_state(user, session)
     # Guest guess rows carry no browser identity here; the snapshot only fills in their text.
     for guess in sync_data.guesses[:state.guesses_made]:
         is_correct = guess.county_id == day_state.county_id
@@ -193,11 +186,9 @@ async def sync_guest_data(
         await CountydleGuessRepository(session).add_guess(guess_create, commit=False)
 
     if state.won:
-        streak = (
-            await CountydleStateRepository(session).get_current_streak(user.id, day_state.date)
-        ) + 1
-        state.points = await CountydleStateRepository(session).calc_points(state, streak=streak)
-    await CountydleStateRepository(session).update_state(state)
+        streak = (await state_repo.get_current_streak(user.id, day_state.date)) + 1
+        state.points = await state_repo.calc_points(state, streak=streak)
+    await state_repo.update_state(state)
 
     return await get_state(user, session)
 

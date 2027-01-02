@@ -21,11 +21,10 @@ from db.repositories.flagdle import (
     FlagdleQuestionRepository,
     FlagdleStateRepository,
 )
+from db.repositories.guest_sync import claim_guest_progress, parse_guest_sync_date
 from db.repositories.question_accounting import (
-    claim_guest_progress,
     consume_question,
     lock_question_state,
-    parse_guest_sync_date,
     record_invalid_question,
 )
 from flagdle.gameplay import get_state

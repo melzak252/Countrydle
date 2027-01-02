@@ -1,7 +1,8 @@
 from db.models.continental import ContinentalState
+from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
-    lock_question_state, claim_guest_progress, parse_guest_sync_date,
+    lock_question_state,
 )
 from datetime import datetime
 import time
@@ -52,7 +53,7 @@ from schemas.user import UserDisplay
 from users.utils import get_admin_user, get_current_or_guest_user, get_current_user
 from utils.geo import enhance_guess_with_hint
 from utils.guest_session import (
-    create_guest_game_token, record_guest_action, link_guest_participation,
+    create_guest_game_token, record_guest_action,
     get_guest_identity, get_guest_question_history, read_guest_identity,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
@@ -112,20 +113,13 @@ async def sync_guest_data(
         max_questions=CONTINENTAL_CONFIG.max_questions,
         max_guesses=CONTINENTAL_CONFIG.max_guesses,
     )
-    state = await lock_question_state(session, ContinentalState, user.id, day.id) or state
-
-    # If user already has progress on server, ignore guest sync
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        linked = await link_guest_participation(session, request, f"continental:{continent.value}", day.id, user.id)
-        if linked is not None:
-            await session.commit()
-        return await get_state(continent, user, session)
-
-    await claim_guest_progress(
+    state = await reconcile_guest_progress(
         session, request, state, f"continental:{continent.value}", CONTINENTAL_CONFIG,
         ContinentalGuess, ContinentalQuestion,
         question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
+    if state is None:
+        return await get_state(continent, user, session)
 
     if state.won:
         current_streak = (await state_repo.get_current_streak(user.id, day.date, continent)) + 1
