@@ -96,6 +96,8 @@ SIGNATURE_FEATURE_PREFIXES: frozenset[str] = frozenset(
         "nature",
     }
 )
+# Crop clues are fallback options, with at most one per game.
+CROP_FEATURES: frozenset[str] = frozenset({"agri:rice", "agri:wheat"})
 HARD_MODE_EXCLUDED_FEATURES: frozenset[str] = frozenset(
     {
         # Sports & pop-culture trivia (hard to deduce without highlights)
@@ -113,6 +115,10 @@ HARD_MODE_EXCLUDED_FEATURES: frozenset[str] = frozenset(
         "nature:penguins",
         "nature:tigers",
         "nature:elephants",
+        "nature:monkeys",
+        # Crop lists depend on a production cutoff players cannot see
+        "agri:rice",
+        "agri:wheat",
         # Encyclopedia geography & detail flag emblems
         "geo:capital_not_largest",
         "geo:multi_timezone",
@@ -135,8 +141,14 @@ CHRISTIAN_RELIGIONS: frozenset[str] = frozenset(
     {"Catholic", "Protestant", "Orthodox", "Christianity"}
 )
 
+# Normal, guess 5 onwards with at most 20 countries left: the share of them a clue
+# should keep (low, high, preferred).
+NORMAL_LATE_WINDOW: tuple[float, float, float] = (0.45, 0.70, 0.575)
+
 EXCLUDED_COUNTRY_FEATURES: set[tuple[str, str]] = {
     ("Qatar", "org:OPEC"),
+    # Expelled in March 2022; the KB still lists it.
+    ("Russia", "org:Council of Europe"),
     ("Pakistan", "subregion:Central Asia"),
     ("Bahamas", "subregion:North America"),
     ("Italy", "subregion:Western Europe"),
@@ -240,6 +252,8 @@ FAMOUS_ORGS: dict[str, str] = {
     "GCC": "GCC",
     "Schengen": "Schengen",
     "EMU": "Eurozone",
+    "Council of Europe": "Council of Europe",
+    "OIC": "OIC (Islamic Cooperation)",
 }
 
 SIMPLE_FLAG_COLORS: frozenset[str] = frozenset(
@@ -718,6 +732,218 @@ CURATED_FEATURE_GROUPS: tuple[
             "Bangladesh", "Bhutan", "Cambodia", "China", "India", "Indonesia",
             "Laos", "Malaysia", "Myanmar", "Nepal", "Sri Lanka", "Thailand",
             "Vietnam",
+        ),
+    ),
+    # Smithsonian GVP Volcanoes of the World (checked 2027-01-02): confirmed
+    # eruption since 1800 on land. Border volcanoes count for each named country;
+    # separate overseas territories do not. Norway (Jan Mayen) and South Africa
+    # (Marion Island) are left out: they only qualify via remote islands.
+    (
+        "geo:volcano_since_1800",
+        "geo",
+        "Has a volcano that erupted since 1800",
+        "Volcano since 1800",
+        (
+            "Argentina", "Bolivia", "Cameroon", "Canada", "Cape Verde",
+            "Chile", "China", "Colombia", "Comoros", "Costa Rica",
+            "Democratic Republic of the Congo", "Djibouti", "Dominica",
+            "Ecuador", "El Salvador", "Equatorial Guinea", "Eritrea",
+            "Ethiopia", "France", "Greece", "Guatemala", "Iceland", "India",
+            "Indonesia", "Italy", "Japan", "Kenya", "Mexico", "New Zealand",
+            "Nicaragua", "North Korea", "Papua New Guinea", "Peru",
+            "Philippines", "Portugal", "Russia",
+            "Saint Vincent and the Grenadines", "Samoa", "Saudi Arabia",
+            "Solomon Islands", "Spain", "Taiwan", "Tanzania", "Tonga",
+            "Turkey", "United States", "Vanuatu", "Yemen",
+        ),
+    ),
+    # ASM Mammal Diversity Database v2.5 (2026-07-28), CC BY 4.0,
+    # zenodo.org/records/21654811. Extant wild monkeys (Cercopithecidae, Cebidae,
+    # Atelidae, Aotidae, Pitheciidae, Callitrichidae); apes, captive and recently
+    # introduced populations excluded. East Timor is omitted: its only species is
+    # probably an ancient human introduction. France counts via French Guiana.
+    (
+        "nature:monkeys",
+        "geo",
+        "Has native monkey species",
+        "Native monkey species",
+        (
+            "Afghanistan", "Algeria", "Angola", "Argentina", "Bangladesh",
+            "Belize", "Benin", "Bhutan", "Bolivia", "Botswana", "Brazil",
+            "Brunei", "Burkina Faso", "Burundi", "Cambodia", "Cameroon",
+            "Central African Republic", "Chad", "China", "Colombia",
+            "Costa Rica", "Democratic Republic of the Congo", "Djibouti",
+            "Ecuador", "El Salvador", "Equatorial Guinea", "Eritrea",
+            "Eswatini", "Ethiopia", "France", "Gabon", "Gambia", "Ghana",
+            "Guatemala", "Guinea", "Guinea-Bissau", "Guyana", "Honduras",
+            "India", "Indonesia", "Ivory Coast", "Japan", "Kenya", "Laos",
+            "Lesotho", "Liberia", "Malawi", "Malaysia", "Mali", "Mauritania",
+            "Mexico", "Morocco", "Mozambique", "Myanmar", "Namibia", "Nepal",
+            "Nicaragua", "Niger", "Nigeria", "Pakistan", "Panama", "Paraguay",
+            "Peru", "Philippines", "Republic of the Congo", "Rwanda",
+            "Saudi Arabia", "Senegal", "Sierra Leone", "Singapore", "Somalia",
+            "South Africa", "South Sudan", "Sri Lanka", "Sudan", "Suriname",
+            "Taiwan", "Tanzania", "Thailand", "Togo", "Trinidad and Tobago",
+            "Uganda", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe",
+        ),
+    ),
+    # FAO production via Our World in Data: at least 5,000 tonnes in 2023 or
+    # 2024, so token harvests do not count.
+    (
+        "agri:rice",
+        "geo",
+        "Grows rice",
+        "Grows rice",
+        (
+            "Afghanistan", "Angola", "Argentina", "Australia", "Azerbaijan",
+            "Bangladesh", "Belize", "Benin", "Bhutan", "Bolivia", "Brazil",
+            "Bulgaria", "Burkina Faso", "Burundi", "Cambodia", "Cameroon",
+            "Central African Republic", "Chad", "Chile", "China", "Colombia",
+            "Costa Rica", "Cuba", "Democratic Republic of the Congo",
+            "Dominican Republic", "East Timor", "Ecuador", "Egypt",
+            "El Salvador", "Ethiopia", "Fiji", "France", "Gambia", "Ghana",
+            "Greece", "Guatemala", "Guinea", "Guinea-Bissau", "Guyana",
+            "Haiti", "Honduras", "Hungary", "India", "Indonesia", "Iran",
+            "Iraq", "Italy", "Ivory Coast", "Japan", "Kazakhstan", "Kenya",
+            "Kyrgyzstan", "Laos", "Liberia", "Madagascar", "Malawi",
+            "Malaysia", "Mali", "Mauritania", "Mexico", "Morocco",
+            "Mozambique", "Myanmar", "Nepal", "Nicaragua", "Niger", "Nigeria",
+            "North Korea", "North Macedonia", "Pakistan", "Panama", "Paraguay",
+            "Peru", "Philippines", "Portugal", "Romania", "Russia", "Rwanda",
+            "Senegal", "Sierra Leone", "South Korea", "South Sudan", "Spain",
+            "Sri Lanka", "Sudan", "Suriname", "Taiwan", "Tajikistan",
+            "Tanzania", "Thailand", "Togo", "Turkey", "Turkmenistan", "Uganda",
+            "Ukraine", "United States", "Uruguay", "Uzbekistan", "Venezuela",
+            "Vietnam", "Zambia",
+        ),
+    ),
+    # Same source and floor as rice. Kosovo is missing from FAO data and added
+    # from its own agriculture ministry's figures.
+    (
+        "agri:wheat",
+        "geo",
+        "Grows wheat",
+        "Grows wheat",
+        (
+            "Afghanistan", "Albania", "Algeria", "Angola", "Argentina",
+            "Armenia", "Australia", "Austria", "Azerbaijan", "Bangladesh",
+            "Belarus", "Belgium", "Bolivia", "Bosnia and Herzegovina",
+            "Brazil", "Bulgaria", "Burundi", "Canada", "Chile", "China",
+            "Colombia", "Croatia", "Cyprus", "Czech Republic",
+            "Democratic Republic of the Congo", "Denmark", "Ecuador", "Egypt",
+            "Eritrea", "Estonia", "Ethiopia", "Finland", "France", "Georgia",
+            "Germany", "Greece", "Hungary", "India", "Iran", "Iraq", "Ireland",
+            "Italy", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kosovo",
+            "Kyrgyzstan", "Latvia", "Lebanon", "Lesotho", "Libya", "Lithuania",
+            "Luxembourg", "Mali", "Mexico", "Moldova", "Mongolia", "Morocco",
+            "Mozambique", "Myanmar", "Namibia", "Nepal", "Netherlands",
+            "New Zealand", "Niger", "Nigeria", "North Korea",
+            "North Macedonia", "Norway", "Oman", "Pakistan", "Paraguay",
+            "Peru", "Poland", "Portugal", "Romania", "Russia", "Rwanda",
+            "Saudi Arabia", "Serbia", "Slovakia", "Slovenia", "South Africa",
+            "South Korea", "Spain", "Sudan", "Sweden", "Switzerland", "Syria",
+            "Taiwan", "Tajikistan", "Tanzania", "Tunisia", "Turkey",
+            "Turkmenistan", "Uganda", "Ukraine", "United Kingdom",
+            "United States", "Uruguay", "Uzbekistan", "Yemen", "Zambia",
+            "Zimbabwe",
+        ),
+    ),
+    # RESOLVE Ecoregions 2017 (CC BY 4.0) moist and dry broadleaf forest
+    # between the tropics: at least 1,000 km2, or 10% of the country and 50
+    # km2. Somalia and Cape Verde are left out because almost no tree cover
+    # remains.
+    (
+        "nature:tropical_forest",
+        "geo",
+        "Has tropical forest",
+        "Tropical forest",
+        (
+            "Angola", "Antigua and Barbuda", "Argentina", "Australia",
+            "Bangladesh", "Belize", "Benin", "Bolivia", "Brazil", "Brunei",
+            "Burundi", "Cambodia", "Cameroon", "Central African Republic",
+            "China", "Colombia", "Comoros", "Costa Rica", "Cuba",
+            "Democratic Republic of the Congo", "Dominica",
+            "Dominican Republic", "East Timor", "Ecuador", "El Salvador",
+            "Equatorial Guinea", "Ethiopia", "Federated States of Micronesia",
+            "Fiji", "France", "Gabon", "Ghana", "Grenada", "Guatemala",
+            "Guinea", "Guyana", "Haiti", "Honduras", "India", "Indonesia",
+            "Ivory Coast", "Jamaica", "Kenya", "Laos", "Liberia", "Madagascar",
+            "Malaysia", "Mauritius", "Mexico", "Mozambique", "Myanmar",
+            "Nicaragua", "Nigeria", "Palau", "Panama", "Papua New Guinea",
+            "Paraguay", "Peru", "Philippines", "Republic of the Congo",
+            "Rwanda", "Saint Kitts and Nevis", "Saint Lucia",
+            "Saint Vincent and the Grenadines", "Samoa",
+            "Sao Tome and Principe", "Seychelles", "Sierra Leone", "Singapore",
+            "Solomon Islands", "South Sudan", "Sri Lanka", "Suriname",
+            "Taiwan", "Tanzania", "Thailand", "Togo", "Tonga",
+            "Trinidad and Tobago", "Uganda", "United States", "Vanuatu",
+            "Venezuela", "Vietnam", "Zambia",
+        ),
+    ),
+    # Nationwide official languages, from CLDR, Wikidata and the CIA World
+    # Factbook, corrected for newer constitutions (Mali 2023, Burkina Faso
+    # 2024, Guinea 2025). Regional-only, sign and disputed cases do not count.
+    (
+        "lang:two_official",
+        "language",
+        "Has two or more official languages",
+        "2+ official languages",
+        (
+            "Afghanistan", "Algeria", "Belarus", "Belgium", "Bolivia",
+            "Bosnia and Herzegovina", "Burkina Faso", "Burundi", "Cameroon",
+            "Canada", "Central African Republic", "Chad", "Comoros", "Cyprus",
+            "Djibouti", "East Timor", "Equatorial Guinea", "Eritrea",
+            "Eswatini", "Fiji", "Finland", "Guinea", "Haiti", "India", "Iraq",
+            "Ireland", "Kenya", "Kiribati", "Kosovo", "Kyrgyzstan", "Lesotho",
+            "Luxembourg", "Madagascar", "Mali", "Malta", "Marshall Islands",
+            "Morocco", "Nauru", "New Zealand", "North Macedonia", "Pakistan",
+            "Palau", "Papua New Guinea", "Paraguay", "Philippines", "Rwanda",
+            "Samoa", "Seychelles", "Singapore", "Somalia", "South Africa",
+            "Sri Lanka", "Sudan", "Switzerland", "Tanzania", "Tonga", "Tuvalu",
+            "Uganda", "Vanuatu", "Zimbabwe",
+        ),
+    ),
+    # Same sources; de facto official languages such as English in Australia
+    # count. French is no longer official in Mali, Burkina Faso or Niger.
+    (
+        "lang:indo_european",
+        "language",
+        "Has an official Indo-European language",
+        "Indo-European",
+        (
+            "Afghanistan", "Albania", "Andorra", "Angola",
+            "Antigua and Barbuda", "Argentina", "Armenia", "Australia",
+            "Austria", "Bahamas", "Bangladesh", "Barbados", "Belarus",
+            "Belgium", "Belize", "Benin", "Bolivia", "Bosnia and Herzegovina",
+            "Botswana", "Brazil", "Bulgaria", "Burundi", "Cameroon", "Canada",
+            "Cape Verde", "Central African Republic", "Chad", "Chile",
+            "Colombia", "Comoros", "Costa Rica", "Croatia", "Cuba", "Cyprus",
+            "Czech Republic", "Democratic Republic of the Congo", "Denmark",
+            "Djibouti", "Dominica", "Dominican Republic", "East Timor",
+            "Ecuador", "El Salvador", "Equatorial Guinea", "Eritrea",
+            "Eswatini", "Federated States of Micronesia", "Fiji", "Finland",
+            "France", "Gabon", "Gambia", "Germany", "Ghana", "Greece",
+            "Grenada", "Guatemala", "Guinea", "Guinea-Bissau", "Guyana",
+            "Haiti", "Honduras", "Iceland", "India", "Iran", "Iraq", "Ireland",
+            "Italy", "Ivory Coast", "Jamaica", "Kenya", "Kiribati", "Kosovo",
+            "Kyrgyzstan", "Latvia", "Lesotho", "Liberia", "Liechtenstein",
+            "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Maldives",
+            "Malta", "Marshall Islands", "Mauritius", "Mexico", "Moldova",
+            "Monaco", "Montenegro", "Mozambique", "Namibia", "Nauru", "Nepal",
+            "Netherlands", "New Zealand", "Nicaragua", "Nigeria",
+            "North Macedonia", "Norway", "Pakistan", "Palau", "Panama",
+            "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Poland",
+            "Portugal", "Republic of the Congo", "Romania", "Russia", "Rwanda",
+            "Saint Kitts and Nevis", "Saint Lucia",
+            "Saint Vincent and the Grenadines", "Samoa", "San Marino",
+            "Sao Tome and Principe", "Senegal", "Serbia", "Seychelles",
+            "Sierra Leone", "Singapore", "Slovakia", "Slovenia",
+            "Solomon Islands", "South Africa", "South Sudan", "Spain",
+            "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland",
+            "Tajikistan", "Tanzania", "Togo", "Tonga", "Trinidad and Tobago",
+            "Tuvalu", "Uganda", "Ukraine", "United Kingdom", "United States",
+            "Uruguay", "Vanuatu", "Vatican City", "Venezuela", "Zambia",
+            "Zimbabwe",
         ),
     ),
 )
@@ -1248,6 +1474,9 @@ def _build_index(db_path: Path) -> AtlasLinkIndex:
 
         # Curated historical, geographic, science/power, writing script & sports groups
         for fkey, fcat, flabel, fshort, members in CURATED_FEATURE_GROUPS:
+            # Keep the crop data and selection rules, but leave crops out of play.
+            if fkey in CROP_FEATURES:
+                continue
             for raw_name in members:
                 cid = name_to_id.get(normalize_country_key(raw_name))
                 if cid is not None and cid in eligible_set:
@@ -1530,8 +1759,11 @@ def _pick_clue_for_click(
         )
 
     shared = (index.country_features[guess_id] & index.country_features[target_id]) - used_feats
+    if used_feats & CROP_FEATURES:
+        shared = shared - CROP_FEATURES
     if difficulty == "hard":
         shared = shared - HARD_MODE_EXCLUDED_FEATURES
+    crops = shared & CROP_FEATURES
 
     def _build_feature_return(
         fk: str, feat: FeatureDef, is_flag: bool
@@ -1568,8 +1800,7 @@ def _pick_clue_for_click(
         # Variant E Dynamic Halving (Normal & Hard):
         # - Click 1: random clue leaving [40%, 75%] of board (fallback closest to 57.5%).
         # - Clicks 2-4 (or Click 5+ if pool > 20): random clue leaving [40%, 60%] (fallback 50%).
-        # - Click 5+ when pool <= 20: [25%, 55%] preferring signature clues (borders, rivers,
-        #   mountains, deserts, history, power, scripts, sports, culture, unions).
+        # - Click 5+ when pool <= 20: Normal [45%, 70%], Hard [25%, 55%].
         # - Structural openers (hemi:*, gov:Republic, drive:right): max 1/game, Click 1-2 only.
         # - Excludes flag_color:red / flag_color:white; caps non-R/W flag clues at 1/game.
         struct_used = bool(used_feats & STRUCTURAL_OPENER_FEATURES)
@@ -1611,7 +1842,10 @@ def _pick_clue_for_click(
             if click_number == 1:
                 lo_p, hi_p, mid_ratio = 0.40, 0.75, 0.575
             elif click_number >= 5 and pool_n <= 20:
-                lo_p, hi_p, mid_ratio = 0.25, 0.55, 0.40
+                if difficulty == "normal":
+                    lo_p, hi_p, mid_ratio = NORMAL_LATE_WINDOW
+                else:
+                    lo_p, hi_p, mid_ratio = 0.25, 0.55, 0.40
             else:
                 lo_p, hi_p, mid_ratio = 0.40, 0.60, 0.50
 
@@ -1630,6 +1864,13 @@ def _pick_clue_for_click(
                 return pool
 
             in_win = [c for c in cands if lo_p <= (c[2] / pool_n) <= hi_p]
+            if crops:
+                # A non-crop that fits the retention window beats any crop.
+                # If nothing fits, prefer a non-crop for the closest-fit pick.
+                if in_win:
+                    in_win = [c for c in in_win if c[0] not in crops] or in_win
+                else:
+                    cands = [c for c in cands if c[0] not in crops] or cands
             if in_win:
                 pick_pool = sorted(_select_by_priority(in_win), key=lambda c: c[0])
                 digest = hashlib.sha256(
@@ -1670,35 +1911,31 @@ def _pick_clue_for_click(
                 index, guess, border_key, border_members, clue_pool, rem_unguessed, hide_matches
             )
     else:
-        # Easy mode: strict Tier 1 -> Tier 2 -> Tier 3, narrowest first
-        for tier_rank in (1, 2, 3):
-            if tier_rank == 3 and flag_used:
+        # Easy: prefer non-crops, then use the usual tier and narrowing order.
+        best = None
+        for fk in shared:
+            feat = index.features[fk]
+            if feat.tier_rank == 3 and flag_used:
                 continue
-            tier_candidates: list[tuple[int, int, int, int, str, FeatureDef]] = []
-            for fk in shared:
-                feat = index.features[fk]
-                if feat.tier_rank != tier_rank:
-                    continue
-                after_clue = len(clue_pool & feat.member_ids)
-                if 1 <= after_clue < len(clue_pool):
-                    after_rem = len(rem_unguessed & feat.member_ids)
-                    narrows_rem_pen = 0 if after_rem < len(rem_unguessed) else 1
-                    tier_candidates.append(
-                        (
-                            narrows_rem_pen,
-                            after_rem,
-                            after_clue,
-                            len(feat.member_ids),
-                            fk,
-                            feat,
-                        )
-                    )
-            if tier_candidates:
-                tier_candidates.sort(
-                    key=lambda item: (item[0], item[1], item[2], item[3], item[4])
-                )
-                _, _, _, _, fk, feat = tier_candidates[0]
-                return _build_feature_return(fk, feat, tier_rank == 3)
+            after_clue = len(clue_pool & feat.member_ids)
+            if not (1 <= after_clue < len(clue_pool)):
+                continue
+            after_rem = len(rem_unguessed & feat.member_ids)
+            rank = (
+                fk in crops,
+                feat.tier_rank,
+                after_rem >= len(rem_unguessed),
+                after_rem,
+                after_clue,
+                len(feat.member_ids),
+                fk,
+            )
+            if best is None or rank < best:
+                best = rank
+        if best is not None:
+            fk = best[-1]
+            feat = index.features[fk]
+            return _build_feature_return(fk, feat, feat.tier_rank == 3)
 
     # Tier 4: Dry-click fallback (no new narrowing link)
     overlap_pool = index.country_features[guess_id] & index.country_features[target_id]
