@@ -1,7 +1,9 @@
-from db.models import PowiatdleState
+from db.models import PowiatdleGuess, PowiatdleQuestion, PowiatdleState
+from db.repositories.guess_accounting import save_regional_guess
+from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
-    lock_question_state, claim_guest_questions,
+    lock_question_state,
 )
 import time
 from typing import Union, List
@@ -9,7 +11,7 @@ from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, Response
 from utils.guest_session import (
-    create_guest_game_token, read_guest_game_token, record_guest_action, link_guest_participation,
+    read_guest_game_token, record_guest_action, set_guest_game_cookie,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
 
@@ -40,7 +42,7 @@ from schemas.powiatdle import (
 )
 from users.utils import get_current_or_guest_user, get_current_user, get_admin_user
 import powiatdle.utils as putils
-from game_logic import GameConfig, GameRules, GameState, is_direct_name_win_plan, is_valid_synced_game_state
+from game_logic import POWIATDLE_CONFIG, is_direct_name_win_plan
 from utils.geo import enhance_guess_with_hint
 
 
@@ -53,18 +55,6 @@ router.include_router(heraldry_router)
 router.include_router(flag_router)
 router.include_router(plates_quiz_router)
 router.include_router(map_quiz_router)
-
-POWIATDLE_CONFIG = GameConfig(max_questions=15, max_guesses=3)
-game_rules = GameRules(POWIATDLE_CONFIG)
-
-
-def db_state_to_game_state(db_state) -> GameState:
-    return GameState(
-        questions_used=db_state.questions_asked,
-        guesses_used=db_state.guesses_made,
-        is_won=db_state.won,
-        is_lost=db_state.is_game_over and not db_state.won,
-    )
 
 def format_powiat_guesses(guesses: list, target_powiat_id: int, target_name: str | None = None) -> list[PowiatGuessDisplay]:
     from datetime import datetime
@@ -114,63 +104,32 @@ async def sync_guest_data(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    from datetime import datetime
-    
-    try:
-        game_date = datetime.strptime(sync_data.date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+    game_date = parse_guest_sync_date(sync_data.date)
         
     day_powiat = await PowiatdleDayRepository(session).get_day_powiat_by_date(game_date)
     if not day_powiat:
         raise HTTPException(status_code=404, detail="Game for this date not found.")
 
-    state = await PowiatdleStateRepository(session).get_state(user, day_powiat)
+    state_repo = PowiatdleStateRepository(session)
+    state = await state_repo.get_state(user, day_powiat)
     if state is None:
-        state = await PowiatdleStateRepository(session).create_state(
+        state = await state_repo.create_state(
             user,
             day_powiat,
             max_questions=POWIATDLE_CONFIG.max_questions,
             max_guesses=POWIATDLE_CONFIG.max_guesses,
         )
-    state = await lock_question_state(session, PowiatdleState, user.id, day_powiat.id) or state
-    
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        linked = await link_guest_participation(session, request, "powiatdle", day_powiat.id, user.id)
-        if linked is not None:
-            await session.commit()
+    state = await reconcile_guest_progress(
+        session, request, state, "powiatdle", POWIATDLE_CONFIG, PowiatdleGuess, PowiatdleQuestion,
+        question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
+    )
+    if state is None:
         return await get_state(user, session)
-
-    sync_state = getattr(sync_data, "state", None)
-    if sync_state is not None and not is_valid_synced_game_state(
-        POWIATDLE_CONFIG,
-        guesses_made=sync_state.guesses_made,
-        remaining_guesses=sync_state.remaining_guesses,
-        is_game_over=sync_state.is_game_over,
-        won=sync_state.won,
-        correct_guesses=[
-            guess.powiat_id == day_powiat.powiat_id for guess in sync_data.guesses
-        ],
-        questions_asked=sync_state.questions_asked,
-        remaining_questions=sync_state.remaining_questions,
-        synced_questions=len(sync_data.questions),
-    ):
-        raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
-
-    from db.models import PowiatdleQuestion, PowiatdleGuess
-    from db.repositories.question_accounting import claim_guest_guesses
-    from utils.guest_session import read_guest_identity
-    await claim_guest_questions(
-        session, PowiatdleQuestion, state, sync_data.questions, POWIATDLE_CONFIG.max_questions,
-    )
-
-    claimed_guess_ids = await claim_guest_guesses(
-        session, PowiatdleGuess, user.id, day_powiat.id, read_guest_identity(request), POWIATDLE_CONFIG.max_guesses,
-    )
-    for guess in sync_data.guesses[len(claimed_guess_ids):]:
-        is_correct = False
-        if guess.powiat_id:
-            is_correct = guess.powiat_id == day_powiat.powiat_id
+    # Guest guess rows carry no browser identity here; the snapshot only fills in their text.
+    for guess in sync_data.guesses[:state.guesses_made]:
+        is_correct = guess.powiat_id == day_powiat.powiat_id
+        if is_correct and not state.won:
+            raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
             
         guess_create = PowiatGuessCreate(
             guess=guess.guess,
@@ -181,20 +140,11 @@ async def sync_guest_data(
         )
         await PowiatdleGuessRepository(session).add_guess(guess_create, commit=False)
 
-    state.remaining_guesses = sync_data.state.remaining_guesses
-    state.guesses_made = sync_data.state.guesses_made
-    state.is_game_over = sync_data.state.is_game_over
-    state.won = sync_data.state.won
     
     if state.won:
-        streak = (await PowiatdleStateRepository(session).get_current_streak(user.id, day_powiat.date)) + 1
-        elapsed = sync_data.guesses[-1].elapsed_seconds if sync_data.guesses else None
-        state.points = await PowiatdleStateRepository(session).calc_points(
-            state, elapsed_seconds=elapsed, streak=streak
-        )
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        await link_guest_participation(session, request, "powiatdle", day_powiat.id, user.id)
-    await PowiatdleStateRepository(session).update_state(state)
+        streak = (await state_repo.get_current_streak(user.id, day_powiat.date)) + 1
+        state.points = await state_repo.calc_points(state, streak=streak)
+    await state_repo.update_state(state)
     
     return await get_state(user, session)
 
@@ -511,16 +461,15 @@ async def make_guess(
         if is_correct:
             guess.powiat_id = day_powiat.powiat_id
 
-    guess_num = 1
     if user is None:
-        cookie = request.cookies.get("guest_powiatdle")
-        guest_state = read_guest_game_token(cookie, "powiatdle", day_powiat.id)
-        guesses_count = guest_state["guesses_count"] + 1
-        guess_num = guesses_count
-        won = is_correct
-        is_game_over = is_correct or (guesses_count >= POWIATDLE_CONFIG.max_guesses)
-        token = create_guest_game_token("powiatdle", day_powiat.id, guesses_count, is_game_over, won)
-        response.set_cookie("guest_powiatdle", token, httponly=True, samesite="lax", max_age=86400 * 2)
+        guess_num = await record_guest_action(
+            session, request, response, "powiatdle", day_powiat.id,
+            won=is_correct, max_guesses=POWIATDLE_CONFIG.max_guesses,
+        )
+        set_guest_game_cookie(
+            response, "powiatdle", day_powiat.id, guess_num,
+            is_game_over=is_correct or guess_num >= POWIATDLE_CONFIG.max_guesses, won=is_correct,
+        )
 
         guess_create = PowiatGuessCreate(
             guess=guess.guess,
@@ -530,7 +479,6 @@ async def make_guess(
             answer=is_correct,
             elapsed_seconds=guess.elapsed_seconds,
         )
-        await record_guest_action(session, request, response, "powiatdle", day_powiat.id, won=is_correct)
         saved_guess = await PowiatdleGuessRepository(session).add_guess(guess_create)
 
         hint = enhance_guess_with_hint(
@@ -551,19 +499,13 @@ async def make_guess(
             **hint,
         )
 
-    state = await PowiatdleStateRepository(session).get_state(user, day_powiat)
+    state_repo = PowiatdleStateRepository(session)
+    state = await state_repo.get_state(user, day_powiat)
     if state is None:
-        state = await PowiatdleStateRepository(session).create_state(
+        state = await state_repo.create_state(
             user, day_powiat,
             max_questions=POWIATDLE_CONFIG.max_questions,
             max_guesses=POWIATDLE_CONFIG.max_guesses,
-        )
-
-    current_game_state = db_state_to_game_state(state)
-    if not game_rules.can_make_guess(current_game_state):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No more guesses left or game over!",
         )
 
     guess_create = PowiatGuessCreate(
@@ -574,26 +516,15 @@ async def make_guess(
         answer=is_correct,
     )
 
-    new_guess = await PowiatdleGuessRepository(session).add_guess(guess_create)
-
-    # Update state
-    new_game_state = game_rules.process_guess(current_game_state, is_correct)
-    state.remaining_guesses = POWIATDLE_CONFIG.max_guesses - new_game_state.guesses_used
-    state.guesses_made += 1
-    state.won = new_game_state.is_won
-    state.is_game_over = new_game_state.is_game_over
-
-    if state.won:
-        streak = (await PowiatdleStateRepository(session).get_current_streak(user.id, day_powiat.date)) + 1
-        state.points = await PowiatdleStateRepository(session).calc_points(
-            state, elapsed_seconds=guess.elapsed_seconds, streak=streak
-        )
-    await PowiatdleStateRepository(session).update_state(state)
+    new_guess, guess_num = await save_regional_guess(
+        state, state_repo, PowiatdleGuessRepository(session), guess_create,
+        max_guesses=POWIATDLE_CONFIG.max_guesses, puzzle_date=day_powiat.date, elapsed_seconds=guess.elapsed_seconds,
+    )
 
     hint = enhance_guess_with_hint(
         mode="powiatdle",
         guess_record=new_guess,
-        guess_number=state.guesses_made,
+        guess_number=guess_num,
         max_guesses=POWIATDLE_CONFIG.max_guesses,
         target_id=day_powiat.powiat_id,
         target_name=target_powiat.nazwa if target_powiat else None,

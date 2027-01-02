@@ -14,14 +14,14 @@ from countrydle.local_answering import execute_local_plan
 from countrydle.local_planner import analyze_question_for_local_plan
 from db import get_db
 from db.models import User
-from db.models.flagdle import FlagdleQuestion, FlagdleState
+from db.models.flagdle import FlagdleGuess, FlagdleQuestion, FlagdleState
 from db.repositories.country import CountryRepository
 from db.repositories.flagdle import (
     FlagdleDayRepository,
-    FlagdleGuessRepository,
     FlagdleQuestionRepository,
     FlagdleStateRepository,
 )
+from db.repositories.guest_sync import claim_guest_progress, parse_guest_sync_date
 from db.repositories.question_accounting import (
     consume_question,
     lock_question_state,
@@ -29,11 +29,9 @@ from db.repositories.question_accounting import (
 )
 from flagdle.gameplay import get_state
 from flagdle.shades import flagdle_attr
-from flagdle.utils import UNMASK_ORDER, evaluate_flag_clues
-from game_logic import FLAGDLE_CONFIG, is_valid_synced_game_state
+from game_logic import FLAGDLE_CONFIG
 from schemas.countrydle import InvalidQuestionDisplay, QuestionBase, QuestionCreate
 from schemas.flagdle import (
-    FlagdleGuessCreate,
     FlagdleQuestionDisplay,
     FlagdleStateResponse,
     FlagdleSyncSchema,
@@ -187,19 +185,12 @@ async def sync_guest_data(
     session: AsyncSession = Depends(get_db),
 ):
     """Reconciles guest localStorage progress into user profile upon authentication."""
-    try:
-        game_date = datetime.strptime(sync_data.date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+    game_date = parse_guest_sync_date(sync_data.date)
 
     day_repo = FlagdleDayRepository(session)
     day_flag = await day_repo.get_day_flag_by_date(game_date)
     if not day_flag:
         raise HTTPException(status_code=404, detail="Game for this date not found.")
-
-    target_country = day_flag.country
-    if not target_country:
-        target_country = await CountryRepository(session).get(day_flag.country_id)
 
     state_repo = FlagdleStateRepository(session)
     state = await state_repo.get_state(user, day_flag)
@@ -218,97 +209,15 @@ async def sync_guest_data(
             await state_repo.update_state(state)
         return await get_state(request=request, user=user, session=session)
 
-    correct_guesses = [
-        (
-            guess.country_id == target_country.id
-            if guess.country_id is not None
-            else bool(
-                target_country and guess.guess.strip().casefold() == target_country.name.casefold()
-            )
-        )
-        for guess in sync_data.guesses
-    ]
-    sync_state = getattr(sync_data, "state", None)
-    if sync_state is not None and not is_valid_synced_game_state(
-        FLAGDLE_CONFIG,
-        guesses_made=sync_state.guesses_made,
-        remaining_guesses=sync_state.remaining_guesses,
-        is_game_over=sync_state.is_game_over,
-        won=sync_state.won,
-        correct_guesses=correct_guesses,
-    ):
-        raise HTTPException(
-            status_code=400, detail="Guest game state does not match its saved progress."
-        )
-
-    for guess in sync_data.guesses:
-        await CountryRepository(session).validate_guess(guess.country_id, guess.guess)
-
-    guess_repo = FlagdleGuessRepository(session)
-    country_repo = CountryRepository(session)
-
-    all_matched_colors = set()
-    for idx, g in enumerate(sync_data.guesses):
-        guessed_country = None
-        if g.country_id:
-            guessed_country = await country_repo.get(g.country_id)
-        if not guessed_country and g.guess:
-            all_countries = await country_repo.get_all_countries()
-            for c in all_countries:
-                if c.name.lower() == g.guess.strip().lower():
-                    guessed_country = c
-                    break
-
-        if not guessed_country:
-            continue
-
-        is_correct = target_country and (guessed_country.id == target_country.id)
-        clues = evaluate_flag_clues(
-            target_country_id=target_country.id if target_country else 0,
-            guessed_country_id=guessed_country.id,
-            target_country_name=target_country.name if target_country else None,
-            guessed_country_name=guessed_country.name,
-            all_matched_colors_so_far=all_matched_colors,
-        )
-        if clues["matched_colors"]:
-            all_matched_colors.update(clues["matched_colors"])
-
-        revealed_tile = UNMASK_ORDER[min(idx, 11)]
-
-        guess_create = FlagdleGuessCreate(
-            guess=guessed_country.name,
-            country_id=guessed_country.id,
-            day_id=day_flag.id,
-            user_id=user.id,
-            answer=is_correct,
-            distance_km=clues["distance_km"],
-            bearing_degrees=clues["bearing_degrees"],
-            bearing_direction=clues["bearing_direction"],
-            bearing_arrow=clues["bearing_arrow"],
-            matched_colors=clues["matched_colors"],
-            missed_colors=clues["missed_colors"],
-            remaining_colors_count=clues["remaining_colors_count"],
-            matched_symbols=clues["matched_symbols"],
-            revealed_tile=revealed_tile,
-            elapsed_seconds=g.elapsed_seconds,
-        )
-        await guess_repo.add_guess(guess_create, commit=False)
-
-    state.remaining_guesses = sync_data.state.remaining_guesses
-    state.guesses_made = sync_data.state.guesses_made
-    state.revealed_stage = sync_data.state.revealed_stage
-    state.is_game_over = sync_data.state.is_game_over
-    state.won = sync_data.state.won
+    await claim_guest_progress(
+        session, request, state, "flagdle", FLAGDLE_CONFIG, FlagdleGuess, FlagdleQuestion,
+        claims_guesses=bool(sync_data.guesses),
+    )
+    state.revealed_stage = 12 if state.is_game_over else min(12, state.guesses_made + 1)
 
     if state.won:
         streak = (await state_repo.get_current_streak(user.id, day_flag.date)) + 1
-        elapsed = sync_data.guesses[-1].elapsed_seconds if sync_data.guesses else None
-        state.points = await state_repo.calc_points(state, elapsed_seconds=elapsed, streak=streak)
+        state.points = await state_repo.calc_points(state, streak=streak)
 
-    linked_questions = await link_guest_fn(
-        session, request, "flagdle", day_flag.id, user.id
-    )
-    if linked_questions is not None:
-        state.questions_asked = max(state.questions_asked, linked_questions)
     await state_repo.update_state(state)
     return await get_state(request=request, user=user, session=session)

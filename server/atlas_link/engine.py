@@ -1,9 +1,9 @@
-"""Deterministic 4-tier clue engine and HMAC token helpers for Atlas Link."""
+"""Deterministic 4-tier clue engine and confidential session tokens for Atlas Link."""
 
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import hmac
 import json
@@ -13,6 +13,8 @@ from pathlib import Path
 import sqlite3
 import unicodedata
 from typing import Literal, Optional, Sequence
+
+from cryptography.fernet import Fernet, InvalidToken
 
 from country_eligibility import is_country_eligible
 from flagdle.utils import get_country_iso2
@@ -39,7 +41,7 @@ _DATA_DIR = (
 DEFAULT_DB_PATH = _DATA_DIR / "country_facts.sqlite"
 
 MAX_CLICKS = 8
-SECRET_KEY = os.getenv("SECRET_KEY", "fallback_countrydle_secret")
+_TOKEN_PREFIX = "v2."
 
 CATEGORY_SLOTS: tuple[tuple[AtlasLinkCategory, str], ...] = (
     ("region", "Region"),
@@ -1738,7 +1740,6 @@ def _pick_clue_for_click(
     click_number: int = 1,
     seed: str = "",
     difficulty: AtlasLinkDifficulty = "normal",
-    used_cats: Optional[set[AtlasLinkCategory]] = None,
 ) -> tuple[AtlasLinkClue, AtlasLinkHeat, str, set[int], set[int], Optional[str], bool]:
     guess = index.countries[guess_id]
     progressive = difficulty in ("normal", "hard")
@@ -1979,8 +1980,23 @@ def _pick_clue_for_click(
     )
 
 
-def select_target_country_id(index: AtlasLinkIndex, seed: str) -> int:
-    digest = hashlib.sha256(f"atlas-link:v1:{seed}".encode("utf-8")).digest()
+class AtlasLinkConfigurationError(RuntimeError):
+    """Atlas Link cannot select targets or issue tokens without a configured secret."""
+
+
+def _atlas_link_secret() -> bytes:
+    secret = os.getenv("SECRET_KEY")
+    if not secret or not secret.strip():
+        raise AtlasLinkConfigurationError("SECRET_KEY is required for Atlas Link")
+    return secret.encode("utf-8")
+
+
+def select_target_country_id(
+    index: AtlasLinkIndex, seed: str, *, mode: Literal["daily", "endless"]
+) -> int:
+    digest = hmac.digest(
+        _atlas_link_secret(), f"atlas-link:target:v2:{mode}:{seed}".encode("utf-8"), "sha256"
+    )
     pick = int.from_bytes(digest[:8], "big") % len(index.eligible_ids)
     return index.eligible_ids[pick]
 
@@ -1996,13 +2012,9 @@ def build_target_dossier(index: AtlasLinkIndex, target_id: int) -> AtlasLinkTarg
     )
 
 
-def _sign(payload_b64: str) -> str:
-    sig = hmac.new(
-        SECRET_KEY.encode("utf-8"),
-        f"atlas_link:{payload_b64}".encode("utf-8"),
-        hashlib.sha256,
-    ).digest()
-    return base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
+def _atlas_link_fernet() -> Fernet:
+    key = hmac.digest(_atlas_link_secret(), b"atlas-link:token:v2", "sha256")
+    return Fernet(base64.urlsafe_b64encode(key))
 
 
 def generate_atlas_link_token(
@@ -2018,23 +2030,15 @@ def generate_atlas_link_token(
         separators=(",", ":"),
         sort_keys=True,
     ).encode("utf-8")
-    payload_b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
-    return f"{payload_b64}.{_sign(payload_b64)}"
+    return _TOKEN_PREFIX + _atlas_link_fernet().encrypt(raw).decode("ascii")
 
 
 def verify_atlas_link_token(token: str) -> Optional[AtlasLinkTokenPayload]:
-    if not token or "." not in token:
+    if not token.startswith(_TOKEN_PREFIX):
         return None
-    parts = token.split(".", 1)
-    if len(parts) != 2:
-        return None
-    payload_b64, sig = parts
-    expected = _sign(payload_b64)
-    if not hmac.compare_digest(sig, expected):
-        return None
-    padded = payload_b64 + "=" * (-len(payload_b64) % 4)
     try:
-        data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        ciphertext = token[len(_TOKEN_PREFIX) :].encode("ascii")
+        data = json.loads(_atlas_link_fernet().decrypt(ciphertext))
         mode = data["m"]
         if mode not in ("daily", "endless"):
             return None
@@ -2048,8 +2052,92 @@ def verify_atlas_link_token(token: str) -> Optional[AtlasLinkTokenPayload]:
             max_clicks=int(data["x"]),
             difficulty=difficulty,
         )
-    except Exception:
+    except (AtlasLinkConfigurationError, InvalidToken, KeyError, TypeError, ValueError):
         return None
+
+
+@dataclass
+class AtlasLinkBoard:
+    """State of one round, advanced one country click at a time."""
+
+    index: AtlasLinkIndex
+    target_id: int
+    max_clicks: int
+    seed: str
+    difficulty: AtlasLinkDifficulty
+    clue_pool: set[int]
+    rem_unguessed: set[int]
+    used_feats: set[str] = field(default_factory=set)
+    guessed_ids: set[int] = field(default_factory=set)
+    flag_used: bool = False
+    won: bool = False
+    slots: dict[AtlasLinkCategory, AtlasLinkCategorySlot] = field(
+        default_factory=lambda: {slot.id: slot for slot in _empty_slots()}
+    )
+    steps: list[AtlasLinkRevealStep] = field(default_factory=list)
+
+    @property
+    def is_over(self) -> bool:
+        return self.won or len(self.guessed_ids) >= self.max_clicks
+
+    @property
+    def points(self) -> int:
+        return max(100, 1100 - len(self.guessed_ids) * 100) if self.won else 0
+
+    def click(self, guess_id: int) -> tuple[Optional[AtlasLinkClue], AtlasLinkHeat]:
+        """Apply a not-yet-guessed country. A winning click yields no clue."""
+        candidates_before = len(self.rem_unguessed)
+        self.guessed_ids.add(guess_id)
+        click_number = len(self.guessed_ids)
+        if guess_id == self.target_id:
+            self.won = True
+            self.steps.append(
+                AtlasLinkRevealStep(
+                    click_number=click_number,
+                    candidates_before=candidates_before,
+                    candidates_after=1,
+                )
+            )
+            return None, "win"
+
+        self.rem_unguessed.discard(guess_id)
+        clue, heat, short_label, self.clue_pool, self.rem_unguessed, used_fk, used_flag = (
+            _pick_clue_for_click(
+                self.index,
+                guess_id,
+                self.target_id,
+                self.clue_pool,
+                self.rem_unguessed,
+                self.used_feats,
+                self.flag_used,
+                click_number=click_number,
+                seed=self.seed,
+                difficulty=self.difficulty,
+            )
+        )
+        if used_fk is not None:
+            self.used_feats.add(used_fk)
+        if used_flag:
+            self.flag_used = True
+        if not clue.is_dry_fallback and short_label:
+            _apply_clue_to_slots(self.slots, clue, short_label)
+        self.steps.append(
+            AtlasLinkRevealStep(
+                click_number=click_number,
+                candidates_before=candidates_before,
+                candidates_after=len(self.rem_unguessed),
+            )
+        )
+        return clue, heat
+
+    def ordered_slots(self) -> list[AtlasLinkCategorySlot]:
+        return [self.slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
+
+    def candidate_names(self) -> list[str]:
+        """Unguessed countries matching every clue; empty until a clue narrows the board."""
+        if len(self.clue_pool) >= len(self.index.eligible_ids):
+            return []
+        return sorted(self.index.countries[cid].name for cid in self.rem_unguessed)
 
 
 def replay_state(
@@ -2060,133 +2148,25 @@ def replay_state(
     *,
     seed: str = "",
     difficulty: AtlasLinkDifficulty = "normal",
-) -> tuple[
-    set[int],
-    set[int],
-    set[str],
-    set[int],
-    bool,
-    bool,
-    dict[AtlasLinkCategory, AtlasLinkCategorySlot],
-]:
-    clue_pool = set(index.eligible_ids)
-    rem_unguessed = set(index.eligible_ids)
-    used_feats: set[str] = set()
-    used_cats: set[AtlasLinkCategory] = set()
-    guessed_ids: set[int] = set()
-    flag_used = False
-    already_won = False
-    slots = {slot.id: slot for slot in _empty_slots()}
-
+) -> AtlasLinkBoard:
+    """Rebuild a round from its guess history, skipping unknown and repeated names."""
+    board = AtlasLinkBoard(
+        index=index,
+        target_id=target_id,
+        max_clicks=max_clicks,
+        seed=seed,
+        difficulty=difficulty,
+        clue_pool=set(index.eligible_ids),
+        rem_unguessed=set(index.eligible_ids),
+    )
     for raw in previous_guesses:
         gid = index.resolve_country_id(raw)
-        if gid is None or gid in guessed_ids:
+        if gid is None or gid in board.guessed_ids:
             continue
-        guessed_ids.add(gid)
-        if gid == target_id:
-            already_won = True
+        board.click(gid)
+        if board.is_over:
             break
-        rem_unguessed.discard(gid)
-        clue, _heat, short_label, clue_pool, rem_unguessed, used_fk, used_flag_now = (
-            _pick_clue_for_click(
-                index,
-                gid,
-                target_id,
-                clue_pool,
-                rem_unguessed,
-                used_feats,
-                flag_used,
-                click_number=len(guessed_ids),
-                seed=seed,
-                difficulty=difficulty,
-                used_cats=used_cats,
-            )
-        )
-        if used_fk is not None:
-            used_feats.add(used_fk)
-        if used_flag_now:
-            flag_used = True
-        if not clue.is_dry_fallback and short_label:
-            used_cats.add(clue.category)
-            _apply_clue_to_slots(slots, clue, short_label)
-        if len(guessed_ids) >= max_clicks:
-            break
-
-    return clue_pool, rem_unguessed, used_feats, guessed_ids, flag_used, already_won, slots
-
-
-def build_postgame_reveal(
-    index: AtlasLinkIndex,
-    target_id: int,
-    guesses: Sequence[str],
-    *,
-    max_clicks: int = MAX_CLICKS,
-    seed: str = "",
-    difficulty: AtlasLinkDifficulty = "normal",
-) -> tuple[list[str], list[AtlasLinkRevealStep]]:
-    """Replay a finished round to expose the under-the-hood candidate pool & narrowing steps."""
-    clue_pool = set(index.eligible_ids)
-    rem_unguessed = set(index.eligible_ids)
-    used_feats: set[str] = set()
-    used_cats: set[AtlasLinkCategory] = set()
-    guessed_ids: set[int] = set()
-    flag_used = False
-    steps: list[AtlasLinkRevealStep] = []
-
-    for raw in guesses:
-        gid = index.resolve_country_id(raw)
-        if gid is None or gid in guessed_ids:
-            continue
-        before_count = len(rem_unguessed)
-        guessed_ids.add(gid)
-        click_num = len(guessed_ids)
-        if gid == target_id:
-            steps.append(
-                AtlasLinkRevealStep(
-                    click_number=click_num,
-                    candidates_before=before_count,
-                    candidates_after=1,
-                )
-            )
-            break
-        rem_unguessed.discard(gid)
-        clue, _heat, short_label, clue_pool, rem_unguessed, used_fk, used_flag_now = (
-            _pick_clue_for_click(
-                index,
-                gid,
-                target_id,
-                clue_pool,
-                rem_unguessed,
-                used_feats,
-                flag_used,
-                click_number=click_num,
-                seed=seed,
-                difficulty=difficulty,
-                used_cats=used_cats,
-            )
-        )
-        if used_fk is not None:
-            used_feats.add(used_fk)
-        if used_flag_now:
-            flag_used = True
-        if not clue.is_dry_fallback and short_label:
-            used_cats.add(clue.category)
-        steps.append(
-            AtlasLinkRevealStep(
-                click_number=click_num,
-                candidates_before=before_count,
-                candidates_after=len(rem_unguessed),
-            )
-        )
-        if click_num >= max_clicks:
-            break
-
-    final_candidates = (
-        sorted(index.countries[cid].name for cid in rem_unguessed)
-        if len(clue_pool) < len(index.eligible_ids)
-        else []
-    )
-    return final_candidates, steps
+    return board
 
 
 def evaluate_turn(
@@ -2198,100 +2178,38 @@ def evaluate_turn(
     *,
     seed: str = "",
     difficulty: AtlasLinkDifficulty = "normal",
-) -> tuple[
-    AtlasLinkGuessRecord,
-    list[AtlasLinkCategorySlot],
-    bool,
-    bool,
-    int,
-    bool,
-    list[str],
-]:
+) -> tuple[AtlasLinkGuessRecord, AtlasLinkBoard]:
     guess_id = index.resolve_country_id(new_guess)
     if guess_id is None:
         raise ValueError(f"Unknown country: {new_guess}")
 
-    clue_pool, rem_unguessed, used_feats, guessed_ids, flag_used, already_won, slots = (
-        replay_state(
-            index,
-            target_id,
-            previous_guesses,
-            max_clicks=max_clicks,
-            seed=seed,
-            difficulty=difficulty,
-        )
+    board = replay_state(
+        index,
+        target_id,
+        previous_guesses,
+        max_clicks=max_clicks,
+        seed=seed,
+        difficulty=difficulty,
     )
-    if already_won:
+    if board.won:
         raise ValueError("Game is already won.")
-    if len(guessed_ids) >= max_clicks:
+    if board.is_over:
         raise ValueError("No clicks remaining.")
-    if guess_id in guessed_ids:
+    if guess_id in board.guessed_ids:
         raise ValueError(f"You already checked {index.countries[guess_id].name}.")
 
-    click_number = len(guessed_ids) + 1
-    guess_entry = index.countries[guess_id]
-    before_count = len(rem_unguessed)
-
-    if guess_id == target_id:
-        points = max(100, 1100 - click_number * 100)
-        record = AtlasLinkGuessRecord(
-            click_number=click_number,
-            country_name=guess_entry.name,
-            iso2=guess_entry.iso2,
-            correct=True,
-            clue=None,
-            heat="win",
-            candidates_before=before_count if difficulty != "hard" else None,
-            candidates_after=1 if difficulty != "hard" else None,
-        )
-        ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
-        return record, ordered_slots, True, True, points, flag_used, []
-
-    rem_unguessed.discard(guess_id)
-    used_cats = {cat for cat, slot in slots.items() if slot.clues}
-    clue, heat, short_label, new_clue_pool, new_rem, _fk, used_flag_now = (
-        _pick_clue_for_click(
-            index,
-            guess_id,
-            target_id,
-            clue_pool,
-            rem_unguessed,
-            used_feats,
-            flag_used,
-            click_number=click_number,
-            seed=seed,
-            difficulty=difficulty,
-            used_cats=used_cats,
-        )
-    )
-    flag_used_after = flag_used or used_flag_now
-    if not clue.is_dry_fallback and short_label:
-        _apply_clue_to_slots(slots, clue, short_label)
-
-    candidate_countries = (
-        sorted(index.countries[cid].name for cid in new_rem)
-        if difficulty != "hard" and len(new_clue_pool) < len(index.eligible_ids)
-        else []
-    )
-
+    clue, heat = board.click(guess_id)
+    step = board.steps[-1]
+    entry = index.countries[guess_id]
+    show_counts = difficulty != "hard"
     record = AtlasLinkGuessRecord(
-        click_number=click_number,
-        country_name=guess_entry.name,
-        iso2=guess_entry.iso2,
-        correct=False,
+        click_number=step.click_number,
+        country_name=entry.name,
+        iso2=entry.iso2,
+        correct=board.won,
         clue=clue,
         heat=heat,
-        candidates_before=before_count if difficulty != "hard" else None,
-        candidates_after=len(new_rem) if difficulty != "hard" else None,
+        candidates_before=step.candidates_before if show_counts else None,
+        candidates_after=step.candidates_after if show_counts else None,
     )
-    is_game_over = click_number >= max_clicks
-    ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
-    return (
-        record,
-        ordered_slots,
-        is_game_over,
-        False,
-        0,
-        flag_used_after,
-        candidate_countries,
-    )
+    return record, board

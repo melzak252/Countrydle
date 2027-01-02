@@ -264,8 +264,7 @@ Countrydle and continental guesses must resolve to a stored canonical or officia
 country name (trimmed and case-insensitive). A supplied positive country ID must
 identify that same country. Unknown text, blank guesses, questions, unknown IDs, and mismatched
 names/IDs return HTTP `400` before recording an attempt or changing the guest
-cookie, participation totals, or authenticated budget. The same validator also
-checks country guesses imported through guest synchronization.
+cookie, participation totals, or authenticated budget.
 
 Startup applies the PostgreSQL migration and provisions Kosovo's sourced SQLite
 facts, CSV entry, and article into the existing mounted data directory. Repeated
@@ -319,8 +318,8 @@ fragments.
 - Synchronous model, embedding, Qdrant, and local SQLite work runs off the event loop. HTTP/SDK clients reuse connections and close during application shutdown; SQLAlchemy async sessions remain on the event-loop thread.
 - Only a valid question with an actual boolean answer consumes a question: both `true` and `false` count. `null`, invalid questions, malformed provider answers, and technical failures do not enter the counted history or spend a turn. Provider strings such as `"false"` are not coerced into accepted answers.
 - Countrydle returns HTTP `503` for valid-but-unverified answers and operational/provider failures, without recording a question or charging a turn. These are distinct from genuinely invalid questions, which retain the existing HTTP `200`, `valid=false` rejection response.
-- Authenticated question persistence and quota consumption share a PostgreSQL transaction, with a refreshed, locked quota check after provider work. Concurrent requests cannot both consume the last slot. Guest imports keep guess insertion and state updates in the same locked transaction, preventing duplicate imports. Offloading provider work does not itself release request-scoped database connections; read transactions may still remain open while the provider responds.
-- Guest question totals are rebuilt from resolved history, not trusted local counters. Synchronization only claims resolved, unowned question records from the requested day. The client retains snapshots when synchronization fails and does not delete a newer snapshot written while a request was in flight.
+- Authenticated question persistence and quota consumption share a PostgreSQL transaction, with a refreshed, locked quota check after provider work. Concurrent requests cannot both consume the last slot. Guesses follow the same rule: the guess, game state, and points commit together under that lock. Guest guess limits are enforced on the signed browser identity's participation row, not the per-mode cookie. Guest imports keep row claims and state updates in the same locked transaction, preventing duplicate imports. Offloading provider work does not itself release request-scoped database connections; read transactions may still remain open while the provider responds.
+- Guest sync imports question and guess counts and the result from the server's own participation record, never from submitted counters. Progress the server did not record returns HTTP `400`, and puzzles that have not opened return `404`. Synchronization only claims resolved, unowned question records from the requested day. The client retains snapshots when synchronization fails and does not delete a newer snapshot written while a request was in flight.
 - Countydle's player-facing clarification is separate from its private factual explanation. Local clarifications follow only accepted target-county predicates; fallback clarifications are derived from narrowly recognized yes/no wording and remain absent for unsupported wording. Clarifications persist for account refresh/history and guest-question claiming, while factual explanations stay hidden until terminal serialization.
 - Flagdle keeps unlimited verified questions, including after the guessing game ends; unresolved attempts still do not count as participation.
 
@@ -822,11 +821,11 @@ the same continent), ending yesterday. The current win is excluded from the
 history before its bonus is calculated; losses and missing dates break the
 streak. Playing another mode does not increase that mode's scoring bonus.
 
-Guest sync validates attempt counts, budgets, the final winning guess, and
-terminal state before awarding points. Timing comes from the final submitted
-attempt, and the client retains it through login. Flagdle shows calculated
-guest points and refreshes authenticated results from the persisted server
-state. Repeating a completed sync does not award points again.
+Guest sync awards points only for a win the server recorded for the same signed
+browser identity. Imported games receive no speed bonus: the server does not
+independently measure how long the guest played. Flagdle shows estimated guest
+points and refreshes authenticated results from the persisted server state.
+Repeating a completed sync does not award points again.
 
 These corrections apply to new scoring and sync operations; historical
 awards are not recalculated.

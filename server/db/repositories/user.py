@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 import re
 from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Permission, User, AccountUpdate
@@ -175,13 +176,18 @@ class UserRepository:
         return user_points
 
     async def update_points(self, user_id: int, state: CountrydleState):
-        user_points = await self.get_user_points(user_id)
-        if not user_points:
-            user_points = await self.add_user_points(user_id)
-
-        user_points.streak = user_points.streak + 1 if state.won else 0
-        user_points.points += state.points
-
+        # Different puzzles can finish concurrently; their daily locks do not
+        # serialize writes to this shared account total.
+        statement = insert(UserPoints).values(
+            user_id=user_id, points=state.points, streak=int(state.won),
+        )
+        await self.session.execute(statement.on_conflict_do_update(
+            index_elements=[UserPoints.user_id],
+            set_={
+                "points": UserPoints.points + statement.excluded.points,
+                "streak": UserPoints.streak + 1 if state.won else 0,
+            },
+        ))
         await self.session.commit()
 
     async def get_last_user_update(self, user_id: int) -> AccountUpdate | None:

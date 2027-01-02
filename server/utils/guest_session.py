@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request, Response
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -112,8 +112,15 @@ async def record_guest_action(
     question: bool = False,
     won: bool | None = None,
     max_questions: int | None = None,
-) -> None:
-    """Stage an accepted action in the action repository's transaction, without committing."""
+    max_guesses: int | None = None,
+) -> int:
+    """Stage an accepted action in the action repository's transaction, without committing.
+
+    Guesses require ``max_guesses``. The guarded upsert locks the participation row, so
+    concurrent requests cannot share a last slot. Returns the recorded guess count.
+    """
+    if not question and max_guesses is None:
+        raise ValueError("max_guesses is required when recording a guess")
     identity = get_guest_identity(request, response)
     statement = insert(GuestParticipation).values(
         guest_id=identity,
@@ -123,7 +130,11 @@ async def record_guest_action(
         guesses_made=int(not question),
         won=bool(won),
     )
-    result = await session.execute(
+    if question:
+        available = None if max_questions is None else GuestParticipation.questions_asked < max_questions
+    else:
+        available = and_(GuestParticipation.won.is_(False), GuestParticipation.guesses_made < max_guesses)
+    guesses_made = await session.scalar(
         statement.on_conflict_do_update(
             constraint="uq_guest_participation_mode_day_identity",
             set_={
@@ -131,12 +142,13 @@ async def record_guest_action(
                 "guesses_made": GuestParticipation.guesses_made + statement.excluded.guesses_made,
                 "won": or_(GuestParticipation.won, statement.excluded.won),
             },
-            where=(GuestParticipation.questions_asked < max_questions)
-            if question and max_questions is not None else None,
-        ).returning(GuestParticipation.questions_asked)
+            where=available,
+        ).returning(GuestParticipation.guesses_made)
     )
-    if result.scalar_one_or_none() is None:
-        raise HTTPException(status_code=400, detail="No more questions left or game over!")
+    if guesses_made is None:
+        action = "questions" if question else "guesses"
+        raise HTTPException(status_code=400, detail=f"No more {action} left or game over!")
+    return guesses_made
 
 
 async def link_guest_participation(
@@ -176,6 +188,13 @@ def create_guest_game_token(
         "exp": datetime.now(UTC) + timedelta(days=2),
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def set_guest_game_cookie(
+    response: Response, game_mode: str, day_id: int, guesses_count: int, *, is_game_over: bool, won: bool,
+) -> None:
+    token = create_guest_game_token(game_mode, day_id, guesses_count, is_game_over, won)
+    response.set_cookie(f"guest_{game_mode}", token, httponly=True, samesite="lax", max_age=86400 * 2)
 
 
 def read_guest_game_token(

@@ -102,10 +102,27 @@ def mock_common_database_repositories(monkeypatch, request):
     # transaction and must not open a separate connection to the application DB.
     from importlib import import_module
     from unittest.mock import AsyncMock
+    guest_guesses = {}
+
+    async def record_guest_action(session, request, response, mode, day_id, *, question=False, **kwargs):
+        if not question:
+            guest_guesses[mode, day_id] = guest_guesses.get((mode, day_id), 0) + 1
+        return guest_guesses.get((mode, day_id), 0)
+
+    guess_accounting = import_module("db.repositories.guess_accounting")
+    monkeypatch.setattr(guess_accounting, "lock_question_state", AsyncMock(return_value=None))
+    guest_sync = import_module("db.repositories.guest_sync")
+    monkeypatch.setattr(guest_sync, "lock_question_state", AsyncMock(return_value=None))
+    monkeypatch.setattr(guest_sync, "link_guest_participation", AsyncMock(return_value=None))
     for mode in ("countrydle", "continental", "flagdle", "us_statedle", "powiatdle", "wojewodztwodle"):
         module = import_module(mode)
-        monkeypatch.setattr(module, "record_guest_action", AsyncMock(return_value=None))
-        monkeypatch.setattr(module, "link_guest_participation", AsyncMock(return_value=None))
+        monkeypatch.setattr(module, "record_guest_action", record_guest_action)
+        if mode == "flagdle":
+            flagdle_gameplay = import_module("flagdle.gameplay")
+            monkeypatch.setattr(flagdle_gameplay, "lock_question_state", AsyncMock(return_value=None))
+            monkeypatch.setattr(module, "link_guest_participation", AsyncMock(return_value=None))
+        elif mode not in ("countrydle", "continental"):
+            monkeypatch.setattr(module, "lock_question_state", AsyncMock(return_value=None))
         if hasattr(module, "get_guest_question_history"):
             monkeypatch.setattr(module, "get_guest_question_history", AsyncMock(return_value=(None, [])))
 
@@ -149,7 +166,7 @@ def mock_common_database_repositories(monkeypatch, request):
 
     async def update_countrydle_state(self, state):
         return state
-    async def flagdle_add_guess(self, guess_create):
+    async def flagdle_add_guess(self, guess_create, *, commit=True):
         from types import SimpleNamespace
         from datetime import datetime
         return SimpleNamespace(

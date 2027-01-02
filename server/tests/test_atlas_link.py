@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import itertools
 import json
 import pathlib
 from dataclasses import replace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -20,6 +22,8 @@ from atlas_link.engine import (
     HARD_MODE_EXCLUDED_FEATURES,
     MAX_CLICKS,
     PROGRESSIVE_EXCLUDED_FEATURES,
+    AtlasLinkIndex,
+    CountryEntry,
     _pick_clue_for_click,
     _true_power_tier,
     build_target_dossier,
@@ -30,6 +34,7 @@ from atlas_link.engine import (
     select_target_country_id,
     verify_atlas_link_token,
 )
+from schemas.atlas_link import AtlasLinkCountryOption
 
 _TEST_DIR = pathlib.Path(__file__).resolve().parent
 _DATA_DIR = (
@@ -40,13 +45,32 @@ _DATA_DIR = (
 DB_PATH = _DATA_DIR / "country_facts.sqlite"
 GEOJSON_PATH = _TEST_DIR.parents[1] / "client" / "public" / "countries_50m.geojson"
 
-pytestmark = pytest.mark.skipif(
-    not DB_PATH.exists(), reason="Countrydle local SQLite KB is missing"
-)
-
 
 def _idx():
+    if not DB_PATH.exists():
+        pytest.skip("Countrydle local SQLite KB is missing")
     return get_atlas_link_index(DB_PATH)
+
+
+@pytest.fixture
+def minimal_atlas_index():
+    countries = {
+        1: CountryEntry(1, "France", "French Republic", "FR", 46, 2, 68_000_000, 551_000),
+        2: CountryEntry(2, "Japan", "Japan", "JP", 36, 138, 124_000_000, 378_000),
+    }
+    return AtlasLinkIndex(
+        countries=countries,
+        eligible_ids=list(countries),
+        name_to_id={entry.name.lower(): entry.id for entry in countries.values()},
+        features={},
+        country_features={},
+        borders={},
+        country_options=[
+            AtlasLinkCountryOption(name=entry.name, iso2=entry.iso2)
+            for entry in countries.values()
+        ],
+        dossier_facts={},
+    )
 
 
 def test_kb_guardrails_and_min_size():
@@ -569,9 +593,8 @@ def test_dry_click_nothing_in_common_and_no_slot_pollution():
     if disjoint_no_flag is not None:
         g2, t2 = disjoint_no_flag
         g2_name = index.countries[g2].name
-        rec, cats, _over, _won, _pts, _uf, cand = evaluate_turn(
-            index, t2, [], g2_name, max_clicks=MAX_CLICKS
-        )
+        rec, board = evaluate_turn(index, t2, [], g2_name, max_clicks=MAX_CLICKS)
+        cats, cand = board.ordered_slots(), board.candidate_names()
         assert rec.clue is not None
         assert rec.clue.is_dry_fallback is True
         assert rec.clue.label == "Nothing in common (except obvious ones like the UN)"
@@ -580,22 +603,23 @@ def test_dry_click_nothing_in_common_and_no_slot_pollution():
         assert all(len(slot.clues) == 0 for slot in cats)
 
         # Replay of that dry turn also leaves all slots empty
-        *_, replayed_slots = replay_state(index, t2, [g2_name], max_clicks=MAX_CLICKS)
-        assert all(len(slot.clues) == 0 for slot in replayed_slots.values())
+        replayed = replay_state(index, t2, [g2_name], max_clicks=MAX_CLICKS)
+        assert all(len(slot.clues) == 0 for slot in replayed.slots.values())
     else:
         # Exhaust Tier 3 with a single click and verify the second disjoint click does not add a geo pill
         assert guess_name
         # At least confirm evaluate_turn returns empty slots when flag_used is already set in _pick_clue_for_click
-        rec, cats, _over, _won, _pts, flag_after, cand = evaluate_turn(
+        rec, board = evaluate_turn(
             index, target_id, [], guess_name, max_clicks=MAX_CLICKS
         )
+        cats, cand = board.ordered_slots(), board.candidate_names()
         assert rec.clue is not None
         if rec.clue.is_dry_fallback:
             assert rec.clue.matching_countries == []
             assert cand == []
             assert all(len(slot.clues) == 0 for slot in cats)
         else:
-            assert flag_after is True
+            assert board.flag_used is True
             assert rec.clue.tier == "flag"
             assert all(len(slot.clues) == 0 for k, slot in enumerate(cats) if slot.id == "geo")
 
@@ -677,23 +701,22 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     assert clue_norm_1_repeat == clue_norm_1
 
     # Easy and Normal both return combined candidate_countries; Hard omits both.
-    _rec_easy, *_ , cand_easy = evaluate_turn(
+    _rec_easy, easy = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="easy"
     )
-    rec_norm, *_ , cand_norm = evaluate_turn(
+    rec_norm, norm = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="normal"
     )
-    rec_hard, *_ , cand_hard = evaluate_turn(
+    rec_hard, _hard = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="hard"
     )
-    assert cand_easy
+    assert easy.candidate_names()
     assert rec_norm.clue is not None and rec_hard.clue is not None
     assert rec_norm.clue.matching_countries
-    assert cand_norm
+    assert norm.candidate_names()
     assert rec_norm.candidates_before == len(index.eligible_ids)
-    assert rec_norm.candidates_after == len(cand_norm)
+    assert rec_norm.candidates_after == len(norm.candidate_names())
     assert rec_hard.clue.matching_countries == []
-    assert cand_hard == []
     assert rec_hard.candidates_before is None
     assert rec_hard.candidates_after is None
 
@@ -789,31 +812,47 @@ def test_hard_mode_never_emits_filtered_clues_across_country_pairs():
             assert result[5] not in HARD_MODE_EXCLUDED_FEATURES
 
 
-def test_tokens_deterministic_target_and_tamper_rejection():
-    index = _idx()
-    t1 = select_target_country_id(index, "daily-2026-12-29")
-    t2 = select_target_country_id(index, "daily-2026-12-29")
-    assert t1 == t2
-    assert t1 in index.countries
+def test_target_selection_depends_on_secret(monkeypatch, minimal_atlas_index):
+    index = minimal_atlas_index
+    seeds = [f"daily-2026-12-{day}" for day in range(10, 31)] + ["endless-public-seed"]
+    monkeypatch.setenv("SECRET_KEY", "atlas-link-test-secret")
+    targets = [select_target_country_id(index, seed, mode="daily") for seed in seeds]
+    assert all(target in index.eligible_ids for target in targets)
+    assert [select_target_country_id(index, seed, mode="daily") for seed in seeds] == targets
+    assert [select_target_country_id(index, seed, mode="endless") for seed in seeds] != targets
 
-    tok = generate_atlas_link_token(
-        seed="daily-2026-12-29-hard",
-        mode="daily",
-        target_id=t1,
+    monkeypatch.setenv("SECRET_KEY", "another-atlas-link-test-secret")
+    assert [select_target_country_id(index, seed, mode="daily") for seed in seeds] != targets
+
+
+def test_token_is_confidential_and_authenticated(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "atlas-link-test-secret")
+    payload = dict(
+        seed="endless-public-seed",
+        mode="endless",
+        target_id=123,
         max_clicks=8,
         difficulty="hard",
     )
-    parsed = verify_atlas_link_token(tok)
-    assert parsed is not None
-    assert parsed.seed == "daily-2026-12-29-hard"
-    assert parsed.mode == "daily"
-    assert parsed.difficulty == "hard"
-    assert parsed.target_id == t1
-    assert parsed.max_clicks == 8
+    token = generate_atlas_link_token(**payload)
+    assert generate_atlas_link_token(**payload) != token
+    version, ciphertext = token.split(".")
+    assert version == "v2"
+    encoded = base64.urlsafe_b64decode(ciphertext)
+    assert payload["seed"].encode() not in encoded
+    assert b'"t":123' not in encoded
 
-    # Tampering signature must fail
-    tampered = tok[:-2] + ("AA" if tok[-2:] != "AA" else "BB")
+    parsed = verify_atlas_link_token(token)
+    assert parsed is not None
+    assert vars(parsed) == payload
+
+    modified = bytearray(encoded)
+    modified[-1] ^= 1
+    tampered = "v2." + base64.urlsafe_b64encode(modified).decode()
     assert verify_atlas_link_token(tampered) is None
+
+    monkeypatch.setenv("SECRET_KEY", "another-atlas-link-test-secret")
+    assert verify_atlas_link_token(token) is None
 
 
 def test_evaluate_turn_win_duplicate_and_loss_reveal():
@@ -822,9 +861,10 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     wrong1 = index.resolve_country_id("Brazil")
     assert target is not None and wrong1 is not None
 
-    rec1, cats1, over1, won1, pts1, _, cand1 = evaluate_turn(
+    rec1, board1 = evaluate_turn(
         index, target, [], "Brazil", max_clicks=MAX_CLICKS, difficulty="easy"
     )
+    cand1 = board1.candidate_names()
     assert rec1.click_number == 1
     assert rec1.correct is False
     assert rec1.clue is not None
@@ -835,17 +875,17 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert "Brazil" not in cand1
     assert rec1.candidates_before == len(index.eligible_ids)
     assert rec1.candidates_after == len(cand1)
-    assert over1 is False
-    assert won1 is False
-    assert pts1 == 0
-    assert len(cats1) == len(CATEGORY_SLOTS)
+    assert board1.is_over is False
+    assert board1.won is False
+    assert board1.points == 0
+    assert len(board1.ordered_slots()) == len(CATEGORY_SLOTS)
 
     # Duplicate guess raises ValueError
     with pytest.raises(ValueError, match="already checked"):
         evaluate_turn(index, target, ["Brazil"], "Brazil", max_clicks=MAX_CLICKS)
 
     # Correct guess on click 2 awards 1100 - 2*100 = 900 pts
-    rec2, _cats2, over2, won2, pts2, _, cand2 = evaluate_turn(
+    rec2, board2 = evaluate_turn(
         index, target, ["Brazil"], "Japan", max_clicks=MAX_CLICKS, difficulty="easy"
     )
     assert rec2.click_number == 2
@@ -853,10 +893,9 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert rec2.heat == "win"
     assert rec2.candidates_before == len(cand1)
     assert rec2.candidates_after == 1
-    assert over2 is True
-    assert won2 is True
-    assert pts2 == 900
-    assert cand2 == []
+    assert board2.is_over is True
+    assert board2.won is True
+    assert board2.points == 900
 
     # Already-won game rejects further guesses
     with pytest.raises(ValueError, match="already won"):
@@ -868,44 +907,62 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
         for cid in index.eligible_ids
         if cid != target
     ][:8]
-    rec8, _cats8, over8, won8, pts8, _, _cand8 = evaluate_turn(
+    rec8, board8 = evaluate_turn(
         index, target, wrong_names[:7], wrong_names[7], max_clicks=MAX_CLICKS
     )
     assert rec8.click_number == 8
-    assert over8 is True
-    assert won8 is False
-    assert pts8 == 0
+    assert board8.is_over is True
+    assert board8.won is False
+    assert board8.points == 0
 
     dossier = build_target_dossier(index, target)
     assert dossier.name == "Japan"
     assert dossier.summary_facts
 
 
-def test_atlas_link_api_routes(monkeypatch):
+@pytest.fixture
+def record_atlas_completion(monkeypatch):
+    import atlas_link.routes as routes
+
+    recorder = AsyncMock()
+    monkeypatch.setattr(routes, "_record_daily_completion", recorder)
+    return recorder
+
+
+@pytest.fixture
+def atlas_route_client(monkeypatch, record_atlas_completion):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     import atlas_link.routes as routes
-    from stats.registry import MODE_STATS_REGISTRY
 
-    assert MODE_STATS_REGISTRY["atlas_link"].max_guesses == 8
+    monkeypatch.setenv("SECRET_KEY", "atlas-link-test-secret")
 
-    monkeypatch.setattr(routes, "get_atlas_link_index", lambda: _idx())
-
-    # Override DB dependency so tests don't require Postgres
     async def dummy_db():
         yield None
-
-    async def noop_record(*args, **kwargs):
-        return None
-
-    monkeypatch.setattr(routes, "_record_daily_completion", noop_record)
 
     test_app = FastAPI()
     test_app.include_router(routes.router)
     test_app.dependency_overrides[routes.get_db] = dummy_db
 
-    client = TestClient(test_app)
-    res = client.get("/atlas-link/session?mode=daily&difficulty=hard")
+    with TestClient(test_app) as client:
+        yield client
+
+
+@pytest.fixture
+def atlas_client(atlas_route_client, monkeypatch):
+    import atlas_link.routes as routes
+
+    index = _idx()
+    monkeypatch.setattr(routes, "get_atlas_link_index", lambda: index)
+    return atlas_route_client
+
+
+def test_atlas_link_api_routes(atlas_client):
+    from stats.registry import MODE_STATS_REGISTRY
+
+    assert MODE_STATS_REGISTRY["atlas_link"].max_guesses == 8
+
+    res = atlas_client.get("/atlas-link/session?mode=daily&difficulty=hard")
     assert res.status_code == 200
     sess = res.json()
     assert sess["mode"] == "daily"
@@ -914,19 +971,17 @@ def test_atlas_link_api_routes(monkeypatch):
     assert sess["max_clicks"] == 8
     assert len(sess["categories"]) == 8
     assert len(sess["countries"]) >= 180
+    assert not {"target_country", "target_id", "pick"} & sess.keys()
 
     # Endless mode respects requested difficulty
-    endless_res = client.get("/atlas-link/session?mode=endless&difficulty=hard")
+    endless_res = atlas_client.get("/atlas-link/session?mode=endless&difficulty=hard")
     assert endless_res.status_code == 200
     endless_sess = endless_res.json()
     assert endless_sess["mode"] == "endless"
     assert endless_sess["difficulty"] == "hard"
 
     # Give up returns full dossier
-    gu = client.post(
-        "/atlas-link/give-up",
-        json={"token": sess["token"], "previous_guesses": ["France"]},
-    )
+    gu = atlas_client.post("/atlas-link/give-up", json={"token": sess["token"]})
     assert gu.status_code == 200
     data = gu.json()
     assert data["is_game_over"] is True
@@ -935,69 +990,100 @@ def test_atlas_link_api_routes(monkeypatch):
     assert data["target_country"]["summary_facts"]
 
     # Bad token rejected with 403
-    bad = client.post(
+    bad = atlas_client.post(
         "/atlas-link/guess",
         json={"token": "invalid.token", "guess": "France", "previous_guesses": []},
     )
     assert bad.status_code == 403
 
 
-def test_postgame_reveal_exposes_under_the_hood_pool_on_hard_mode_only_at_game_over(monkeypatch):
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
+@pytest.fixture
+def minimal_atlas_client(atlas_route_client, monkeypatch, minimal_atlas_index):
     import atlas_link.routes as routes
 
+    monkeypatch.setattr(routes, "get_atlas_link_index", lambda: minimal_atlas_index)
+    return atlas_route_client
+
+
+def test_atlas_link_fails_closed_without_secret(minimal_atlas_client, monkeypatch):
+    client = minimal_atlas_client
+    session = client.get("/atlas-link/session")
+    assert session.status_code == 200
+    token = session.json()["token"]
+
+    monkeypatch.delenv("SECRET_KEY")
+    assert client.get("/atlas-link/session").status_code == 503
+    assert client.post("/atlas-link/give-up", json={"token": token}).status_code == 403
+    guess = client.post(
+        "/atlas-link/guess", json={"token": token, "guess": "France"}
+    )
+    assert guess.status_code == 403
+
+
+def test_give_up_after_win_does_not_record_loss(
+    minimal_atlas_client, minimal_atlas_index, record_atlas_completion
+):
+    client = minimal_atlas_client
+    response = client.get("/atlas-link/session")
+    assert response.status_code == 200
+    token = response.json()["token"]
+    payload = verify_atlas_link_token(token)
+    assert payload is not None
+    target = minimal_atlas_index.countries[payload.target_id].name
+
+    win = client.post("/atlas-link/guess", json={"token": token, "guess": target})
+    assert win.status_code == 200
+    assert win.json()["won"] is True
+    assert win.json()["points"] == 1000
+
+    give_up = client.post(
+        "/atlas-link/give-up", json={"token": token, "previous_guesses": [target]}
+    )
+    assert give_up.status_code == 400
+    assert give_up.json()["detail"] == "Game is already won."
+    record_atlas_completion.assert_awaited_once()
+    assert record_atlas_completion.await_args.kwargs["won"] is True
+    assert record_atlas_completion.await_args.kwargs["points"] == 1000
+
+
+def test_postgame_reveal_exposes_under_the_hood_pool_on_hard_mode_only_at_game_over(atlas_client):
     index = _idx()
-    monkeypatch.setattr(routes, "get_atlas_link_index", lambda: index)
-
-    async def dummy_db():
-        yield None
-
-    async def noop_record(*args, **kwargs):
-        return None
-
-    monkeypatch.setattr(routes, "_record_daily_completion", noop_record)
-
-    test_app = FastAPI()
-    test_app.include_router(routes.router)
-    test_app.dependency_overrides[routes.get_db] = dummy_db
-    client = TestClient(test_app)
-
-    sess_res = client.get("/atlas-link/session?mode=endless&difficulty=hard&seed=reveal-test-hard")
+    sess_res = atlas_client.get(
+        "/atlas-link/session?mode=endless&difficulty=hard&seed=reveal-test-hard"
+    )
     assert sess_res.status_code == 200
     sess = sess_res.json()
     assert sess["difficulty"] == "hard"
 
-    # Active Hard-mode guess must NOT leak candidate pool or reveal steps
-    guess_res = client.post(
+    # Active Hard-mode guess must NOT leak the target, candidate pool or reveal steps.
+    payload = verify_atlas_link_token(sess["token"])
+    assert payload is not None
+    wrong_guess = "Japan" if index.countries[payload.target_id].name == "France" else "France"
+    guess_res = atlas_client.post(
         "/atlas-link/guess",
-        json={"token": sess["token"], "guess": "France", "previous_guesses": []},
+        json={"token": sess["token"], "guess": wrong_guess},
     )
     assert guess_res.status_code == 200
     guess_data = guess_res.json()
-    if not guess_data["is_game_over"]:
-        assert guess_data["candidate_countries"] == []
-        assert guess_data["final_candidates"] == []
-        assert guess_data["reveal_steps"] == []
+    assert guess_data["is_game_over"] is False
+    assert guess_data["target_country"] is None
+    assert guess_data["candidate_countries"] == []
+    assert guess_data["final_candidates"] == []
+    assert guess_data["reveal_steps"] == []
 
-        # Giving up reveals the exact under-the-hood pool and narrowing counts
-        gu_res = client.post(
-            "/atlas-link/give-up",
-            json={"token": sess["token"], "previous_guesses": ["France"]},
-        )
-        assert gu_res.status_code == 200
-        gu_data = gu_res.json()
-        assert gu_data["is_game_over"] is True
-        target_name = gu_data["target_country"]["name"]
-        assert gu_data["final_candidates"]
-        assert target_name in gu_data["final_candidates"]
-        assert "France" not in gu_data["final_candidates"]
-        assert len(gu_data["reveal_steps"]) == 1
-        step = gu_data["reveal_steps"][0]
-        assert step["click_number"] == 1
-        assert step["candidates_before"] == len(index.eligible_ids)
-        assert step["candidates_after"] == len(gu_data["final_candidates"])
-    else:
-        target_name = guess_data["target_country"]["name"]
-        assert guess_data["reveal_steps"]
-        assert guess_data["reveal_steps"][0]["candidates_after"] == 1
+    # Giving up reveals the exact under-the-hood pool and narrowing counts.
+    gu_res = atlas_client.post(
+        "/atlas-link/give-up",
+        json={"token": sess["token"], "previous_guesses": [wrong_guess]},
+    )
+    assert gu_res.status_code == 200
+    gu_data = gu_res.json()
+    assert gu_data["is_game_over"] is True
+    target_name = gu_data["target_country"]["name"]
+    assert target_name in gu_data["final_candidates"]
+    assert wrong_guess not in gu_data["final_candidates"]
+    assert len(gu_data["reveal_steps"]) == 1
+    step = gu_data["reveal_steps"][0]
+    assert step["click_number"] == 1
+    assert step["candidates_before"] == len(index.eligible_ids)
+    assert step["candidates_after"] == len(gu_data["final_candidates"])

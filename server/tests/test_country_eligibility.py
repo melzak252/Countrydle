@@ -117,40 +117,6 @@ async def test_guess_endpoints_reject_disabled_id_even_with_eligible_name(async_
     assert response.status_code == 400
 
 
-@pytest.mark.anyio
-@pytest.mark.parametrize("mode", ["countrydle", "flagdle", "continental"])
-async def test_guest_sync_rejects_disabled_country_before_importing_progress(monkeypatch, mode):
-    import importlib
-    from db.repositories.countrydle import CountrydleStateRepository
-    from db.repositories.flagdle import FlagdleDayRepository, FlagdleStateRepository
-    from db.repositories.continental import ContinentalDayRepository, ContinentalStateRepository
-
-    day = SimpleNamespace(id=9, country_id=3, country=SimpleNamespace(id=3, name="Kosovo"))
-    state = SimpleNamespace(questions_asked=0, guesses_made=0)
-    repositories = {
-        "countrydle": (CountrydleRepository, "get_day_country_by_date", CountrydleStateRepository),
-        "flagdle": (FlagdleDayRepository, "get_day_flag_by_date", FlagdleStateRepository),
-        "continental": (ContinentalDayRepository, "get_day_by_date", ContinentalStateRepository),
-    }
-    day_repo, method, state_repo = repositories[mode]
-    monkeypatch.setattr(day_repo, method, AsyncMock(return_value=day))
-    monkeypatch.setattr(state_repo, "get_state", AsyncMock(return_value=state))
-    module = importlib.import_module(mode)
-    monkeypatch.setattr(module, "lock_question_state", AsyncMock(return_value=state))
-    monkeypatch.setattr(CountryRepository, "get", AsyncMock(
-        return_value=SimpleNamespace(id=1, name="Israel", official_name="State of Israel")))
-    data = SimpleNamespace(date=date.today().isoformat(), questions=[],
-                           guesses=[SimpleNamespace(country_id=1, guess="Kosovo")])
-    kwargs = {"sync_data": data, "user": SimpleNamespace(id=1), "session": AsyncMock(),
-              "request": Request({"type": "http", "headers": []})}
-    if mode == "continental":
-        kwargs["continent"] = ContinentCode.EUROPE
-    with pytest.raises(HTTPException) as exc:
-        await module.sync_guest_data(**kwargs)
-    assert exc.value.status_code == 400
-    assert state.guesses_made == 0
-
-
 @pytest.mark.real_database
 @pytest.mark.anyio
 @pytest.mark.parametrize("mode", ["world", "flagdle"])

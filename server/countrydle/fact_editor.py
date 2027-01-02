@@ -2,13 +2,16 @@
 
 This module intentionally keeps the editor deterministic and small: it exposes
 only the relations used by the local Countrydle answerer and writes directly to
-``country_facts.sqlite``. Audit logging is handled by the API layer in
-PostgreSQL.
+the local knowledge bases. Admin edits and their audit records share a SQLite
+transaction.
 """
 
 from __future__ import annotations
 
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
+import json
 from pathlib import Path
 import re
 import sqlite3
@@ -16,6 +19,13 @@ from typing import Any
 
 from countrydle.local_answering import DEFAULT_DB_PATH
 import country_fact_provenance as fact_provenance
+from version import SERVER_VERSION
+
+
+@dataclass(frozen=True)
+class FactAudit:
+    user_id: int
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -243,6 +253,90 @@ def _connect(db_path: Path | str | None = None) -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def _edit(db_path: Path | str | None = None):
+    with closing(_connect(db_path)) as conn, conn:
+        # Reserve the write transaction before reading the previous fact value.
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+
+
+def _record_change(
+    conn: sqlite3.Connection,
+    audit: FactAudit | None,
+    config: FactModeConfig,
+    entity_id: int,
+    relation: str,
+    storage: tuple[str, str],
+    change: tuple[Any, Any, str],
+) -> None:
+    if audit is None:
+        return
+    table = _safe_identifier(config.entity_table, ALLOWED_ENTITY_TABLES)
+    name = _safe_identifier(config.name_column, ALLOWED_COLUMNS)
+    entity_name = conn.execute(f"SELECT {name} FROM {table} WHERE id=?", (entity_id,)).fetchone()[0]
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS admin_fact_audit (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            entity_id INTEGER NOT NULL,
+            entity_name TEXT NOT NULL,
+            relation TEXT NOT NULL,
+            operation TEXT NOT NULL,
+            old_value TEXT,
+            new_value TEXT,
+            sqlite_table TEXT NOT NULL,
+            sqlite_column TEXT NOT NULL,
+            note TEXT,
+            server_version TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    old, new, operation = change
+    conn.execute("""
+        INSERT INTO admin_fact_audit (
+            user_id, entity_id, entity_name, relation, operation, old_value,
+            new_value, sqlite_table, sqlite_column, note, server_version, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        audit.user_id, entity_id, entity_name, relation, operation,
+        json.dumps(old, ensure_ascii=False) if old is not None else None,
+        json.dumps(new, ensure_ascii=False) if new is not None else None,
+        *storage, audit.note, SERVER_VERSION, datetime.now(UTC).isoformat(),
+    ))
+
+
+# Keep IDs unique across local files and distinct from historic Postgres IDs.
+_AUDIT_MODE_SLOTS = {"countrydle": 1, "powiatdle": 2, "us_statedle": 3, "wojewodztwodle": 4}
+
+
+def get_recent_local_fact_changes(limit: int) -> list[dict[str, Any]]:
+    changes = []
+    for mode, slot in _AUDIT_MODE_SLOTS.items():
+        path = DEFAULT_DB_PATH if mode == "countrydle" else FACT_MODE_CONFIGS[mode].db_path
+        if not path.exists():
+            continue
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            if conn.execute(
+                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admin_fact_audit'"
+            ).fetchone() is None:
+                continue
+            for row in conn.execute(
+                "SELECT * FROM admin_fact_audit ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)
+            ):
+                change = dict(row)
+                change.update(
+                    id=-(row["id"] * 100 + slot),
+                    game_type=mode,
+                    country_id=row["entity_id"],
+                    country_name=row["entity_name"],
+                    created_at=datetime.fromisoformat(row["created_at"]),
+                )
+                changes.append(change)
+    return changes
+
+
 def get_fact_mode_config(game_type: str) -> FactModeConfig:
     config = FACT_MODE_CONFIGS.get(game_type)
     if config is None:
@@ -368,7 +462,9 @@ def get_local_facts(game_type: str, entity_id: int | None = None, entity_name: s
         }
 
 
-def update_local_scalar_fact(game_type: str, entity_id: int, relation_name: str, value: Any) -> tuple[Any, Any, str]:
+def update_local_scalar_fact(
+    game_type: str, entity_id: int, relation_name: str, value: Any, *, audit: FactAudit | None = None
+) -> tuple[Any, Any, str]:
     config = get_fact_mode_config(game_type)
     relation = config.scalar_relations.get(relation_name)
     if relation is None:
@@ -376,17 +472,20 @@ def update_local_scalar_fact(game_type: str, entity_id: int, relation_name: str,
     entity_table = _safe_identifier(config.entity_table, ALLOWED_ENTITY_TABLES)
     col = _safe_identifier(relation.column, ALLOWED_COLUMNS)
     converted = _convert_scalar_value(value, relation.value_type)
-    with _connect(config.db_path) as conn:
+    with _edit(config.db_path) as conn:
         row = conn.execute(" ".join(["SELECT", col, "FROM", entity_table, "WHERE id=?"]), (entity_id,)).fetchone()
         if row is None:
             raise KeyError(f"Facts not found for id={entity_id}")
-        old_value = row[relation.column]
+        change = (row[relation.column], converted, "update")
         conn.execute(" ".join(["UPDATE", entity_table, "SET", col, "=? WHERE id=?"]), (converted, entity_id))
-        conn.commit()
-    return old_value, converted, "update"
+        _record_change(conn, audit, config, entity_id, relation_name, (entity_table, col), change)
+        return change
 
 
-def add_local_list_fact(game_type: str, entity_id: int, relation_name: str, value: str, metadata: dict[str, Any] | None = None) -> tuple[None, str, str]:
+def add_local_list_fact(
+    game_type: str, entity_id: int, relation_name: str, value: str, metadata: dict[str, Any] | None = None,
+    *, audit: FactAudit | None = None,
+) -> tuple[None, str, str]:
     config = get_fact_mode_config(game_type)
     relation = config.list_relations.get(relation_name)
     if relation is None:
@@ -400,7 +499,7 @@ def add_local_list_fact(game_type: str, entity_id: int, relation_name: str, valu
     columns = [_safe_identifier(col, ALLOWED_COLUMNS) for col in (config.fk_column, relation.value_column, *relation.metadata_columns)]
     values = [entity_id, clean_value, *[metadata.get(column) for column in relation.metadata_columns]]
     placeholders = ", ".join("?" for _ in columns)
-    with _connect(config.db_path) as conn:
+    with _edit(config.db_path) as conn:
         conn.execute(" ".join(["SELECT 1 FROM", entity_table, "WHERE id=?"]), (entity_id,)).fetchone() or (_ for _ in ()).throw(
             KeyError(f"Facts not found for id={entity_id}")
         )
@@ -409,13 +508,16 @@ def add_local_list_fact(game_type: str, entity_id: int, relation_name: str, valu
                 " ".join(["INSERT INTO", list_table, "".join(["(", ", ".join(columns), ")"]), "VALUES", "".join(["(", placeholders, ")"])]),
                 values,
             )
-            conn.commit()
         except sqlite3.IntegrityError as exc:
             raise ValueError(f"Value already exists for this relation: {clean_value}") from exc
-    return None, clean_value, "add"
+        change = (None, clean_value, "add")
+        _record_change(conn, audit, config, entity_id, relation_name, (list_table, relation.value_column), change)
+        return change
 
 
-def delete_local_list_fact(game_type: str, entity_id: int, relation_name: str, value: str) -> tuple[str, None, str]:
+def delete_local_list_fact(
+    game_type: str, entity_id: int, relation_name: str, value: str, *, audit: FactAudit | None = None
+) -> tuple[str, None, str]:
     config = get_fact_mode_config(game_type)
     relation = config.list_relations.get(relation_name)
     if relation is None:
@@ -424,24 +526,16 @@ def delete_local_list_fact(game_type: str, entity_id: int, relation_name: str, v
     fk_col = _safe_identifier(config.fk_column, ALLOWED_COLUMNS)
     val_col = _safe_identifier(relation.value_column, ALLOWED_COLUMNS)
     clean_value = _normalize_text(value)
-    with _connect(config.db_path) as conn:
+    with _edit(config.db_path) as conn:
         cursor = conn.execute(
             " ".join(["DELETE FROM", list_table, "WHERE", fk_col, "=? AND", val_col, "=?"]),
             (entity_id, clean_value),
         )
         if cursor.rowcount == 0:
             raise KeyError(f"Value not found for this relation: {clean_value}")
-        conn.commit()
-    return clean_value, None, "delete"
-
-
-def get_local_relation_storage(game_type: str, relation_name: str, *, list_relation: bool) -> tuple[str, str]:
-    config = get_fact_mode_config(game_type)
-    if list_relation:
-        relation = config.list_relations[relation_name]
-        return relation.table, relation.value_column
-    relation = config.scalar_relations[relation_name]
-    return config.entity_table, relation.column
+        change = (clean_value, None, "delete")
+        _record_change(conn, audit, config, entity_id, relation_name, (list_table, val_col), change)
+        return change
 
 
 def get_country_facts(country_id: int, db_path: Path | str | None = None) -> dict[str, Any]:
@@ -501,24 +595,27 @@ def get_country_facts_by_name(country_name: str, db_path: Path | str | None = No
     return get_country_facts(find_country_fact_id(country_name, db_path=db_path), db_path=db_path)
 
 
-def update_scalar_fact(country_id: int, relation_name: str, value: Any, db_path: Path | str | None = None) -> tuple[Any, Any, str]:
+def update_scalar_fact(
+    country_id: int, relation_name: str, value: Any, db_path: Path | str | None = None,
+    *, audit: FactAudit | None = None,
+) -> tuple[Any, Any, str]:
     relation = SCALAR_RELATIONS.get(relation_name)
     if relation is None:
         raise KeyError(f"Unsupported scalar relation: {relation_name}")
     col = _safe_identifier(relation.column, ALLOWED_COLUMNS)
     converted = _convert_scalar_value(value, relation.value_type)
-    with _connect(db_path) as conn:
+    with _edit(db_path) as conn:
         row = conn.execute(" ".join(["SELECT", col, "FROM countries WHERE id=?"]), (country_id,)).fetchone()
         if row is None:
             raise KeyError(f"Country facts not found for id={country_id}")
         fact_provenance.ensure_schema(conn)
-        old_value = row[relation.column]
+        change = (row[relation.column], converted, "update")
         conn.execute(
             " ".join(["UPDATE countries SET", col, "=?, updated_at=CURRENT_TIMESTAMP WHERE id=?"]),
             (converted, country_id),
         )
-        conn.commit()
-    return old_value, converted, "update"
+        _record_change(conn, audit, FACT_MODE_CONFIGS["countrydle"], country_id, relation_name, ("countries", col), change)
+        return change
 
 
 def add_list_fact(
@@ -527,6 +624,8 @@ def add_list_fact(
     value: str,
     metadata: dict[str, Any] | None = None,
     db_path: Path | str | None = None,
+    *,
+    audit: FactAudit | None = None,
 ) -> tuple[None, str, str]:
     relation = LIST_RELATIONS.get(relation_name)
     if relation is None:
@@ -539,7 +638,7 @@ def add_list_fact(
     columns = [_safe_identifier(col, ALLOWED_COLUMNS) for col in ("country_id", relation.value_column, *relation.metadata_columns)]
     values = [country_id, clean_value, *[metadata.get(column) for column in relation.metadata_columns]]
     placeholders = ", ".join("?" for _ in columns)
-    with _connect(db_path) as conn:
+    with _edit(db_path) as conn:
         conn.execute("SELECT 1 FROM countries WHERE id=?", (country_id,)).fetchone() or (_ for _ in ()).throw(
             KeyError(f"Country facts not found for id={country_id}")
         )
@@ -555,25 +654,32 @@ def add_list_fact(
                 " ".join(["INSERT INTO", list_table, "".join(["(", ", ".join(columns), ")"]), "VALUES", "".join(["(", placeholders, ")"])]),
                 values,
             )
-            if previous is not None:
-                fact_provenance.reconcile(conn, country_id, relation_name, previous)
-                if provenance is not None:
-                    fact_provenance.put(conn, country_id, relation_name, clean_value, provenance)
-            conn.execute("UPDATE countries SET updated_at=CURRENT_TIMESTAMP WHERE id=?", (country_id,))
-            conn.commit()
         except sqlite3.IntegrityError as exc:
             raise ValueError(f"Value already exists for this relation: {clean_value}") from exc
-    return None, clean_value, "add"
+        if previous is not None:
+            fact_provenance.reconcile(conn, country_id, relation_name, previous)
+            if provenance is not None:
+                fact_provenance.put(conn, country_id, relation_name, clean_value, provenance)
+        conn.execute("UPDATE countries SET updated_at=CURRENT_TIMESTAMP WHERE id=?", (country_id,))
+        change = (None, clean_value, "add")
+        _record_change(
+            conn, audit, FACT_MODE_CONFIGS["countrydle"], country_id, relation_name,
+            (list_table, relation.value_column), change,
+        )
+        return change
 
 
-def delete_list_fact(country_id: int, relation_name: str, value: str, db_path: Path | str | None = None) -> tuple[str, None, str]:
+def delete_list_fact(
+    country_id: int, relation_name: str, value: str, db_path: Path | str | None = None,
+    *, audit: FactAudit | None = None,
+) -> tuple[str, None, str]:
     relation = LIST_RELATIONS.get(relation_name)
     if relation is None:
         raise KeyError(f"Unsupported list relation: {relation_name}")
     list_table = _safe_identifier(relation.table, ALLOWED_LIST_TABLES)
     val_col = _safe_identifier(relation.value_column, ALLOWED_COLUMNS)
     clean_value = _normalize_text(value)
-    with _connect(db_path) as conn:
+    with _edit(db_path) as conn:
         fact_provenance.ensure_schema(conn)
         previous = fact_provenance.values(conn, country_id, relation_name) if relation_name in fact_provenance.RELATIONS else None
         cursor = conn.execute(
@@ -585,22 +691,18 @@ def delete_list_fact(country_id: int, relation_name: str, value: str, db_path: P
         if previous is not None:
             fact_provenance.reconcile(conn, country_id, relation_name, previous)
         conn.execute("UPDATE countries SET updated_at=CURRENT_TIMESTAMP WHERE id=?", (country_id,))
-        conn.commit()
-    return clean_value, None, "delete"
+        change = (clean_value, None, "delete")
+        _record_change(conn, audit, FACT_MODE_CONFIGS["countrydle"], country_id, relation_name, (list_table, val_col), change)
+        return change
 
 
-def get_relation_storage(relation_name: str, *, list_relation: bool) -> tuple[str, str]:
-    if list_relation:
-        relation = LIST_RELATIONS[relation_name]
-        return relation.table, relation.value_column
-    relation = SCALAR_RELATIONS[relation_name]
-    return "countries", relation.column
-
-
-def update_fact_provenance(country_id: int, relation: str, value: str | None, provenance: dict, db_path: Path | str | None = None):
+def update_fact_provenance(
+    country_id: int, relation: str, value: str | None, provenance: dict, db_path: Path | str | None = None,
+    *, audit: FactAudit | None = None,
+):
     if relation not in fact_provenance.RELATIONS:
         raise ValueError("Provenance is supported only for membership and hemisphere")
-    with _connect(db_path) as conn:
+    with _edit(db_path) as conn:
         if not conn.execute("SELECT 1 FROM countries WHERE id=?", (country_id,)).fetchone():
             raise KeyError(f"Country facts not found for id={country_id}")
         if value is not None and value not in fact_provenance.values(conn, country_id, relation):
@@ -608,4 +710,9 @@ def update_fact_provenance(country_id: int, relation: str, value: str | None, pr
         fact_provenance.ensure_schema(conn)
         old = fact_provenance.read_record(conn, country_id, relation, value)["provenance"]
         fact_provenance.put(conn, country_id, relation, value, provenance)
-        return old, fact_provenance.read_record(conn, country_id, relation, value)["provenance"], "provenance"
+        change = (old, fact_provenance.read_record(conn, country_id, relation, value)["provenance"], "provenance")
+        _record_change(
+            conn, audit, FACT_MODE_CONFIGS["countrydle"], country_id, relation,
+            ("country_fact_provenance", "provenance_json"), change,
+        )
+        return change

@@ -1,7 +1,8 @@
 """Build a local SQLite knowledge base for Countrydle facts.
 
-This script creates ``data/country_facts.sqlite`` from the existing
-``data/countries.csv`` list and the free REST Countries API.
+This script builds a fresh database from ``data/countries.csv`` and the free
+REST Countries API. It refuses to modify an existing output, which may contain
+curation and admin edits. Build to a new path and review before any replacement.
 
 It intentionally leaves relation families that need curation (`water_access`,
 `major_rivers`) empty for now. The old OpenAI + Qdrant flow should be used
@@ -12,7 +13,7 @@ Usage from repository root:
 
 Optional:
     python server/scripts/build_country_facts_sqlite.py --sample
-    python server/scripts/build_country_facts_sqlite.py --output data/country_facts.sqlite
+    python server/scripts/build_country_facts_sqlite.py --output data/country_facts.candidate.sqlite
 """
 
 from __future__ import annotations
@@ -21,10 +22,13 @@ import argparse
 import csv
 import html
 import json
+import os
 import re
 import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
@@ -46,11 +50,14 @@ except ImportError:
     )
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT_DIR / "server"))
-DEFAULT_COUNTRIES_CSV = ROOT_DIR / "data" / "countries.csv"
-DEFAULT_OUTPUT = ROOT_DIR / "data" / "country_facts.sqlite"
-SCHEMA_PATH = ROOT_DIR / "server" / "countrydle" / "local_kb" / "schema.sql"
+SERVER_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SERVER_DIR))
+DATA_DIR = SERVER_DIR / "data"
+if not DATA_DIR.exists():
+    DATA_DIR = SERVER_DIR.parent / "data"
+DEFAULT_COUNTRIES_CSV = DATA_DIR / "countries.csv"
+DEFAULT_OUTPUT = DATA_DIR / "country_facts.sqlite"
+SCHEMA_PATH = SERVER_DIR / "countrydle" / "local_kb" / "schema.sql"
 REST_COUNTRIES_URLS = [
     "https://restcountries.com/v3.1/all?fields=name,cca2,cca3,capital,continents,region,subregion,latlng,borders,currencies",
     "https://restcountries.com/v3.1/all?fields=name,cca3,languages,population,area,landlocked,car,unMember",
@@ -585,9 +592,7 @@ def insert_country(
         app_name,
         parse_factbook_dominant_religion(factbook_profile),
     )
-    from country_fact_provenance import reconcile, values
-    existing = connection.execute("SELECT id FROM countries WHERE app_country_name=?", (app_name,)).fetchone()
-    previous_memberships = values(connection, existing[0], "membership") if existing else set()
+    from country_fact_provenance import reconcile
 
     cursor = connection.execute(
         """
@@ -596,13 +601,6 @@ def insert_country(
             population, area_km2, latitude, longitude, is_island, driving_side,
             government_type, dominant_religion
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(app_country_name) DO UPDATE SET
-            official_name=excluded.official_name, cca2=excluded.cca2, cca3=excluded.cca3,
-            region=excluded.region, subregion=excluded.subregion, capital=excluded.capital,
-            population=excluded.population, area_km2=excluded.area_km2,
-            latitude=excluded.latitude, longitude=excluded.longitude, is_island=excluded.is_island,
-            driving_side=excluded.driving_side, government_type=excluded.government_type,
-            dominant_religion=excluded.dominant_religion
         """,
         (
             app_name,
@@ -622,7 +620,7 @@ def insert_country(
             dominant_religion,
         ),
     )
-    country_id = existing[0] if existing else cursor.lastrowid
+    country_id = cursor.lastrowid
 
     region = country.get("region")
     if region:
@@ -709,27 +707,16 @@ def insert_country(
     if cca3 in BENELUX_MEMBERS:
         memberships.append("Benelux")
 
-    connection.execute("DELETE FROM country_memberships WHERE country_id=?", (country_id,))
     for organization in memberships:
         connection.execute(
             "INSERT OR IGNORE INTO country_memberships(country_id, organization) VALUES (?, ?)",
             (country_id, organization),
         )
-    reconcile(connection, country_id, "membership", previous_memberships)
-    reconcile(connection, country_id, "hemisphere", values(connection, country_id, "hemisphere"))
+    reconcile(connection, country_id, "membership", set())
+    reconcile(connection, country_id, "hemisphere", set())
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--countries-csv", type=Path, default=DEFAULT_COUNTRIES_CSV)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--sample", action="store_true", help="Populate only a small test set of countries")
-    parser.add_argument("--provenance-source", type=Path, help="Explicit source refresh JSON, e.g. server/scripts/country_sources/fact_provenance.json; omitted facts remain unknown")
-    args = parser.parse_args()
-
-    app_countries = read_app_countries(args.countries_csv, args.sample)
-    rest_countries = fetch_rest_countries()
-    factbook_index = fetch_factbook_profiles()
+def _populate(connection, app_countries, rest_countries, factbook_index, provenance_source):
     index = build_country_index(rest_countries)
     cca3_to_name = {
         country.get("cca3"): (country.get("name") or {}).get("common", country.get("cca3"))
@@ -737,38 +724,63 @@ def main() -> int:
         if country.get("cca3")
     }
 
-    connection = init_db(args.output)
     missing = []
     missing_factbook = []
     inserted = 0
-    try:
-        for app_name in app_countries:
-            if app_name == "Kosovo":
-                # Insert after its neighbours so reciprocal border rows are complete.
-                continue
-            country = find_rest_country(app_name, index)
-            if not country:
-                missing.append(app_name)
-                continue
-            factbook_profile = find_factbook_profile(app_name, country, factbook_index)
-            if not factbook_profile:
-                missing_factbook.append(app_name)
-            insert_country(connection, app_name, country, cca3_to_name, factbook_profile)
-            inserted += 1
-        if "Kosovo" in app_countries:
-            inserted += int(add_kosovo_facts(connection))
-        fix_curated_official_languages(connection)
-        fix_curated_dominant_religions(connection)
-        provision_country_groups(connection)
-        from country_fact_provenance import ensure_schema, import_source
-        ensure_schema(connection)
-        if args.provenance_source:
-            import_source(connection, json.loads(args.provenance_source.read_text(encoding="utf-8")))
-        connection.commit()
-    finally:
-        connection.close()
+    for app_name in app_countries:
+        if app_name == "Kosovo":
+            # Insert after its neighbours so reciprocal border rows are complete.
+            continue
+        country = find_rest_country(app_name, index)
+        if not country:
+            missing.append(app_name)
+            continue
+        factbook_profile = find_factbook_profile(app_name, country, factbook_index)
+        if not factbook_profile:
+            missing_factbook.append(app_name)
+        insert_country(connection, app_name, country, cca3_to_name, factbook_profile)
+        inserted += 1
+    if "Kosovo" in app_countries:
+        inserted += int(add_kosovo_facts(connection))
+    fix_curated_official_languages(connection)
+    fix_curated_dominant_religions(connection)
+    provision_country_groups(connection)
+    if provenance_source:
+        from country_fact_provenance import import_source
+        import_source(connection, json.loads(provenance_source.read_text(encoding="utf-8")))
+    return inserted, missing, missing_factbook
 
-    print(f"Created SQLite KB: {args.output}")
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--countries-csv", type=Path, default=DEFAULT_COUNTRIES_CSV)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="New SQLite path; existing outputs are never overwritten")
+    parser.add_argument("--sample", action="store_true", help="Populate only a small test set of countries")
+    parser.add_argument("--provenance-source", type=Path, help="Explicit source refresh JSON, e.g. server/scripts/country_sources/fact_provenance.json; omitted facts remain unknown")
+    args = parser.parse_args()
+
+    output = args.output
+    existing_output = f"{output} already exists; choose a fresh --output path to preserve curated and admin facts"
+    if os.path.lexists(output):
+        parser.error(existing_output)
+
+    app_countries = read_app_countries(args.countries_csv, args.sample)
+    rest_countries = fetch_rest_countries()
+    factbook_index = fetch_factbook_profiles()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as staged_dir:
+        staged = Path(staged_dir) / output.name
+        with closing(init_db(staged)) as connection, connection:
+            inserted, missing, missing_factbook = _populate(
+                connection, app_countries, rest_countries, factbook_index, args.provenance_source,
+            )
+        if inserted:
+            try:
+                # Publish only a complete file, without clobbering a concurrent build.
+                os.link(staged, output)
+            except FileExistsError:
+                parser.error(existing_output)
+            print(f"Created SQLite KB: {output}")
     print(f"Inserted countries: {inserted}")
     if missing:
         print("Missing countries from REST Countries mapping:")

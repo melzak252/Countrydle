@@ -11,10 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from atlas_link.engine import (
-    CATEGORY_SLOTS,
+    AtlasLinkConfigurationError,
     MAX_CLICKS,
     _empty_slots,
-    build_postgame_reveal,
     build_target_dossier,
     evaluate_turn,
     generate_atlas_link_token,
@@ -99,14 +98,21 @@ async def get_session(
         cleaned = (seed or "").strip()
         effective_seed = cleaned if cleaned else f"endless-{secrets.token_hex(4)}"
 
-    target_id = select_target_country_id(index, effective_seed)
-    token = generate_atlas_link_token(
-        seed=effective_seed,
-        mode=mode,
-        target_id=target_id,
-        max_clicks=MAX_CLICKS,
-        difficulty=effective_difficulty,
-    )
+    try:
+        target_id = select_target_country_id(index, effective_seed, mode=mode)
+        token = generate_atlas_link_token(
+            seed=effective_seed,
+            mode=mode,
+            target_id=target_id,
+            max_clicks=MAX_CLICKS,
+            difficulty=effective_difficulty,
+        )
+    except AtlasLinkConfigurationError as exc:
+        logger.error("%s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Atlas Link is unavailable.",
+        ) from exc
     return AtlasLinkSessionResponse(
         token=token,
         seed=effective_seed,
@@ -143,15 +149,7 @@ async def submit_guess(
         )
 
     try:
-        (
-            record,
-            categories,
-            is_game_over,
-            won,
-            points,
-            flag_clue_used,
-            candidate_countries,
-        ) = evaluate_turn(
+        record, board = evaluate_turn(
             index,
             payload.target_id,
             body.previous_guesses,
@@ -166,21 +164,7 @@ async def submit_guess(
             detail=str(exc),
         ) from exc
 
-    target_country = (
-        build_target_dossier(index, payload.target_id) if is_game_over else None
-    )
-    final_candidates: list[str] = []
-    reveal_steps = []
-    if is_game_over:
-        final_candidates, reveal_steps = build_postgame_reveal(
-            index,
-            payload.target_id,
-            [*body.previous_guesses, body.guess],
-            max_clicks=payload.max_clicks,
-            seed=payload.seed,
-            difficulty=payload.difficulty,
-        )
-
+    is_game_over = board.is_over
     if is_game_over:
         await _record_daily_completion(
             session,
@@ -189,8 +173,8 @@ async def submit_guess(
             request=request,
             response=response,
             user=user,
-            won=won,
-            points=points,
+            won=board.won,
+            points=board.points,
             guesses_used=record.click_number,
             elapsed_seconds=body.elapsed_seconds,
         )
@@ -200,15 +184,21 @@ async def submit_guess(
         click_number=record.click_number,
         clicks_remaining=max(0, payload.max_clicks - record.click_number),
         is_game_over=is_game_over,
-        won=won,
-        points=points,
+        won=board.won,
+        points=board.points,
         record=record,
-        categories=categories,
-        flag_clue_used=flag_clue_used,
-        candidate_countries=candidate_countries,
-        final_candidates=final_candidates,
-        reveal_steps=reveal_steps,
-        target_country=target_country,
+        categories=board.ordered_slots(),
+        flag_clue_used=board.flag_used,
+        candidate_countries=(
+            []
+            if board.won or payload.difficulty == "hard"
+            else board.candidate_names()
+        ),
+        final_candidates=board.candidate_names() if is_game_over else [],
+        reveal_steps=board.steps if is_game_over else [],
+        target_country=(
+            build_target_dossier(index, payload.target_id) if is_game_over else None
+        ),
     )
 
 
@@ -235,7 +225,7 @@ async def give_up(
             detail="Target country not found.",
         )
 
-    _, _, _, guessed_ids, flag_used, _already_won, slots = replay_state(
+    board = replay_state(
         index,
         payload.target_id,
         body.previous_guesses,
@@ -243,17 +233,13 @@ async def give_up(
         seed=payload.seed,
         difficulty=payload.difficulty,
     )
-    ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
+    if board.won:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Game is already won.",
+        )
     dossier = build_target_dossier(index, payload.target_id)
-    clicks_used = len(guessed_ids)
-    final_candidates, reveal_steps = build_postgame_reveal(
-        index,
-        payload.target_id,
-        body.previous_guesses,
-        max_clicks=payload.max_clicks,
-        seed=payload.seed,
-        difficulty=payload.difficulty,
-    )
+    clicks_used = len(board.guessed_ids)
 
     await _record_daily_completion(
         session,
@@ -283,10 +269,10 @@ async def give_up(
             clue=None,
             heat="dry",
         ),
-        categories=ordered_slots,
-        flag_clue_used=flag_used,
+        categories=board.ordered_slots(),
+        flag_clue_used=board.flag_used,
         candidate_countries=[],
-        final_candidates=final_candidates,
-        reveal_steps=reveal_steps,
+        final_candidates=board.candidate_names(),
+        reveal_steps=board.steps,
         target_country=dossier,
     )

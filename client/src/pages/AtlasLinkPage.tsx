@@ -375,8 +375,9 @@ export default function AtlasLinkPage() {
 
         if (nextMode === 'daily' && !forceFresh) {
           const saved = readStoredDaily(session.date);
-          if (saved && saved.seed === session.seed) {
-            setToken(saved.token || session.token);
+          // The old token format belongs to a different target selection policy.
+          // Keep completed results, but only resume active rounds from this format.
+          if (saved && saved.seed === session.seed && (saved.isGameOver || saved.token.startsWith('v2.'))) {
             setRecords(saved.records);
             setCategories(saved.categories.length ? saved.categories : session.categories);
             setFlagClueUsed(Boolean(saved.flagClueUsed));
