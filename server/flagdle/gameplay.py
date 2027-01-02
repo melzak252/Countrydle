@@ -45,7 +45,7 @@ from schemas.flagdle import (
 )
 from users.utils import get_current_or_guest_user
 from utils.guest_session import (
-    create_guest_game_token,
+    set_guest_game_cookie,
     get_guest_identity,
     get_guest_question_history,
     read_guest_game_token,
@@ -378,8 +378,9 @@ async def make_guess(
         await state_repo.update_state(state)
         return _to_guess_display(saved_guess, now)
 
-    token = create_guest_game_token("flagdle", today_flag.id, new_guesses_made, is_game_over, won)
-    response.set_cookie("guest_flagdle", token, httponly=True, samesite="lax", max_age=86400 * 2)
+    set_guest_game_cookie(
+        response, "flagdle", today_flag.id, new_guesses_made, is_game_over=is_game_over, won=won,
+    )
     saved_guess = await FlagdleGuessRepository(session).add_guess(guess_create)
     return _to_guess_display(saved_guess, now)
 

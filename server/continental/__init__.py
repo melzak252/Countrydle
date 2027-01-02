@@ -1,8 +1,8 @@
 from db.models.continental import ContinentalState
+from db.repositories.guess_accounting import lock_guess_state
 from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
-    lock_question_state,
 )
 from datetime import datetime
 import time
@@ -32,7 +32,7 @@ from db.repositories.continental import (
 )
 from db.repositories.country import CountryRepository
 from db.repositories.user import UserRepository
-from game_logic import CONTINENTAL_CONFIG, GameRules, GameState, is_direct_name_win_plan
+from game_logic import CONTINENTAL_CONFIG, is_direct_name_win_plan
 from qdrant.utils import add_question_to_qdrant
 from schemas.continental import (
     ContinentalEndStateResponse,
@@ -53,7 +53,7 @@ from schemas.user import UserDisplay
 from users.utils import get_admin_user, get_current_or_guest_user, get_current_user
 from utils.geo import enhance_guess_with_hint
 from utils.guest_session import (
-    create_guest_game_token, record_guest_action,
+    record_guest_action, set_guest_game_cookie,
     get_guest_identity, get_guest_question_history, read_guest_identity,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
@@ -61,19 +61,6 @@ from utils.question_rate_limit import enforce_question_attempt_limit
 
 
 router = APIRouter(prefix="/continental")
-
-game_rules = GameRules(CONTINENTAL_CONFIG)
-
-
-def db_state_to_game_state(db_state) -> GameState:
-    """Convert DB state to logic GameState."""
-    return GameState(
-        questions_used=db_state.questions_asked,
-        guesses_used=db_state.guesses_made,
-        is_won=db_state.won,
-        is_lost=db_state.is_game_over and not db_state.won,
-    )
-
 
 @router.get("/admin/questions")
 async def get_admin_questions(
@@ -445,18 +432,14 @@ async def make_guess(
 
     # Guest player
     if user is None:
-        cookie_name = f"guest_continental_{continent.value}"
         guesses_count = await record_guest_action(
             session, request, response, f"continental:{continent.value}", day.id,
             won=is_correct, max_guesses=CONTINENTAL_CONFIG.max_guesses,
         )
-        won = is_correct
-        is_game_over = is_correct or (guesses_count >= CONTINENTAL_CONFIG.max_guesses)
-        token = create_guest_game_token(
-            f"continental_{continent.value}", day.id, guesses_count, is_game_over, won
-        )
-        response.set_cookie(
-            cookie_name, token, httponly=True, samesite="lax", max_age=86400 * 2
+        is_game_over = is_correct or guesses_count >= CONTINENTAL_CONFIG.max_guesses
+        set_guest_game_cookie(
+            response, f"continental_{continent.value}", day.id, guesses_count,
+            is_game_over=is_game_over, won=is_correct,
         )
 
         guess_create = ContinentalGuessCreate(
@@ -488,7 +471,7 @@ async def make_guess(
             guessed_at=saved_guess.guessed_at,
             elapsed_seconds=saved_guess.elapsed_seconds,
             is_game_over=is_game_over,
-            won=won,
+            won=is_correct,
             points=0,
             **hint,
         )
@@ -502,14 +485,10 @@ async def make_guess(
         max_guesses=CONTINENTAL_CONFIG.max_guesses,
     )
 
-    # Hold the daily lock until the guess, state and points commit together.
-    state = await lock_question_state(session, ContinentalState, user.id, day.id) or state
-    current_game_state = db_state_to_game_state(state)
-    if not game_rules.can_make_guess(current_game_state):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User has no more guesses left or game is over!",
-        )
+    state = await lock_guess_state(
+        session, state, max_guesses=CONTINENTAL_CONFIG.max_guesses,
+        exhausted_detail="User has no more guesses left or game is over!",
+    )
 
     guess_num = state.guesses_made + 1
 

@@ -1,4 +1,5 @@
 from db.models import WojewodztwodleGuess, WojewodztwodleQuestion, WojewodztwodleState
+from db.repositories.guess_accounting import save_regional_guess
 from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
@@ -10,7 +11,7 @@ from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, Response
 from utils.guest_session import (
-    create_guest_game_token, read_guest_game_token, record_guest_action,
+    read_guest_game_token, record_guest_action, set_guest_game_cookie,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
 
@@ -41,23 +42,11 @@ from schemas.wojewodztwodle import (
 )
 from users.utils import get_current_or_guest_user, get_current_user, get_admin_user
 import wojewodztwodle.utils as wutils
-from game_logic import GameConfig, GameRules, GameState, is_direct_name_win_plan
+from game_logic import WOJEWODZTWDLE_CONFIG, is_direct_name_win_plan
 from utils.geo import enhance_guess_with_hint
 
 
 router = APIRouter(prefix="/wojewodztwodle")
-
-WOJEWODZTWDLE_CONFIG = GameConfig(max_questions=5, max_guesses=2)
-game_rules = GameRules(WOJEWODZTWDLE_CONFIG)
-
-
-def db_state_to_game_state(db_state) -> GameState:
-    return GameState(
-        questions_used=db_state.questions_asked,
-        guesses_used=db_state.guesses_made,
-        is_won=db_state.won,
-        is_lost=db_state.is_game_over and not db_state.won,
-    )
 
 def format_wojewodztwo_guesses(guesses: list, target_wojewodztwo_id: int, target_name: str | None = None) -> list[WojewodztwoGuessDisplay]:
     from datetime import datetime
@@ -475,17 +464,15 @@ async def make_guess(
         if is_correct:
             guess.wojewodztwo_id = day_state.wojewodztwo_id
 
-    guess_num = 1
     if user is None:
-        guesses_count = await record_guest_action(
+        guess_num = await record_guest_action(
             session, request, response, "wojewodztwodle", day_state.id,
             won=is_correct, max_guesses=WOJEWODZTWDLE_CONFIG.max_guesses,
         )
-        guess_num = guesses_count
-        won = is_correct
-        is_game_over = is_correct or (guesses_count >= WOJEWODZTWDLE_CONFIG.max_guesses)
-        token = create_guest_game_token("wojewodztwodle", day_state.id, guesses_count, is_game_over, won)
-        response.set_cookie("guest_wojewodztwodle", token, httponly=True, samesite="lax", max_age=86400 * 2)
+        set_guest_game_cookie(
+            response, "wojewodztwodle", day_state.id, guess_num,
+            is_game_over=is_correct or guess_num >= WOJEWODZTWDLE_CONFIG.max_guesses, won=is_correct,
+        )
 
         guess_create = WojewodztwoGuessCreate(
             guess=guess.guess,
@@ -515,21 +502,13 @@ async def make_guess(
             **hint,
         )
 
-    state = await WojewodztwodleStateRepository(session).get_state(user, day_state)
+    state_repo = WojewodztwodleStateRepository(session)
+    state = await state_repo.get_state(user, day_state)
     if state is None:
-        state = await WojewodztwodleStateRepository(session).create_state(
+        state = await state_repo.create_state(
             user, day_state,
             max_questions=WOJEWODZTWDLE_CONFIG.max_questions,
             max_guesses=WOJEWODZTWDLE_CONFIG.max_guesses,
-        )
-
-    # Hold the daily lock until the guess and state commit together.
-    state = await lock_question_state(session, WojewodztwodleState, user.id, day_state.id) or state
-    current_game_state = db_state_to_game_state(state)
-    if not game_rules.can_make_guess(current_game_state):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No more guesses left or game over!",
         )
     guess_create = WojewodztwoGuessCreate(
         guess=guess.guess,
@@ -539,28 +518,15 @@ async def make_guess(
         answer=is_correct,
     )
 
-    new_guess = await WojewodztwodleGuessRepository(session).add_guess(guess_create, commit=False)
-
-    # Update state
-    new_game_state = game_rules.process_guess(current_game_state, is_correct)
-    state.remaining_guesses = (
-        WOJEWODZTWDLE_CONFIG.max_guesses - new_game_state.guesses_used
+    new_guess, guess_num = await save_regional_guess(
+        state, state_repo, WojewodztwodleGuessRepository(session), guess_create,
+        max_guesses=WOJEWODZTWDLE_CONFIG.max_guesses, puzzle_date=day_state.date, elapsed_seconds=guess.elapsed_seconds,
     )
-    state.guesses_made += 1
-    state.won = new_game_state.is_won
-    state.is_game_over = new_game_state.is_game_over
-
-    if state.won:
-        streak = (await WojewodztwodleStateRepository(session).get_current_streak(user.id, day_state.date)) + 1
-        state.points = await WojewodztwodleStateRepository(session).calc_points(
-            state, elapsed_seconds=guess.elapsed_seconds, streak=streak
-        )
-    await WojewodztwodleStateRepository(session).update_state(state)
 
     hint = enhance_guess_with_hint(
         mode="wojewodztwodle",
         guess_record=new_guess,
-        guess_number=state.guesses_made,
+        guess_number=guess_num,
         max_guesses=WOJEWODZTWDLE_CONFIG.max_guesses,
         target_id=day_state.wojewodztwo_id,
         target_name=target_wojewodztwo.nazwa if target_wojewodztwo else None,

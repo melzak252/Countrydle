@@ -190,6 +190,13 @@ def create_guest_game_token(
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
+def set_guest_game_cookie(
+    response: Response, game_mode: str, day_id: int, guesses_count: int, *, is_game_over: bool, won: bool,
+) -> None:
+    token = create_guest_game_token(game_mode, day_id, guesses_count, is_game_over, won)
+    response.set_cookie(f"guest_{game_mode}", token, httponly=True, samesite="lax", max_age=86400 * 2)
+
+
 def read_guest_game_token(
     token: str | None, game_mode: str, day_id: int
 ) -> dict:
