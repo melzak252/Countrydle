@@ -1,7 +1,7 @@
-from db.models import WojewodztwodleState
+from db.models import WojewodztwodleGuess, WojewodztwodleQuestion, WojewodztwodleState
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
-    lock_question_state, claim_guest_questions,
+    lock_question_state, claim_guest_progress, parse_guest_sync_date,
 )
 import time
 from typing import Union, List
@@ -40,7 +40,7 @@ from schemas.wojewodztwodle import (
 )
 from users.utils import get_current_or_guest_user, get_current_user, get_admin_user
 import wojewodztwodle.utils as wutils
-from game_logic import GameConfig, GameRules, GameState, is_direct_name_win_plan, is_valid_synced_game_state
+from game_logic import GameConfig, GameRules, GameState, is_direct_name_win_plan
 from utils.geo import enhance_guess_with_hint
 
 
@@ -108,12 +108,7 @@ async def sync_guest_data(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    from datetime import datetime
-    
-    try:
-        game_date = datetime.strptime(sync_data.date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+    game_date = parse_guest_sync_date(sync_data.date)
         
     day_state = await WojewodztwodleDayRepository(session).get_day_wojewodztwo_by_date(game_date)
     if not day_state:
@@ -135,37 +130,16 @@ async def sync_guest_data(
             await session.commit()
         return await get_state(user, session)
 
-    sync_state = getattr(sync_data, "state", None)
-    if sync_state is not None and not is_valid_synced_game_state(
-        WOJEWODZTWDLE_CONFIG,
-        guesses_made=sync_state.guesses_made,
-        remaining_guesses=sync_state.remaining_guesses,
-        is_game_over=sync_state.is_game_over,
-        won=sync_state.won,
-        correct_guesses=[
-            guess.wojewodztwo_id == day_state.wojewodztwo_id
-            for guess in sync_data.guesses
-        ],
-        questions_asked=sync_state.questions_asked,
-        remaining_questions=sync_state.remaining_questions,
-        synced_questions=len(sync_data.questions),
-    ):
-        raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
-
-    from db.models import WojewodztwodleQuestion, WojewodztwodleGuess
-    from db.repositories.question_accounting import claim_guest_guesses
-    from utils.guest_session import read_guest_identity
-    await claim_guest_questions(
-        session, WojewodztwodleQuestion, state, sync_data.questions, WOJEWODZTWDLE_CONFIG.max_questions,
+    await claim_guest_progress(
+        session, request, state, "wojewodztwodle", WOJEWODZTWDLE_CONFIG,
+        WojewodztwodleGuess, WojewodztwodleQuestion,
+        question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
-
-    claimed_guess_ids = await claim_guest_guesses(
-        session, WojewodztwodleGuess, user.id, day_state.id, read_guest_identity(request), WOJEWODZTWDLE_CONFIG.max_guesses,
-    )
-    for guess in sync_data.guesses[len(claimed_guess_ids):]:
-        is_correct = False
-        if guess.wojewodztwo_id:
-            is_correct = guess.wojewodztwo_id == day_state.wojewodztwo_id
+    # Guest guess rows carry no browser identity here; the snapshot only fills in their text.
+    for guess in sync_data.guesses[:state.guesses_made]:
+        is_correct = guess.wojewodztwo_id == day_state.wojewodztwo_id
+        if is_correct and not state.won:
+            raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
             
         guess_create = WojewodztwoGuessCreate(
             guess=guess.guess,
@@ -176,10 +150,6 @@ async def sync_guest_data(
         )
         await WojewodztwodleGuessRepository(session).add_guess(guess_create, commit=False)
 
-    state.remaining_guesses = sync_data.state.remaining_guesses
-    state.guesses_made = sync_data.state.guesses_made
-    state.is_game_over = sync_data.state.is_game_over
-    state.won = sync_data.state.won
     
     if state.won:
         streak = (await WojewodztwodleStateRepository(session).get_current_streak(user.id, day_state.date)) + 1
@@ -187,8 +157,6 @@ async def sync_guest_data(
         state.points = await WojewodztwodleStateRepository(session).calc_points(
             state, elapsed_seconds=elapsed, streak=streak
         )
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        await link_guest_participation(session, request, "wojewodztwodle", day_state.id, user.id)
     await WojewodztwodleStateRepository(session).update_state(state)
     
     return await get_state(user, session)
@@ -516,9 +484,10 @@ async def make_guess(
 
     guess_num = 1
     if user is None:
-        cookie = request.cookies.get("guest_wojewodztwodle")
-        guest_state = read_guest_game_token(cookie, "wojewodztwodle", day_state.id)
-        guesses_count = guest_state["guesses_count"] + 1
+        guesses_count = await record_guest_action(
+            session, request, response, "wojewodztwodle", day_state.id,
+            won=is_correct, max_guesses=WOJEWODZTWDLE_CONFIG.max_guesses,
+        )
         guess_num = guesses_count
         won = is_correct
         is_game_over = is_correct or (guesses_count >= WOJEWODZTWDLE_CONFIG.max_guesses)
@@ -533,7 +502,6 @@ async def make_guess(
             answer=is_correct,
             elapsed_seconds=guess.elapsed_seconds,
         )
-        await record_guest_action(session, request, response, "wojewodztwodle", day_state.id, won=is_correct)
         saved_guess = await WojewodztwodleGuessRepository(session).add_guess(guess_create)
 
         hint = enhance_guess_with_hint(
@@ -562,6 +530,8 @@ async def make_guess(
             max_guesses=WOJEWODZTWDLE_CONFIG.max_guesses,
         )
 
+    # Hold the daily lock until the guess and state commit together.
+    state = await lock_question_state(session, WojewodztwodleState, user.id, day_state.id) or state
     current_game_state = db_state_to_game_state(state)
     if not game_rules.can_make_guess(current_game_state):
         raise HTTPException(
@@ -576,7 +546,7 @@ async def make_guess(
         answer=is_correct,
     )
 
-    new_guess = await WojewodztwodleGuessRepository(session).add_guess(guess_create)
+    new_guess = await WojewodztwodleGuessRepository(session).add_guess(guess_create, commit=False)
 
     # Update state
     new_game_state = game_rules.process_guess(current_game_state, is_correct)

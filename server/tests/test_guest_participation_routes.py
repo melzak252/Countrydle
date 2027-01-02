@@ -30,6 +30,7 @@ async def solo_client(participation_db):
         "USState", "USStatedleDay", "USStatedleState", "USStatedleQuestion", "USStatedleGuess",
         "Powiat", "PowiatdleDay", "PowiatdleState", "PowiatdleQuestion", "PowiatdleGuess",
         "Wojewodztwo", "WojewodztwodleDay", "WojewodztwodleState", "WojewodztwodleQuestion", "WojewodztwodleGuess",
+        "EnglishCounty", "CountydleDay", "CountydleState", "CountydleQuestion", "CountydleGuess",
         "ContinentalDay", "ContinentalState", "ContinentalQuestion", "ContinentalGuess",
         "FlagdleDay", "FlagdleState", "FlagdleGuess", "FlagdleQuestion",
     )
@@ -44,6 +45,7 @@ async def solo_client(participation_db):
             models.USState(id=1, name="Texas"), models.USState(id=2, name="Alaska"),
             models.Powiat(id=1, nazwa="warszawski"), models.Powiat(id=2, nazwa="krakowski"),
             models.Wojewodztwo(id=1, nazwa="mazowieckie"), models.Wojewodztwo(id=2, nazwa="pomorskie"),
+            models.EnglishCounty(id=1, name="Kent"), models.EnglishCounty(id=2, name="Devon"),
         ])
         await session.flush()
         session.add_all([
@@ -51,6 +53,7 @@ async def solo_client(participation_db):
             models.USStatedleDay(id=1, us_state_id=1, date=date.today()),
             models.PowiatdleDay(id=1, powiat_id=1, date=date.today()),
             models.WojewodztwodleDay(id=1, wojewodztwo_id=1, date=date.today()),
+            models.CountydleDay(id=1, county_id=1, date=date.today()),
             models.ContinentalDay(id=1, continent=models.ContinentCode.EUROPE, country_id=1, date=date.today()),
             models.FlagdleDay(id=1, country_id=1, date=date.today()),
         ])

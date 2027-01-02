@@ -176,30 +176,6 @@ async def test_get_countries_endpoint(client):
 
 
 @pytest.mark.anyio
-async def test_reveal_endpoint(client):
-    """Test GET /continental/{continent}/reveal returns secret country."""
-    mock_day = MagicMock()
-    mock_day.id = 1
-    mock_day.continent = ContinentCode.EUROPE
-    mock_day.country_id = 100
-    mock_day.date = date(2026, 9, 22)
-
-    with patch(
-        "db.repositories.continental.ContinentalDayRepository.get_today_day",
-        new_callable=AsyncMock,
-        return_value=mock_day,
-    ), patch(
-        "db.repositories.country.CountryRepository.get",
-        new_callable=AsyncMock,
-        return_value=Country(id=100, name="Poland", official_name="Republic of Poland", md_file=""),
-    ):
-        res = await client.get("/continental/europe/reveal")
-        assert res.status_code == 200
-        data = res.json()
-        assert data["name"] == "Poland"
-
-
-@pytest.mark.anyio
 async def test_candidate_validation_rejects_out_of_scope_guess(client, mock_auth):
     """Submitting a guess outside the continent whitelist returns HTTP 400."""
     with patch(
@@ -282,56 +258,6 @@ async def test_guess_with_geo_hints(client, mock_auth):
 
 
 
-@pytest.mark.anyio
-async def test_guest_sync_rejects_unearned_terminal_win(client, mock_auth):
-    mock_day = MagicMock()
-    mock_day.id = 1
-    mock_day.continent = ContinentCode.EUROPE
-    mock_day.country_id = 100
-
-    mock_state = MagicMock()
-    mock_state.questions_asked = 0
-    mock_state.guesses_made = 0
-
-    with patch(
-        "db.repositories.continental.ContinentalDayRepository.get_day_by_date",
-        new_callable=AsyncMock,
-        return_value=mock_day,
-    ), patch(
-        "db.repositories.continental.ContinentalStateRepository.get_state",
-        new_callable=AsyncMock,
-        return_value=mock_state,
-    ), patch(
-        "continental.lock_question_state",
-        new_callable=AsyncMock,
-        return_value=None,
-    ), patch(
-        "db.repositories.user.UserRepository.update_points",
-        new_callable=AsyncMock,
-    ) as update_points, patch(
-        "db.repositories.continental.ContinentalStateRepository.update_state",
-        new_callable=AsyncMock,
-    ) as update_state:
-        response = await client.post(
-            "/continental/europe/sync",
-            json={
-                "date": "2026-09-22",
-                "state": {
-                    "remaining_questions": 8,
-                    "remaining_guesses": 3,
-                    "questions_asked": 0,
-                    "guesses_made": 0,
-                    "is_game_over": True,
-                    "won": True,
-                },
-                "questions": [],
-                "guesses": [],
-            },
-        )
-
-    assert response.status_code == 400
-    update_points.assert_not_awaited()
-    update_state.assert_not_awaited()
 
 @pytest.mark.anyio
 async def test_scheduler_anti_collision():

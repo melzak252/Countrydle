@@ -1,4 +1,4 @@
-from db.models import CountrydleState, CountrydleQuestion
+from db.models import CountrydleGuess, CountrydleState, CountrydleQuestion
 from datetime import UTC, datetime
 import logging
 import time
@@ -6,7 +6,7 @@ from utils.country_cost_metrics import append_metrics
 from utils.question_timing import attach_question_timing
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
-    lock_question_state, claim_guest_questions,
+    lock_question_state, claim_guest_progress, parse_guest_sync_date,
 )
 from typing import Union
 
@@ -77,7 +77,7 @@ from countrydle.fact_editor import (
 from version import SERVER_VERSION
 
 import countrydle.utils as gutils
-from game_logic import GameConfig, GameRules, GameState, is_valid_synced_game_state
+from game_logic import GameConfig, GameRules, GameState
 import json
 from utils.geo import enhance_guess_with_hint
 
@@ -155,13 +155,8 @@ async def sync_guest_data(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    from datetime import datetime
-    
     # 1. Get the day country
-    try:
-        game_date = datetime.strptime(sync_data.date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+    game_date = parse_guest_sync_date(sync_data.date)
         
     day_country = await CountrydleRepository(session).get_day_country_by_date(game_date)
     if not day_country:
@@ -185,56 +180,10 @@ async def sync_guest_data(
             await session.commit()
         return await get_state(user, session)
 
-    sync_state = getattr(sync_data, "state", None)
-    if sync_state is not None and not is_valid_synced_game_state(
-        COUNTRYDLE_CONFIG,
-        guesses_made=sync_state.guesses_made,
-        remaining_guesses=sync_state.remaining_guesses,
-        is_game_over=sync_state.is_game_over,
-        won=sync_state.won,
-        correct_guesses=[
-            guess.country_id == day_country.country_id for guess in sync_data.guesses
-        ],
-        questions_asked=sync_state.questions_asked,
-        remaining_questions=sync_state.remaining_questions,
-        synced_questions=len(sync_data.questions),
-    ):
-        raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
-
-    country_repo = CountryRepository(session)
-    for guess in sync_data.guesses:
-        await country_repo.validate_guess(guess.country_id, guess.guess)
-
-    from db.models import CountrydleQuestion, CountrydleGuess
-    from db.repositories.question_accounting import claim_guest_guesses
-    from utils.guest_session import read_guest_identity
-    await claim_guest_questions(
-        session, CountrydleQuestion, state, sync_data.questions, COUNTRYDLE_CONFIG.max_questions,
+    await claim_guest_progress(
+        session, request, state, "countrydle", COUNTRYDLE_CONFIG, CountrydleGuess, CountrydleQuestion,
+        question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
-
-    # 4. Claim existing guest guesses or create missing ones
-    claimed_guess_ids = await claim_guest_guesses(
-        session, CountrydleGuess, user.id, day_country.id, read_guest_identity(request), COUNTRYDLE_CONFIG.max_guesses,
-    )
-    for guess in sync_data.guesses[len(claimed_guess_ids):]:
-        is_correct = False
-        if guess.country_id is not None:
-            is_correct = guess.country_id == day_country.country_id
-            
-        guess_create = GuessCreate(
-            guess=guess.guess,
-            country_id=guess.country_id,
-            day_id=day_country.id,
-            user_id=user.id,
-            answer=is_correct,
-        )
-        await CountrydleGuessRepository(session).add_guess(guess_create, commit=False)
-
-    # 5. Update state
-    state.remaining_guesses = sync_data.state.remaining_guesses
-    state.guesses_made = sync_data.state.guesses_made
-    state.is_game_over = sync_data.state.is_game_over
-    state.won = sync_data.state.won
     
     if state.won:
         current_streak = (
@@ -248,8 +197,6 @@ async def sync_guest_data(
     if state.is_game_over:
         from db.repositories.user import UserRepository
         await UserRepository(session).update_points(user.id, state)
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        await link_guest_participation(session, request, "countrydle", day_country.id, user.id)
     await CountrydleStateRepository(session).update_countrydle_state(state)
     
     return await get_state(user, session)
@@ -1059,9 +1006,10 @@ async def make_guess(
 
     guess_num = 1
     if user is None:
-        cookie = request.cookies.get("guest_countrydle")
-        guest_state = read_guest_game_token(cookie, "countrydle", daily_country.id)
-        guesses_count = guest_state["guesses_count"] + 1
+        guesses_count = await record_guest_action(
+            session, request, response, "countrydle", daily_country.id,
+            won=is_correct, max_guesses=COUNTRYDLE_CONFIG.max_guesses,
+        )
         guess_num = guesses_count
         won = is_correct
         is_game_over = is_correct or (guesses_count >= COUNTRYDLE_CONFIG.max_guesses)
@@ -1078,7 +1026,6 @@ async def make_guess(
             answer=is_correct,
             elapsed_seconds=guess.elapsed_seconds,
         )
-        await record_guest_action(session, request, response, "countrydle", daily_country.id, won=is_correct)
         saved_guess = await CountrydleGuessRepository(session).add_guess(guess_create)
 
         hint = enhance_guess_with_hint(
@@ -1106,7 +1053,8 @@ async def make_guess(
         max_guesses=COUNTRYDLE_CONFIG.max_guesses,
     )
 
-    # Use Game Logic
+    # Hold the daily lock until the guess, state and points commit together.
+    state = await lock_question_state(session, CountrydleState, user.id, daily_country.id) or state
     current_game_state = db_state_to_game_state(state)
 
     if not game_rules.can_make_guess(current_game_state):
@@ -1126,7 +1074,7 @@ async def make_guess(
         answer=is_correct,
     )
 
-    new_guess = await CountrydleGuessRepository(session).add_guess(guess_create)
+    new_guess = await CountrydleGuessRepository(session).add_guess(guess_create, commit=False)
 
     # Update State using Repository logic (handles points, game over, etc.)
     await CountrydleStateRepository(session).guess_made(

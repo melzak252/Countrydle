@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db import get_db
 from db.models import User
-from db.models.flagdle import FlagdleQuestion
+from db.models.flagdle import FlagdleQuestion, FlagdleState
 from db.repositories.country import CountryRepository
 from db.repositories.flagdle import (
     FlagdleDayRepository,
@@ -20,6 +20,7 @@ from db.repositories.flagdle import (
     FlagdleQuestionRepository,
     FlagdleStateRepository,
 )
+from db.repositories.question_accounting import lock_question_state
 from flagdle.shades import _get_or_fetch_flag_svg, flagdle_attr
 from flagdle.utils import (
     UNMASK_ORDER,
@@ -291,6 +292,7 @@ async def make_guess(
     if not guessed_country:
         raise HTTPException(status_code=400, detail="Invalid country guess.")
 
+    is_correct = guessed_country.id == target_country.id
     if user:
         state_repo = FlagdleStateRepository(session)
         state = await state_repo.get_state(user, today_flag)
@@ -298,6 +300,8 @@ async def make_guess(
             state = await state_repo.create_state(
                 user, today_flag, max_guesses=FLAGDLE_CONFIG.max_guesses
             )
+        # Hold the daily lock until the guess and state commit together.
+        state = await lock_question_state(session, FlagdleState, user.id, today_flag.id) or state
         if state.is_game_over or state.remaining_guesses <= 0:
             raise HTTPException(status_code=400, detail="Game is already over.")
         current_guess_idx = state.guesses_made
@@ -305,11 +309,11 @@ async def make_guess(
             user, today_flag.id
         )
     else:
-        cookie = request.cookies.get("guest_flagdle")
-        guest_state = read_guest_game_token(cookie, "flagdle", today_flag.id)
-        if guest_state["is_game_over"] or guest_state["guesses_count"] >= FLAGDLE_CONFIG.max_guesses:
-            raise HTTPException(status_code=400, detail="Game is already over.")
-        current_guess_idx = guest_state["guesses_count"]
+        record_action_fn = flagdle_attr("record_guest_action", record_guest_action)
+        current_guess_idx = await record_action_fn(
+            session, request, response, "flagdle", today_flag.id,
+            won=is_correct, max_guesses=FLAGDLE_CONFIG.max_guesses,
+        ) - 1
         existing_guesses = []
 
     all_matched_colors = set()
@@ -325,7 +329,6 @@ async def make_guess(
         all_matched_colors_so_far=all_matched_colors,
     )
 
-    is_correct = guessed_country.id == target_country.id
     new_guesses_made = current_guess_idx + 1
     new_remaining = max(0, FLAGDLE_CONFIG.max_guesses - new_guesses_made)
     is_game_over = is_correct or (new_remaining == 0)
@@ -361,7 +364,7 @@ async def make_guess(
     )
 
     if user:
-        saved_guess = await FlagdleGuessRepository(session).add_guess(guess_create)
+        saved_guess = await FlagdleGuessRepository(session).add_guess(guess_create, commit=False)
         state.guesses_made = new_guesses_made
         state.remaining_guesses = new_remaining
         state.revealed_stage = new_stage
@@ -377,8 +380,6 @@ async def make_guess(
 
     token = create_guest_game_token("flagdle", today_flag.id, new_guesses_made, is_game_over, won)
     response.set_cookie("guest_flagdle", token, httponly=True, samesite="lax", max_age=86400 * 2)
-    record_action_fn = flagdle_attr("record_guest_action", record_guest_action)
-    await record_action_fn(session, request, response, "flagdle", today_flag.id, won=is_correct)
     saved_guess = await FlagdleGuessRepository(session).add_guess(guess_create)
     return _to_guess_display(saved_guess, now)
 

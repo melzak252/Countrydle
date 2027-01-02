@@ -177,7 +177,9 @@ class UserRepository:
     async def update_points(self, user_id: int, state: CountrydleState):
         user_points = await self.get_user_points(user_id)
         if not user_points:
-            user_points = await self.add_user_points(user_id)
+            # Staged, not committed: points must land with the guess that earned them.
+            user_points = UserPoints(user_id=user_id, points=0, streak=0)
+            self.session.add(user_points)
 
         user_points.streak = user_points.streak + 1 if state.won else 0
         user_points.points += state.points

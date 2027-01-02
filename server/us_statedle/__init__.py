@@ -1,7 +1,7 @@
-from db.models import USStatedleState
+from db.models import USStatedleGuess, USStatedleQuestion, USStatedleState
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, require_question_available,
-    lock_question_state, claim_guest_questions,
+    lock_question_state, claim_guest_progress, parse_guest_sync_date,
 )
 import time
 from typing import Union, List
@@ -41,7 +41,7 @@ from schemas.us_statedle import (
 )
 from users.utils import get_current_or_guest_user, get_current_user, get_admin_user
 import us_statedle.utils as uutils
-from game_logic import GameConfig, GameRules, GameState, is_direct_name_win_plan, is_valid_synced_game_state
+from game_logic import GameConfig, GameRules, GameState, is_direct_name_win_plan
 from utils.geo import enhance_guess_with_hint
 
 
@@ -107,12 +107,7 @@ async def sync_guest_data(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    from datetime import datetime
-    
-    try:
-        game_date = datetime.strptime(sync_data.date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+    game_date = parse_guest_sync_date(sync_data.date)
         
     day_state = await USStatedleDayRepository(session).get_day_us_state_by_date(game_date)
     if not day_state:
@@ -134,50 +129,10 @@ async def sync_guest_data(
             await session.commit()
         return await get_state(user, session)
 
-    sync_state = getattr(sync_data, "state", None)
-    if sync_state is not None and not is_valid_synced_game_state(
-        USSTATEDLE_CONFIG,
-        guesses_made=sync_state.guesses_made,
-        remaining_guesses=sync_state.remaining_guesses,
-        is_game_over=sync_state.is_game_over,
-        won=sync_state.won,
-        correct_guesses=[
-            guess.us_state_id == day_state.us_state_id for guess in sync_data.guesses
-        ],
-        questions_asked=sync_state.questions_asked,
-        remaining_questions=sync_state.remaining_questions,
-        synced_questions=len(sync_data.questions),
-    ):
-        raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
-
-    from db.models import USStatedleQuestion, USStatedleGuess
-    from db.repositories.question_accounting import claim_guest_guesses
-    from utils.guest_session import read_guest_identity
-    await claim_guest_questions(
-        session, USStatedleQuestion, state, sync_data.questions, USSTATEDLE_CONFIG.max_questions,
+    await claim_guest_progress(
+        session, request, state, "us_statedle", USSTATEDLE_CONFIG, USStatedleGuess, USStatedleQuestion,
+        question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
-
-    claimed_guess_ids = await claim_guest_guesses(
-        session, USStatedleGuess, user.id, day_state.id, read_guest_identity(request), USSTATEDLE_CONFIG.max_guesses,
-    )
-    for guess in sync_data.guesses[len(claimed_guess_ids):]:
-        is_correct = False
-        if guess.us_state_id:
-            is_correct = guess.us_state_id == day_state.us_state_id
-            
-        guess_create = USStateGuessCreate(
-            guess=guess.guess,
-            us_state_id=guess.us_state_id,
-            day_id=day_state.id,
-            user_id=user.id,
-            answer=is_correct,
-        )
-        await USStatedleGuessRepository(session).add_guess(guess_create, commit=False)
-
-    state.remaining_guesses = sync_data.state.remaining_guesses
-    state.guesses_made = sync_data.state.guesses_made
-    state.is_game_over = sync_data.state.is_game_over
-    state.won = sync_data.state.won
     
     if state.won:
         streak = (await USStatedleStateRepository(session).get_current_streak(user.id, day_state.date)) + 1
@@ -185,8 +140,6 @@ async def sync_guest_data(
         state.points = await USStatedleStateRepository(session).calc_points(
             state, elapsed_seconds=elapsed, streak=streak
         )
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        await link_guest_participation(session, request, "us_statedle", day_state.id, user.id)
     await USStatedleStateRepository(session).update_state(state)
     
     return await get_state(user, session)
@@ -508,9 +461,10 @@ async def make_guess(
 
     guess_num = 1
     if user is None:
-        cookie = request.cookies.get("guest_us_statedle")
-        guest_state = read_guest_game_token(cookie, "us_statedle", day_state.id)
-        guesses_count = guest_state["guesses_count"] + 1
+        guesses_count = await record_guest_action(
+            session, request, response, "us_statedle", day_state.id,
+            won=is_correct, max_guesses=USSTATEDLE_CONFIG.max_guesses,
+        )
         guess_num = guesses_count
         won = is_correct
         is_game_over = is_correct or (guesses_count >= USSTATEDLE_CONFIG.max_guesses)
@@ -527,7 +481,6 @@ async def make_guess(
             answer=is_correct,
             elapsed_seconds=guess.elapsed_seconds,
         )
-        await record_guest_action(session, request, response, "us_statedle", day_state.id, won=is_correct)
         saved_guess = await USStatedleGuessRepository(session).add_guess(guess_create)
 
         hint = enhance_guess_with_hint(
@@ -555,6 +508,8 @@ async def make_guess(
             max_guesses=USSTATEDLE_CONFIG.max_guesses,
         )
 
+    # Hold the daily lock until the guess and state commit together.
+    state = await lock_question_state(session, USStatedleState, user.id, day_state.id) or state
     current_game_state = db_state_to_game_state(state)
     if not game_rules.can_make_guess(current_game_state):
         raise HTTPException(
@@ -569,7 +524,7 @@ async def make_guess(
         answer=is_correct,
     )
 
-    new_guess = await USStatedleGuessRepository(session).add_guess(guess_create)
+    new_guess = await USStatedleGuessRepository(session).add_guess(guess_create, commit=False)
 
     # Update state
     new_game_state = game_rules.process_guess(current_game_state, is_correct)

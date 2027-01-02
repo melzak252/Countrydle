@@ -18,6 +18,7 @@ from schemas.continental import ContinentalGuessCreate
 from schemas.countrydle import LeaderboardEntry
 from continental.utils import get_continent_country_ids
 from db.repositories.leaderboard import get_leaderboard as aggregate_leaderboard
+from db.repositories.user import UserRepository
 from country_eligibility import require_eligible_target
 
 
@@ -244,6 +245,8 @@ class ContinentalStateRepository:
             state.is_game_over = True
             state.points = 0
 
+        if state.is_game_over:
+            await UserRepository(self.session).update_points(state.user_id, state)
         return await self.update_state(state)
 
     async def get_leaderboard(

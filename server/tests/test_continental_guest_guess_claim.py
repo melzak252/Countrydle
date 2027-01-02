@@ -2,7 +2,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from fastapi import Request
+from fastapi import HTTPException, Request
 from sqlalchemy import select
 from db.models import Country, User
 from db.models.guest_participation import GuestParticipation
@@ -129,7 +129,9 @@ async def test_guess_sync_cannot_claim_browser_already_linked_to_another_account
                               remaining_guesses=2, is_game_over=False, won=False),
     )
     async with accounting_db() as session:
-        await continental.sync_guest_data(ContinentCode.EUROPE, body, request, await session.get(User, 1), session)
+        with pytest.raises(HTTPException) as rejected:
+            await continental.sync_guest_data(ContinentCode.EUROPE, body, request, await session.get(User, 1), session)
+        assert rejected.value.status_code == 400
     async with accounting_db() as session:
         rows = (await session.scalars(select(ContinentalGuess).where(ContinentalGuess.day_id == 1))).all()
         owner = await session.scalar(select(GuestParticipation.user_id).where(
@@ -139,11 +141,11 @@ async def test_guess_sync_cannot_claim_browser_already_linked_to_another_account
         ))
         guest_row = next(row for row in rows if row.guest_id == identity)
         assert guest_row.user_id is None
-        assert [(row.guess, row.user_id) for row in rows if row.user_id == 1] == [("Germany", 1)]
+        assert not [row for row in rows if row.user_id == 1]
         assert owner == 2
 @pytest.mark.real_database
 @pytest.mark.anyio
-async def test_partial_guest_guess_sync_does_not_link_unsubmitted_guest_history(accounting_db, monkeypatch):
+async def test_partial_snapshot_still_imports_every_recorded_guest_guess(accounting_db, monkeypatch):
     import continental
 
     identity = "00000000-0000-0000-0000-000000000074"
@@ -189,14 +191,13 @@ async def test_partial_guest_guess_sync_does_not_link_unsubmitted_guest_history(
             GuestParticipation.mode == "continental:europe",
             GuestParticipation.day_id == 1,
         ))
-        assert [(row.guess, row.user_id) for row in rows if row.guest_id == identity] == [("Germany", None), ("France", None)]
-        assert [(row.guess, row.user_id) for row in rows if row.user_id == 1] == [("Germany", 1)]
-        assert owner is None
+        assert [(row.guess, row.user_id) for row in rows] == [("Germany", 1), ("France", 1)]
+        assert owner == 1
 
 
 @pytest.mark.real_database
 @pytest.mark.anyio
-async def test_sync_with_omitted_guest_question_does_not_link_history(accounting_db, monkeypatch):
+async def test_sync_counts_a_guest_question_the_snapshot_omits(accounting_db, monkeypatch):
     import continental
     from db.models.continental import ContinentalQuestion
 
@@ -235,6 +236,8 @@ async def test_sync_with_omitted_guest_question_does_not_link_history(accounting
         participation = (await session.scalars(select(GuestParticipation))).one()
         question = (await session.scalars(select(ContinentalQuestion))).one()
         guesses = (await session.scalars(select(ContinentalGuess).order_by(ContinentalGuess.id))).all()
-        assert participation.user_id is None
-        assert question.user_id is None
-        assert [(guess.user_id, guess.guess) for guess in guesses] == [(None, "Germany"), (1, "Germany")]
+        state = (await session.scalars(select(ContinentalState))).one()
+        assert participation.user_id == 1
+        assert question.user_id == 1
+        assert state.questions_asked == 1
+        assert [(guess.user_id, guess.guess) for guess in guesses] == [(1, "Germany")]

@@ -1,15 +1,15 @@
 from db.models.continental import ContinentalState
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
-    lock_question_state, claim_guest_questions,
+    lock_question_state, claim_guest_progress, parse_guest_sync_date,
 )
-from datetime import date, datetime
+from datetime import datetime
 import time
 from typing import List, Union
 from utils.question_timing import attach_question_timing
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import countrydle.utils as gutils
@@ -20,13 +20,9 @@ from continental.utils import (
     is_eligible_candidate,
 )
 from db import get_db
-from db.models import Country, User
-from db.models.continental import (
-    ContinentCode,
-    ContinentalDay,
-    ContinentalGuess,
-    ContinentalQuestion,
-)
+from db.models import User
+from db.models.continental import ContinentCode, ContinentalGuess, ContinentalQuestion
+from db.models.guest_participation import GuestParticipation
 from db.repositories.continental import (
     ContinentalDayRepository,
     ContinentalGuessRepository,
@@ -35,7 +31,7 @@ from db.repositories.continental import (
 )
 from db.repositories.country import CountryRepository
 from db.repositories.user import UserRepository
-from game_logic import CONTINENTAL_CONFIG, GameRules, GameState, is_direct_name_win_plan, is_valid_synced_game_state
+from game_logic import CONTINENTAL_CONFIG, GameRules, GameState, is_direct_name_win_plan
 from qdrant.utils import add_question_to_qdrant
 from schemas.continental import (
     ContinentalEndStateResponse,
@@ -56,8 +52,8 @@ from schemas.user import UserDisplay
 from users.utils import get_admin_user, get_current_or_guest_user, get_current_user
 from utils.geo import enhance_guess_with_hint
 from utils.guest_session import (
-    create_guest_game_token, read_guest_game_token, record_guest_action, link_guest_participation,
-    get_guest_identity, read_guest_identity, get_guest_question_history,
+    create_guest_game_token, record_guest_action, link_guest_participation,
+    get_guest_identity, get_guest_question_history, read_guest_identity,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
 
@@ -101,10 +97,7 @@ async def sync_guest_data(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    try:
-        game_date = datetime.strptime(sync_data.date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+    game_date = parse_guest_sync_date(sync_data.date)
 
     day_repo = ContinentalDayRepository(session)
     state_repo = ContinentalStateRepository(session)
@@ -128,98 +121,11 @@ async def sync_guest_data(
             await session.commit()
         return await get_state(continent, user, session)
 
-    sync_state = getattr(sync_data, "state", None)
-    if sync_state is not None and not is_valid_synced_game_state(
-        CONTINENTAL_CONFIG,
-        guesses_made=sync_state.guesses_made,
-        remaining_guesses=sync_state.remaining_guesses,
-        is_game_over=sync_state.is_game_over,
-        won=sync_state.won,
-        correct_guesses=[
-            guess.country_id == day.country_id for guess in sync_data.guesses
-        ],
-        questions_asked=sync_state.questions_asked,
-        remaining_questions=sync_state.remaining_questions,
-        synced_questions=len(sync_data.questions),
-    ):
-        raise HTTPException(status_code=400, detail="Guest game state does not match its saved progress.")
-
-    country_repo = CountryRepository(session)
-    for guess in sync_data.guesses:
-        await country_repo.validate_guess(guess.country_id, guess.guess, continent.value)
-        if not is_eligible_candidate(guess.guess, continent):
-            raise HTTPException(status_code=400, detail="Country is not eligible for this game.")
-
-    guess_repo = ContinentalGuessRepository(session)
-    guest_identity = read_guest_identity(request)
-    guest_question_ids = set()
-    guest_guesses = []
-    if guest_identity is not None:
-        guest_guesses = list((await session.scalars(
-            select(ContinentalGuess)
-            .where(
-                ContinentalGuess.day_id == day.id,
-                ContinentalGuess.user_id.is_(None),
-                ContinentalGuess.guest_id == guest_identity,
-            )
-            .order_by(ContinentalGuess.id.asc())
-        )).all())
-        guest_question_ids = set((await session.scalars(
-            select(ContinentalQuestion.id).where(
-                ContinentalQuestion.day_id == day.id,
-                ContinentalQuestion.user_id.is_(None),
-                ContinentalQuestion.guest_id == guest_identity,
-                ContinentalQuestion.valid.is_(True),
-                ContinentalQuestion.answer.is_not(None),
-            )
-        )).all())
-
-    matched_by_sync_index = {}
-    unmatched_guest_guesses = list(guest_guesses)
-    for sync_index, g in enumerate(sync_data.guesses):
-        matching_index = next((
-            index for index, existing in enumerate(unmatched_guest_guesses)
-            if existing.guess == g.guess
-            and existing.country_id == g.country_id
-            and existing.elapsed_seconds == g.elapsed_seconds
-        ), None)
-        if matching_index is not None:
-            matched_by_sync_index[sync_index] = unmatched_guest_guesses.pop(matching_index)
-
-    # Never associate a browser's history with a different or incomplete sync.
-    # The ownership-checked link and row claims share the transaction.
-    complete_guest_history = not unmatched_guest_guesses and guest_question_ids.issubset(sync_data.questions)
-    participation_linked = False
-    if complete_guest_history and (sync_data.state.questions_asked > 0 or sync_data.state.guesses_made > 0):
-        participation_linked = await link_guest_participation(
-            session, request, f"continental:{continent.value}", day.id, user.id
-        ) is not None
-
-    await claim_guest_questions(
-        session, ContinentalQuestion, state, sync_data.questions, CONTINENTAL_CONFIG.max_questions,
+    await claim_guest_progress(
+        session, request, state, f"continental:{continent.value}", CONTINENTAL_CONFIG,
+        ContinentalGuess, ContinentalQuestion,
+        question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
-
-    for sync_index, g in enumerate(sync_data.guesses):
-        is_correct = g.country_id is not None and g.country_id == day.country_id
-        existing = matched_by_sync_index.get(sync_index)
-        if existing is not None and participation_linked:
-            existing.user_id = user.id
-            existing.answer = is_correct
-            continue
-
-        guess_create = ContinentalGuessCreate(
-            guess=g.guess,
-            country_id=g.country_id,
-            day_id=day.id,
-            user_id=user.id,
-            answer=is_correct,
-            elapsed_seconds=g.elapsed_seconds,
-        )
-        await guess_repo.add_guess(guess_create, commit=False)
-    state.remaining_guesses = sync_data.state.remaining_guesses
-    state.guesses_made = sync_data.state.guesses_made
-    state.is_game_over = sync_data.state.is_game_over
-    state.won = sync_data.state.won
 
     if state.won:
         current_streak = (await state_repo.get_current_streak(user.id, day.date, continent)) + 1
@@ -324,13 +230,39 @@ async def get_countries(
 @router.get("/{continent}/reveal", response_model=CountryDisplay)
 async def reveal_country(
     continent: ContinentCode,
+    request: Request,
+    response: Response,
+    user: User | None = Depends(get_current_or_guest_user),
     session: AsyncSession = Depends(get_db),
 ):
-    day_repo = ContinentalDayRepository(session)
-    day = await day_repo.get_today_day(continent)
+    day = await ContinentalDayRepository(session).get_today_day(continent)
     if not day:
-        day = await day_repo.generate_new_day(continent)
+        raise HTTPException(status_code=404, detail="No game today.")
 
+    if user is not None:
+        terminal = await session.scalar(
+            select(ContinentalState.is_game_over).where(
+                ContinentalState.user_id == user.id,
+                ContinentalState.day_id == day.id,
+            )
+        )
+    else:
+        identity = read_guest_identity(request)
+        terminal = identity is not None and await session.scalar(
+            select(GuestParticipation.id).where(
+                GuestParticipation.guest_id == identity,
+                GuestParticipation.mode == f"continental:{continent.value}",
+                GuestParticipation.day_id == day.id,
+                or_(
+                    GuestParticipation.won.is_(True),
+                    GuestParticipation.guesses_made >= CONTINENTAL_CONFIG.max_guesses,
+                ),
+            )
+        )
+    if not terminal:
+        raise HTTPException(status_code=400, detail="Cannot reveal country before game is over.")
+
+    response.headers["Cache-Control"] = "private, no-store"
     target_country = await CountryRepository(session).get(day.country_id)
     if not target_country:
         raise HTTPException(status_code=404, detail="Target country not found.")
@@ -523,9 +455,10 @@ async def make_guess(
     # Guest player
     if user is None:
         cookie_name = f"guest_continental_{continent.value}"
-        cookie = request.cookies.get(cookie_name)
-        guest_state = read_guest_game_token(cookie, f"continental_{continent.value}", day.id)
-        guesses_count = guest_state["guesses_count"] + 1
+        guesses_count = await record_guest_action(
+            session, request, response, f"continental:{continent.value}", day.id,
+            won=is_correct, max_guesses=CONTINENTAL_CONFIG.max_guesses,
+        )
         won = is_correct
         is_game_over = is_correct or (guesses_count >= CONTINENTAL_CONFIG.max_guesses)
         token = create_guest_game_token(
@@ -544,7 +477,6 @@ async def make_guess(
             elapsed_seconds=guess.elapsed_seconds,
         )
         guest_id = get_guest_identity(request, response)
-        await record_guest_action(session, request, response, f"continental:{continent.value}", day.id, won=is_correct)
         guess_create.guest_id = guest_id
         saved_guess = await ContinentalGuessRepository(session).add_guess(guess_create)
 
@@ -579,6 +511,8 @@ async def make_guess(
         max_guesses=CONTINENTAL_CONFIG.max_guesses,
     )
 
+    # Hold the daily lock until the guess, state and points commit together.
+    state = await lock_question_state(session, ContinentalState, user.id, day.id) or state
     current_game_state = db_state_to_game_state(state)
     if not game_rules.can_make_guess(current_game_state):
         raise HTTPException(
@@ -596,14 +530,11 @@ async def make_guess(
         answer=is_correct,
         elapsed_seconds=guess.elapsed_seconds,
     )
-    new_guess = await ContinentalGuessRepository(session).add_guess(guess_create)
+    new_guess = await ContinentalGuessRepository(session).add_guess(guess_create, commit=False)
 
     state = await state_repo.guess_made(
         state, new_guess, elapsed_seconds=guess.elapsed_seconds, continent=continent, puzzle_date=day.date
     )
-
-    if state.is_game_over:
-        await UserRepository(session).update_points(user.id, state)
 
     hint = enhance_guess_with_hint(
         mode="countrydle",

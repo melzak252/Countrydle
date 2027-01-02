@@ -87,13 +87,15 @@ async def test_concurrent_actions_count_one_guest_without_lost_updates(participa
 
     async def act(question, won=None):
         async with participation_db() as session:
-            await record_guest_action(session, request, Response(), "countrydle", 7, question=question, won=won)
+            await record_guest_action(
+                session, request, Response(), "countrydle", 7, question=question, won=won, max_guesses=3,
+            )
             await session.commit()
 
-    await asyncio.gather(act(True), act(True), act(False, True), act(False, False))
+    await asyncio.gather(act(True), act(True), act(False, False), act(False, False))
     async with participation_db() as session:
         row = (await session.scalars(select(GuestParticipation))).one()
-        assert (row.guest_id, row.questions_asked, row.guesses_made, row.won) == (identity, 2, 2, True)
+        assert (row.guest_id, row.questions_asked, row.guesses_made, row.won) == (identity, 2, 2, False)
 
 
 @pytest.mark.real_database
@@ -133,7 +135,7 @@ async def test_people_modes_days_and_sync_remain_distinct(participation_db):
 async def test_failed_action_rolls_back_participation_and_missing_identity_does_not_sync(participation_db):
     _, request = identity_request()
     async with participation_db() as session:
-        await record_guest_action(session, request, Response(), "flagdle", 1, won=False)
+        await record_guest_action(session, request, Response(), "flagdle", 1, won=False, max_guesses=12)
         await session.rollback()
         await link_guest_participation(session, request_with_cookie(), "flagdle", 1, 1)
         await session.commit()

@@ -903,7 +903,6 @@ async def test_admin_endpoints_permission_guard(admin_fixture):
 async def test_admin_game_sessions_deduplicates_linked_guest_and_synced_user_guesses(admin_fixture):
     """When a guest played and then logged in (linking guest_id to user_id), Admin must not show duplicate guesses."""
     from db.models import CountrydleGuess, GuestParticipation
-    from db.repositories.question_accounting import claim_guest_guesses
 
     session = admin_fixture.session
     user = admin_fixture.user
@@ -931,12 +930,6 @@ async def test_admin_game_sessions_deduplicates_linked_guest_and_synced_user_gue
     guess_events = [e for e in user_sess["timeline"] if e["event_type"] == "guess"]
     assert len(guess_events) == 2
     assert 9001 not in [e["id"] for e in guess_events]
-
-    # Also verify claim_guest_guesses claims existing guest rows instead of duplicating
-    claimed = await claim_guest_guesses(session, CountrydleGuess, user.id, day_id, guest_id, 3)
-    assert claimed == [9001]
-    claimed_again = await claim_guest_guesses(session, CountrydleGuess, user.id, day_id, guest_id, 3)
-    assert claimed_again == []
 
 
 async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and_border_hop(

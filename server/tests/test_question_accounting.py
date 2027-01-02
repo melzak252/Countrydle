@@ -95,6 +95,20 @@ async def daily_mode(request, accounting_db, monkeypatch):
                            utils=getattr(module, utils_name), maximum=maximum, factory=accounting_db)
 
 
+GUEST_ID = "00000000-0000-0000-0000-000000000001"
+
+
+async def recorded_guest(mode, **progress):
+    """Record the participation a browser earned by playing, and return its request."""
+    name = "continental:europe" if mode.name == "continental" else mode.name
+    async with mode.factory() as session:
+        session.add(GuestParticipation(guest_id=GUEST_ID, mode=name, day_id=1, **progress))
+        await session.commit()
+    request = Request({"type": "http", "headers": []})
+    request.state.guest_identity = GUEST_ID
+    return request
+
+
 async def request_question(mode, user_id=1):
     async with mode.factory() as session:
         user = await session.get(User, user_id) if user_id else None
@@ -316,6 +330,7 @@ async def test_guest_sync_counts_only_claimed_boolean_history_and_preserves_exis
                                 valid=False, answer=False, explanation="Invalid"),
         ])
         await session.commit()
+    request = await recorded_guest(mode, questions_asked=2)
     schema_name = {
         "countrydle": "CountrydleSyncSchema", "continental": "ContinentalSyncSchema",
         "us_statedle": "USStatedleSyncSchema", "powiatdle": "PowiatdleSyncSchema",
@@ -331,8 +346,7 @@ async def test_guest_sync_counts_only_claimed_boolean_history_and_preserves_exis
     for _ in range(2):
         async with mode.factory() as session:
             user = await session.get(User, 1)
-            kwargs = dict(sync_data=body, user=user, session=session,
-                          request=Request({"type": "http", "headers": []}))
+            kwargs = dict(sync_data=body, user=user, session=session, request=request)
             if mode.name == "continental":
                 kwargs["continent"] = ContinentCode.EUROPE
             result = await mode.module.sync_guest_data(**kwargs)
@@ -495,6 +509,7 @@ async def test_guest_sync_filling_quota_rejects_an_inflight_answer(daily_mode, m
         ])
         await session.commit()
         ids = list((await session.scalars(select(mode.question_model.id))).all())
+    sync_request = await recorded_guest(mode, questions_asked=mode.maximum)
     entered, release = asyncio.Event(), asyncio.Event()
 
     async def local(*args, **kwargs):
@@ -519,8 +534,7 @@ async def test_guest_sync_filling_quota_rejects_an_inflight_answer(daily_mode, m
         })
         async with mode.factory() as session:
             user = await session.get(User, 1)
-            kwargs = dict(sync_data=body, user=user, session=session,
-                          request=Request({"type": "http", "headers": []}))
+            kwargs = dict(sync_data=body, user=user, session=session, request=sync_request)
             if mode.name == "continental":
                 kwargs["continent"] = ContinentCode.EUROPE
             synced = await asyncio.wait_for(mode.module.sync_guest_data(**kwargs), 2)
@@ -557,7 +571,11 @@ async def test_concurrent_guess_only_sync_imports_once(daily_mode, monkeypatch):
             mode.state_model(user_id=1, day_id=1, questions_asked=0, remaining_questions=mode.maximum,
                              guesses_made=0, remaining_guesses=2 if mode.name == "wojewodztwodle" else 3, is_game_over=False, won=False),
         ])
+        if hasattr(guess_model, "guest_id"):
+            await session.flush()
+            session.add(guess_model(day_id=1, guest_id=GUEST_ID, guess="Recorded", answer=False))
         await session.commit()
+    request = await recorded_guest(mode, guesses_made=1)
     add_guess = repository.add_guess
 
     async def yield_after_insert(self, guess, **kwargs):
@@ -578,8 +596,7 @@ async def test_concurrent_guess_only_sync_imports_once(daily_mode, monkeypatch):
 
     async def sync():
         async with mode.factory() as session:
-            kwargs = dict(sync_data=body, user=await session.get(User, 1), session=session,
-                          request=Request({"type": "http", "headers": []}))
+            kwargs = dict(sync_data=body, user=await session.get(User, 1), session=session, request=request)
             if mode.name == "continental":
                 kwargs["continent"] = ContinentCode.EUROPE
             return await mode.module.sync_guest_data(**kwargs)
