@@ -439,9 +439,8 @@ def test_dry_click_nothing_in_common_and_no_slot_pollution():
     if disjoint_no_flag is not None:
         g2, t2 = disjoint_no_flag
         g2_name = index.countries[g2].name
-        rec, cats, _over, _won, _pts, _uf, cand = evaluate_turn(
-            index, t2, [], g2_name, max_clicks=MAX_CLICKS
-        )
+        rec, board = evaluate_turn(index, t2, [], g2_name, max_clicks=MAX_CLICKS)
+        cats, cand = board.ordered_slots(), board.candidate_names()
         assert rec.clue is not None
         assert rec.clue.is_dry_fallback is True
         assert rec.clue.label == "Nothing in common (except obvious ones like the UN)"
@@ -450,22 +449,23 @@ def test_dry_click_nothing_in_common_and_no_slot_pollution():
         assert all(len(slot.clues) == 0 for slot in cats)
 
         # Replay of that dry turn also leaves all slots empty
-        *_, replayed_slots = replay_state(index, t2, [g2_name], max_clicks=MAX_CLICKS)
-        assert all(len(slot.clues) == 0 for slot in replayed_slots.values())
+        replayed = replay_state(index, t2, [g2_name], max_clicks=MAX_CLICKS)
+        assert all(len(slot.clues) == 0 for slot in replayed.slots.values())
     else:
         # Exhaust Tier 3 with a single click and verify the second disjoint click does not add a geo pill
         assert guess_name
         # At least confirm evaluate_turn returns empty slots when flag_used is already set in _pick_clue_for_click
-        rec, cats, _over, _won, _pts, flag_after, cand = evaluate_turn(
+        rec, board = evaluate_turn(
             index, target_id, [], guess_name, max_clicks=MAX_CLICKS
         )
+        cats, cand = board.ordered_slots(), board.candidate_names()
         assert rec.clue is not None
         if rec.clue.is_dry_fallback:
             assert rec.clue.matching_countries == []
             assert cand == []
             assert all(len(slot.clues) == 0 for slot in cats)
         else:
-            assert flag_after is True
+            assert board.flag_used is True
             assert rec.clue.tier == "flag"
             assert all(len(slot.clues) == 0 for k, slot in enumerate(cats) if slot.id == "geo")
 
@@ -547,24 +547,23 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     assert clue_norm_1_repeat == clue_norm_1
 
     # Easy and Normal both return combined candidate_countries; Hard omits both.
-    _rec_easy, *_ , cand_easy = evaluate_turn(
+    _rec_easy, easy = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="easy"
     )
-    rec_norm, *_ , cand_norm = evaluate_turn(
+    rec_norm, norm = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="normal"
     )
-    rec_hard, *_ , cand_hard = evaluate_turn(
+    rec_hard, _hard = evaluate_turn(
         index, spain, [], "France", max_clicks=MAX_CLICKS, seed="det-seed-1", difficulty="hard"
     )
-    assert cand_easy
+    assert easy.candidate_names()
     assert rec_norm.clue is not None and rec_hard.clue is not None
     assert rec_hard.clue.label == rec_norm.clue.label
     assert rec_norm.clue.matching_countries
-    assert cand_norm
+    assert norm.candidate_names()
     assert rec_norm.candidates_before == len(index.eligible_ids)
-    assert rec_norm.candidates_after == len(cand_norm)
+    assert rec_norm.candidates_after == len(norm.candidate_names())
     assert rec_hard.clue.matching_countries == []
-    assert cand_hard == []
     assert rec_hard.candidates_before is None
     assert rec_hard.candidates_after is None
 
@@ -618,9 +617,10 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     wrong1 = index.resolve_country_id("Brazil")
     assert target is not None and wrong1 is not None
 
-    rec1, cats1, over1, won1, pts1, _, cand1 = evaluate_turn(
+    rec1, board1 = evaluate_turn(
         index, target, [], "Brazil", max_clicks=MAX_CLICKS, difficulty="easy"
     )
+    cand1 = board1.candidate_names()
     assert rec1.click_number == 1
     assert rec1.correct is False
     assert rec1.clue is not None
@@ -631,17 +631,17 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert "Brazil" not in cand1
     assert rec1.candidates_before == len(index.eligible_ids)
     assert rec1.candidates_after == len(cand1)
-    assert over1 is False
-    assert won1 is False
-    assert pts1 == 0
-    assert len(cats1) == len(CATEGORY_SLOTS)
+    assert board1.is_over is False
+    assert board1.won is False
+    assert board1.points == 0
+    assert len(board1.ordered_slots()) == len(CATEGORY_SLOTS)
 
     # Duplicate guess raises ValueError
     with pytest.raises(ValueError, match="already checked"):
         evaluate_turn(index, target, ["Brazil"], "Brazil", max_clicks=MAX_CLICKS)
 
     # Correct guess on click 2 awards 1100 - 2*100 = 900 pts
-    rec2, _cats2, over2, won2, pts2, _, cand2 = evaluate_turn(
+    rec2, board2 = evaluate_turn(
         index, target, ["Brazil"], "Japan", max_clicks=MAX_CLICKS, difficulty="easy"
     )
     assert rec2.click_number == 2
@@ -649,10 +649,9 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
     assert rec2.heat == "win"
     assert rec2.candidates_before == len(cand1)
     assert rec2.candidates_after == 1
-    assert over2 is True
-    assert won2 is True
-    assert pts2 == 900
-    assert cand2 == []
+    assert board2.is_over is True
+    assert board2.won is True
+    assert board2.points == 900
 
     # Already-won game rejects further guesses
     with pytest.raises(ValueError, match="already won"):
@@ -664,13 +663,13 @@ def test_evaluate_turn_win_duplicate_and_loss_reveal():
         for cid in index.eligible_ids
         if cid != target
     ][:8]
-    rec8, _cats8, over8, won8, pts8, _, _cand8 = evaluate_turn(
+    rec8, board8 = evaluate_turn(
         index, target, wrong_names[:7], wrong_names[7], max_clicks=MAX_CLICKS
     )
     assert rec8.click_number == 8
-    assert over8 is True
-    assert won8 is False
-    assert pts8 == 0
+    assert board8.is_over is True
+    assert board8.won is False
+    assert board8.points == 0
 
     dossier = build_target_dossier(index, target)
     assert dossier.name == "Japan"
