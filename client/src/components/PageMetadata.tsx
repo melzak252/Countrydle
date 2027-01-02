@@ -67,6 +67,11 @@ const publicPages: Record<string, RouteMetadata> = {
     description: 'Read Countrydle’s published release notes covering game improvements, new features and fixes.',
     noindex: true,
   },
+  '/research/atlas-link': {
+    title: 'Atlas Link Research Notes | Countrydle',
+    description: 'How simulations were used to make Atlas Link reward careful reasoning.',
+    noindex: true,
+  },
 };
 
 const modeGuides: Record<string, [string, string]> = {

@@ -38,6 +38,7 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const GamePage = lazy(() => import('./pages/GamePage'));
 const WorldChallengePage = lazy(() => import('./pages/WorldChallengePage'));
 const AtlasLinkPage = lazy(() => import('./pages/AtlasLinkPage'));
+const AtlasLinkResearchPage = lazy(() => import('./pages/AtlasLinkResearchPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SetupProfilePage = lazy(() => import('./pages/SetupProfilePage'));
 const PowiatyGamePage = lazy(() => import('./pages/PowiatyGamePage'));
@@ -219,6 +220,7 @@ function App() {
           <Route path="game" element={<GamePage />} />
           <Route path="world-challenge" element={<WorldChallengePage />} />
           <Route path="atlas-link" element={<AtlasLinkPage />} />
+          <Route path="research/atlas-link" element={<AtlasLinkResearchPage />} />
           <Route path="leaderboard" element={<Navigate to="/" replace />} />
           <Route path="archive" element={<ArchivePage />} />
           <Route path="patch-notes" element={<PatchNotesPage />} />

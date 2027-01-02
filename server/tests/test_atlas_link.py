@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import base64
+import itertools
 import json
 import pathlib
+from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from atlas_link.engine import (
     CATEGORY_SLOTS,
+    CROP_FEATURES,
     CURATED_FEATURE_GROUPS,
+    CURATED_FLAG_FEATURES,
     CURATED_MAJOR_RIVERS,
     EXCLUDED_COUNTRY_FEATURES,
     EXCLUDED_RIVERS,
+    HARD_MODE_EXCLUDED_FEATURES,
     MAX_CLICKS,
     PROGRESSIVE_EXCLUDED_FEATURES,
     AtlasLinkIndex,
@@ -93,6 +98,116 @@ def test_kb_guardrails_and_min_size():
     assert "org:GCC" in index.features
 
 
+@pytest.mark.parametrize(
+    ("key", "label", "included", "excluded"),
+    [
+        (
+            # Norway and South Africa only qualify via remote islands; Germany's
+            # and the Netherlands' last eruptions predate 1800; the UK's
+            # volcanoes are all in separate overseas territories.
+            "geo:volcano_since_1800", "Has a volcano that erupted since 1800",
+            ("Iceland", "Italy", "Cameroon", "India", "Tonga"),
+            ("Ireland", "United Kingdom", "Norway", "South Africa", "Germany", "Netherlands"),
+        ),
+        (
+            # France counts via French Guiana; East Timor's only monkey is
+            # probably an ancient introduction.
+            "nature:monkeys", "Has native monkey species",
+            ("Japan", "Morocco", "France"),
+            ("Ireland", "United Kingdom", "United States", "East Timor"),
+        ),
+        (
+            "nature:tropical_forest", "Has tropical forest",
+            ("Brazil", "Australia", "East Timor", "Sao Tome and Principe"),
+            ("Nepal", "Japan", "Somalia", "Cape Verde", "Egypt"),
+        ),
+        (
+            "lang:two_official", "Has two or more official languages",
+            ("Canada", "Finland", "Mali", "Guinea", "Iraq"),
+            ("Spain", "Norway", "Peru", "Poland"),
+        ),
+        (
+            # Kurdish counts for Iraq, Swedish for Finland, Dhivehi for Maldives.
+            "lang:indo_european", "Has an official Indo-European language",
+            ("Poland", "Iran", "India", "Iraq", "Finland", "Maldives"),
+            ("Hungary", "Estonia", "Turkey", "Mali", "Japan"),
+        ),
+    ],
+)
+def test_curated_clue_membership(key, label, included, excluded):
+    index = _idx()
+    feature = index.features[key]
+    assert feature.label == label
+    for name in included:
+        cid = index.resolve_country_id(name)
+        assert cid is not None and cid in feature.member_ids
+    for name in excluded:
+        cid = index.resolve_country_id(name)
+        assert cid is not None and cid not in feature.member_ids
+
+
+@pytest.mark.parametrize(
+    ("key", "target_name", "guess_name", "difficulty", "allowed"),
+    [
+        ("geo:volcano_since_1800", "Iceland", "Italy", "normal", True),
+        ("geo:volcano_since_1800", "Iceland", "Italy", "hard", True),
+        ("nature:monkeys", "Japan", "Morocco", "normal", True),
+        ("nature:monkeys", "Japan", "Morocco", "hard", False),
+        ("nature:tropical_forest", "Brazil", "Malaysia", "hard", True),
+        ("lang:two_official", "Canada", "Kenya", "hard", True),
+    ],
+)
+def test_curated_clue_difficulty(key, target_name, guess_name, difficulty, allowed):
+    index = _idx()
+    target = index.resolve_country_id(target_name)
+    guess = index.resolve_country_id(guess_name)
+    shared = index.country_features[target] & index.country_features[guess]
+    clue, _, _, pool, _, chosen, _ = _pick_clue_for_click(
+        index, guess, target, set(index.eligible_ids), set(index.eligible_ids) - {guess},
+        shared - {key}, False, seed="wildlife-volcano", difficulty=difficulty,
+    )
+    assert chosen == (key if allowed else None)
+    if allowed:
+        assert pool == index.features[key].member_ids
+        assert clue.matching_countries == (
+            [] if difficulty == "hard"
+            else sorted(index.countries[cid].name for cid in pool)
+        )
+    else:
+        assert clue.is_dry_fallback
+
+
+@pytest.mark.parametrize(
+    ("key", "label", "included", "excluded"),
+    [
+        (
+            "org:Council of Europe", "Council of Europe member",
+            ("Montenegro", "Turkey", "United Kingdom"), ("Russia", "Belarus", "Kosovo"),
+        ),
+        (
+            "org:OIC (Islamic Cooperation)", "OIC (Islamic Cooperation) member",
+            ("Turkmenistan", "Turkey", "Guyana"), ("India", "Russia"),
+        ),
+    ],
+)
+def test_council_of_europe_and_oic_membership(key, label, included, excluded):
+    index = _idx()
+    feature = index.features[key]
+    assert feature.label == label
+    for name in included:
+        assert index.resolve_country_id(name) in feature.member_ids
+    for name in excluded:
+        cid = index.resolve_country_id(name)
+        assert cid is not None and cid not in feature.member_ids
+
+
+def test_disabled_clues_are_absent_from_the_active_catalog():
+    index = _idx()
+    disabled = {"agri:rice", "agri:wheat", "name:contains_a", "geo:area_smaller_greece"}
+    assert disabled.isdisjoint(index.features)
+    assert all(disabled.isdisjoint(keys) for keys in index.country_features.values())
+
+
 def test_curated_groups_resolve_cleanly_and_boost_sparse_countries():
     from country_eligibility import is_country_eligible
 
@@ -105,9 +220,48 @@ def test_curated_groups_resolve_cleanly_and_boost_sparse_countries():
             assert cid is not None and cid in index.countries, (
                 f"Curated group {fkey} has unresolved country {name!r}"
             )
-        assert fkey in index.features, f"Curated group {fkey} missing from index"
+        if fkey not in CROP_FEATURES:
+            assert fkey in index.features, f"Curated group {fkey} missing from index"
+
+    for key, _, _, members in CURATED_FLAG_FEATURES:
+        feature = index.features[key]
+        assert (feature.tier_rank, feature.tier, feature.category) == (3, "flag", "flag")
+        for country in members:
+            if is_country_eligible(country):
+                assert index.resolve_country_id(country) in feature.member_ids
+
+    for key, included, excluded in (
+        ("geo:borders_one_country", ("Portugal", "Lesotho"), ("Lebanon",)),
+        ("sport:no_olympic_medal", ("Bangladesh", "Bolivia", "Tuvalu"),
+         ("Albania", "Dominica", "Saint Lucia", "Cape Verde", "Cameroon", "Burkina Faso")),
+        ("flag_symbol:weapon", ("Mozambique", "Saudi Arabia"), ()),
+        ("flag_symbol:animal", ("Bhutan", "Mexico"), ()),
+        ("nature:tigers", ("India", "Thailand"), ("Cambodia", "Laos", "Vietnam")),
+    ):
+        for country in (*included, *excluded):
+            country_id = index.resolve_country_id(country)
+            assert country_id is not None
+            assert (country_id in index.features[key].member_ids) == (country in included)
+
+    customary = index.features["geo:imperial_system"]
+    assert customary.label == "Uses customary units alongside or instead of metric"
+    assert customary.short_label == "Customary units"
 
     for key in (
+        "geo:prime_meridian",
+        "geo:borders_one_country",
+        "geo:imperial_system",
+        "geo:capital_not_largest",
+        "geo:multi_timezone",
+        "geo:peak_4000m",
+        "power:citizen_in_space",
+        "sport:no_olympic_medal",
+        "sport:f1_gp",
+        "nature:penguins",
+        "nature:tigers",
+        "nature:elephants",
+        "flag_symbol:weapon",
+        "flag_symbol:animal",
         "hist:ww2_allies",
         "hist:ww2_axis",
         "mtn:himalayas",
@@ -558,7 +712,6 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     )
     assert easy.candidate_names()
     assert rec_norm.clue is not None and rec_hard.clue is not None
-    assert rec_hard.clue.label == rec_norm.clue.label
     assert rec_norm.clue.matching_countries
     assert norm.candidate_names()
     assert rec_norm.candidates_before == len(index.eligible_ids)
@@ -566,6 +719,97 @@ def test_progressive_difficulty_holds_back_border_on_click_1_and_hard_disables_h
     assert rec_hard.clue.matching_countries == []
     assert rec_hard.candidates_before is None
     assert rec_hard.candidates_after is None
+
+
+@pytest.mark.parametrize(
+    ("difficulty", "click", "size", "wide_size", "want_wide"),
+    [
+        ("normal", 5, 20, 9, True),   # 45% lower bound
+        ("normal", 5, 20, 14, True),  # 70% upper bound
+        ("normal", 8, 20, 14, True),
+        ("normal", 4, 20, 14, False),
+        ("normal", 5, 21, 14, False),
+        ("hard", 5, 20, 14, False),
+    ],
+)
+def test_wider_late_retention_only_for_small_normal_pools(difficulty, click, size, wide_size, want_wide):
+    index = _idx()
+    guess = index.resolve_country_id("Japan")
+    target = index.resolve_country_id("Morocco")
+    fillers = sorted(set(index.eligible_ids) - {guess, target})[:size - 2]
+    pool = {guess, target, *fillers}
+    unguessed = pool - {guess}
+    narrow = "nature:tropical_forest"
+    wide = "geo:volcano_since_1800"
+    members = {
+        narrow: frozenset({guess, target, *fillers[:6]}),
+        wide: frozenset({guess, target, *fillers[:wide_size - 2]}),
+    }
+    index = replace(
+        index,
+        features={key: replace(index.features[key], member_ids=ids) for key, ids in members.items()},
+        country_features={guess: frozenset(members), target: frozenset(members)},
+    )
+
+    _, _, _, _, remaining, chosen, _ = _pick_clue_for_click(
+        index, guess, target, pool, unguessed, set(), False,
+        click_number=click, seed="wider-late", difficulty=difficulty,
+    )
+    expected = wide if want_wide else narrow
+    assert chosen == expected
+    assert remaining == members[expected] - {guess}
+
+
+def test_trivia_only_link_is_playable_in_easy_and_normal_but_dry_in_hard():
+    index = _idx()
+    eligible = set(index.eligible_ids)
+    for guess in sorted(eligible):
+        for target in sorted(eligible - {guess} - index.borders[guess]):
+            shared = index.country_features[guess] & index.country_features[target]
+            core = {
+                key for key in shared - PROGRESSIVE_EXCLUDED_FEATURES
+                if index.features[key].tier_rank in (1, 2)
+            }
+            if core and core <= HARD_MODE_EXCLUDED_FEATURES:
+                break
+        else:
+            continue
+        break
+    else:
+        pytest.fail("No non-neighbor pair sharing only trivia clues")
+
+    def pick(difficulty):
+        return _pick_clue_for_click(
+            index, guess, target, eligible, eligible - {guess},
+            used_feats=shared - core, flag_used=True, difficulty=difficulty,
+        )
+
+    for difficulty in ("easy", "normal"):
+        assert pick(difficulty)[5] in core
+    clue, heat, _, _, _, key, _ = pick("hard")
+    assert key is None
+    assert heat == "dry"
+    assert clue.label.startswith("Nothing in common")
+
+
+def test_hard_mode_never_emits_filtered_clues_across_country_pairs():
+    index = _idx()
+    eligible = sorted(index.eligible_ids)
+    pool = set(eligible)
+    pairs = [
+        ("Bangladesh", "Bolivia"), ("Argentina", "Brazil"), ("Poland", "Hungary"),
+        ("Ecuador", "Namibia"), ("Mozambique", "Saudi Arabia"),
+    ]
+    matchups = [(index.resolve_country_id(a), index.resolve_country_id(b)) for a, b in pairs]
+    matchups += [(eligible[i], eligible[-1 - i]) for i in range(50)]
+    for seed, (guess, target) in enumerate(matchups):
+        assert guess is not None and target is not None
+        for click in (1, 4, 8):
+            result = _pick_clue_for_click(
+                index, guess, target, pool, pool - {guess}, set(), False,
+                click_number=click, seed=str(seed), difficulty="hard",
+            )
+            assert result[5] not in HARD_MODE_EXCLUDED_FEATURES
 
 
 def test_target_selection_depends_on_secret(monkeypatch, minimal_atlas_index):
