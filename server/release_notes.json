@@ -1,5 +1,5 @@
 {
-  "version": "2.14.0",
-  "title": "Sharper Atlas Link Clues",
-  "body": "- Added many new Atlas Link clues, so a smart click rules out more countries.\n- Hard mode now skips trivia-style clues.\n- You can now browse the highlighted countries in a list."
+  "version": "2.14.1",
+  "title": "Behind-the-Scenes Improvements",
+  "body": "- Improved our internal statistics for Atlas Link. Gameplay is unchanged."
 }
