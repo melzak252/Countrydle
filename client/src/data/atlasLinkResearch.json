@@ -1,8 +1,38 @@
 {
   "generatedOn": "2027-01-02",
-  "version": "2.12.2",
+  "version": "2.13.0",
   "countries": 196,
   "clues": 237,
+  "example": {
+    "answer": "Kenya",
+    "steps": [
+      {
+        "click": "Brazil",
+        "clue": "Religion: Christian",
+        "left": 121
+      },
+      {
+        "click": "France",
+        "clue": "Has tropical forest",
+        "left": 62
+      },
+      {
+        "click": "Cameroon",
+        "clue": "Former British Empire",
+        "left": 25
+      },
+      {
+        "click": "Saint Kitts and Nevis",
+        "clue": "Flag contains green",
+        "left": 13
+      },
+      {
+        "click": "Kenya",
+        "clue": null,
+        "left": 1
+      }
+    ]
+  },
   "players": {
     "random": {
       "games": 98000,
@@ -333,35 +363,5 @@
   "blindExpert": {
     "winRate": 83.55,
     "games": 1568
-  },
-  "example": {
-    "answer": "Kenya",
-    "steps": [
-      {
-        "click": "Brazil",
-        "clue": "Religion: Christian",
-        "left": 121
-      },
-      {
-        "click": "France",
-        "clue": "Has tropical forest",
-        "left": 62
-      },
-      {
-        "click": "Cameroon",
-        "clue": "Former British Empire",
-        "left": 25
-      },
-      {
-        "click": "Saint Kitts and Nevis",
-        "clue": "Flag contains green",
-        "left": 13
-      },
-      {
-        "click": "Kenya",
-        "clue": null,
-        "left": 1
-      }
-    ]
   }
 }
