@@ -61,6 +61,7 @@ from schemas.country_facts import (
     FactProvenanceUpdate,
 )
 from countrydle.fact_editor import (
+    FactAudit,
     add_list_fact,
     add_local_list_fact,
     delete_list_fact,
@@ -68,17 +69,14 @@ from countrydle.fact_editor import (
     get_country_facts,
     get_country_facts_by_name,
     get_local_facts,
-    get_local_relation_storage,
-    get_relation_storage,
+    get_recent_local_fact_changes,
     update_local_scalar_fact,
     update_scalar_fact,
     update_fact_provenance,
 )
-from version import SERVER_VERSION
 
 import countrydle.utils as gutils
 from game_logic import GameConfig, GameRules, GameState
-import json
 from utils.geo import enhance_guess_with_hint
 
 
@@ -189,10 +187,7 @@ async def sync_guest_data(
         current_streak = (
             await CountrydleStateRepository(session).get_current_streak(user.id, day_country.date)
         ) + 1
-        elapsed = sync_data.guesses[-1].elapsed_seconds if sync_data.guesses else None
-        state.points = await CountrydleStateRepository(session).calc_points(
-            state, elapsed_seconds=elapsed, streak=current_streak
-        )
+        state.points = await CountrydleStateRepository(session).calc_points(state, streak=current_streak)
         
     if state.is_game_over:
         from db.repositories.user import UserRepository
@@ -364,99 +359,21 @@ async def get_admin_questions(
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
-def _json_value(value) -> str | None:
-    if value is None:
-        return None
-    return json.dumps(value, ensure_ascii=False)
-
-
-async def _log_country_fact_change(
-    *,
-    session: AsyncSession,
-    admin: User,
-    country_id: int,
-    relation: str,
-    operation: str,
-    old_value,
-    new_value,
-    sqlite_table: str,
-    sqlite_column: str,
-    note: str | None,
-):
-    facts = get_country_facts(country_id)
-    await CountryFactChangeLogRepository(session).create(
-        user_id=admin.id,
-        game_type="countrydle",
-        entity_id=country_id,
-        entity_name=facts["country"]["name"],
-        country_id=country_id,
-        country_name=facts["country"]["name"],
-        relation=relation,
-        operation=operation,
-        old_value=_json_value(old_value),
-        new_value=_json_value(new_value),
-        sqlite_table=sqlite_table,
-        sqlite_column=sqlite_column,
-        note=note,
-        server_version=SERVER_VERSION,
-    )
-
-
 @router.patch("/admin/country-facts/provenance", response_model=CountryFactsResponse)
 async def update_admin_fact_provenance(
     payload: FactProvenanceUpdate,
     admin: User = Depends(get_admin_user),
-    session: AsyncSession = Depends(get_db),
 ):
     try:
-        old, new, operation = update_fact_provenance(
+        update_fact_provenance(
             payload.country_id, payload.relation, payload.value,
-            payload.provenance.model_dump(mode="json"),
-        )
-        await _log_country_fact_change(
-            session=session, admin=admin, country_id=payload.country_id,
-            relation=payload.relation, operation=operation, old_value=old, new_value=new,
-            sqlite_table="country_fact_provenance", sqlite_column="provenance_json", note=payload.note,
+            payload.provenance.model_dump(mode="json"), audit=FactAudit(admin.id, payload.note),
         )
         return get_country_facts(payload.country_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-async def _log_local_fact_change(
-    *,
-    session: AsyncSession,
-    admin: User,
-    game_type: str,
-    entity_id: int,
-    relation: str,
-    operation: str,
-    old_value,
-    new_value,
-    sqlite_table: str,
-    sqlite_column: str,
-    note: str | None,
-):
-    facts = get_local_facts(game_type, entity_id=entity_id)
-    entity_name = facts["entity"]["name"]
-    await CountryFactChangeLogRepository(session).create(
-        user_id=admin.id,
-        game_type=game_type,
-        entity_id=entity_id,
-        entity_name=entity_name,
-        country_id=entity_id,
-        country_name=entity_name,
-        relation=relation,
-        operation=operation,
-        old_value=_json_value(old_value),
-        new_value=_json_value(new_value),
-        sqlite_table=sqlite_table,
-        sqlite_column=sqlite_column,
-        note=note,
-        server_version=SERVER_VERSION,
-    )
 
 
 @router.get("/admin/country-facts", response_model=CountryFactsResponse)
@@ -467,6 +384,7 @@ async def get_admin_country_facts(
     country_id: int | None = Query(None, ge=1),
     country_name: str | None = Query(None, min_length=1),
     admin: User = Depends(get_admin_user),
+    session: AsyncSession = Depends(get_db),
 ):
     try:
         resolved_name = country_name or entity_name
@@ -502,60 +420,26 @@ async def get_admin_country_facts(
         return get_country_facts(target_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.patch("/admin/country-facts/scalar", response_model=CountryFactsResponse)
 async def update_admin_country_scalar_fact(
     payload: ScalarFactUpdate,
     admin: User = Depends(get_admin_user),
-    session: AsyncSession = Depends(get_db),
 ):
     try:
+        audit = FactAudit(admin.id, payload.note)
         if payload.game_type != "countrydle":
             target_id = payload.entity_id or payload.country_id
             if target_id is None:
                 raise HTTPException(status_code=400, detail="entity_id or country_id is required")
-            old_value, new_value, operation = update_local_scalar_fact(
-                payload.game_type,
-                target_id,
-                payload.relation,
-                payload.value,
-            )
-            sqlite_table, sqlite_column = get_local_relation_storage(payload.game_type, payload.relation, list_relation=False)
-            await _log_local_fact_change(
-                session=session,
-                admin=admin,
-                game_type=payload.game_type,
-                entity_id=target_id,
-                relation=payload.relation,
-                operation=operation,
-                old_value=old_value,
-                new_value=new_value,
-                sqlite_table=sqlite_table,
-                sqlite_column=sqlite_column,
-                note=payload.note,
-            )
+            update_local_scalar_fact(payload.game_type, target_id, payload.relation, payload.value, audit=audit)
             return get_local_facts(payload.game_type, entity_id=target_id)
         if payload.country_id is None:
             raise HTTPException(status_code=400, detail="country_id is required")
-        old_value, new_value, operation = update_scalar_fact(
-            payload.country_id,
-            payload.relation,
-            payload.value,
-        )
-        sqlite_table, sqlite_column = get_relation_storage(payload.relation, list_relation=False)
-        await _log_country_fact_change(
-            session=session,
-            admin=admin,
-            country_id=payload.country_id,
-            relation=payload.relation,
-            operation=operation,
-            old_value=old_value,
-            new_value=new_value,
-            sqlite_table=sqlite_table,
-            sqlite_column=sqlite_column,
-            note=payload.note,
-        )
+        update_scalar_fact(payload.country_id, payload.relation, payload.value, audit=audit)
         return get_country_facts(payload.country_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -567,56 +451,20 @@ async def update_admin_country_scalar_fact(
 async def add_admin_country_list_fact(
     payload: ListFactCreate,
     admin: User = Depends(get_admin_user),
-    session: AsyncSession = Depends(get_db),
 ):
     try:
+        audit = FactAudit(admin.id, payload.note)
         if payload.game_type != "countrydle":
             target_id = payload.entity_id or payload.country_id
             if target_id is None:
                 raise HTTPException(status_code=400, detail="entity_id or country_id is required")
-            old_value, new_value, operation = add_local_list_fact(
-                payload.game_type,
-                target_id,
-                payload.relation,
-                payload.value,
-                payload.metadata,
-            )
-            sqlite_table, sqlite_column = get_local_relation_storage(payload.game_type, payload.relation, list_relation=True)
-            await _log_local_fact_change(
-                session=session,
-                admin=admin,
-                game_type=payload.game_type,
-                entity_id=target_id,
-                relation=payload.relation,
-                operation=operation,
-                old_value=old_value,
-                new_value=new_value,
-                sqlite_table=sqlite_table,
-                sqlite_column=sqlite_column,
-                note=payload.note,
+            add_local_list_fact(
+                payload.game_type, target_id, payload.relation, payload.value, payload.metadata, audit=audit,
             )
             return get_local_facts(payload.game_type, entity_id=target_id)
         if payload.country_id is None:
             raise HTTPException(status_code=400, detail="country_id is required")
-        old_value, new_value, operation = add_list_fact(
-            payload.country_id,
-            payload.relation,
-            payload.value,
-            payload.metadata,
-        )
-        sqlite_table, sqlite_column = get_relation_storage(payload.relation, list_relation=True)
-        await _log_country_fact_change(
-            session=session,
-            admin=admin,
-            country_id=payload.country_id,
-            relation=payload.relation,
-            operation=operation,
-            old_value=old_value,
-            new_value=new_value,
-            sqlite_table=sqlite_table,
-            sqlite_column=sqlite_column,
-            note=payload.note,
-        )
+        add_list_fact(payload.country_id, payload.relation, payload.value, payload.metadata, audit=audit)
         return get_country_facts(payload.country_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -628,54 +476,18 @@ async def add_admin_country_list_fact(
 async def delete_admin_country_list_fact(
     payload: ListFactDelete,
     admin: User = Depends(get_admin_user),
-    session: AsyncSession = Depends(get_db),
 ):
     try:
+        audit = FactAudit(admin.id, payload.note)
         if payload.game_type != "countrydle":
             target_id = payload.entity_id or payload.country_id
             if target_id is None:
                 raise HTTPException(status_code=400, detail="entity_id or country_id is required")
-            old_value, new_value, operation = delete_local_list_fact(
-                payload.game_type,
-                target_id,
-                payload.relation,
-                payload.value,
-            )
-            sqlite_table, sqlite_column = get_local_relation_storage(payload.game_type, payload.relation, list_relation=True)
-            await _log_local_fact_change(
-                session=session,
-                admin=admin,
-                game_type=payload.game_type,
-                entity_id=target_id,
-                relation=payload.relation,
-                operation=operation,
-                old_value=old_value,
-                new_value=new_value,
-                sqlite_table=sqlite_table,
-                sqlite_column=sqlite_column,
-                note=payload.note,
-            )
+            delete_local_list_fact(payload.game_type, target_id, payload.relation, payload.value, audit=audit)
             return get_local_facts(payload.game_type, entity_id=target_id)
         if payload.country_id is None:
             raise HTTPException(status_code=400, detail="country_id is required")
-        old_value, new_value, operation = delete_list_fact(
-            payload.country_id,
-            payload.relation,
-            payload.value,
-        )
-        sqlite_table, sqlite_column = get_relation_storage(payload.relation, list_relation=True)
-        await _log_country_fact_change(
-            session=session,
-            admin=admin,
-            country_id=payload.country_id,
-            relation=payload.relation,
-            operation=operation,
-            old_value=old_value,
-            new_value=new_value,
-            sqlite_table=sqlite_table,
-            sqlite_column=sqlite_column,
-            note=payload.note,
-        )
+        delete_list_fact(payload.country_id, payload.relation, payload.value, audit=audit)
         return get_country_facts(payload.country_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -688,7 +500,19 @@ async def get_admin_country_fact_change_log(
     admin: User = Depends(get_admin_user),
     session: AsyncSession = Depends(get_db),
 ):
-    return await CountryFactChangeLogRepository(session).get_recent(limit=limit, offset=offset)
+    end = offset + limit
+    entries = [
+        CountryFactChangeLogDisplay.model_validate(row)
+        for row in await CountryFactChangeLogRepository(session).get_recent(limit=end)
+    ]
+    entries.extend(CountryFactChangeLogDisplay.model_validate(row) for row in get_recent_local_fact_changes(end))
+
+    def ordering(entry: CountryFactChangeLogDisplay):
+        at = entry.created_at
+        return (at if at.tzinfo else at.replace(tzinfo=UTC), abs(entry.id))
+
+    entries.sort(key=ordering, reverse=True)
+    return entries[offset:end]
 
 
 @router.post(

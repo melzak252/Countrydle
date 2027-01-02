@@ -129,10 +129,7 @@ async def sync_guest_data(
 
     if state.won:
         current_streak = (await state_repo.get_current_streak(user.id, day.date, continent)) + 1
-        elapsed = sync_data.guesses[-1].elapsed_seconds if sync_data.guesses else None
-        state.points = await state_repo.calc_points(
-            state, elapsed_seconds=elapsed, streak=current_streak
-        )
+        state.points = await state_repo.calc_points(state, streak=current_streak)
 
     if state.is_game_over:
         await UserRepository(session).update_points(user.id, state)
