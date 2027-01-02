@@ -1,5 +1,5 @@
 {
-  "version": "2.12.4",
-  "title": "Atlas Link and Scoring Fixes",
-  "body": "- Atlas Link no longer lets the hidden target be read from game data. Rounds in progress during the update restart with a new target.\n- Giving up after winning an Atlas Link round is no longer recorded as a loss.\n- Winning several games at the same time no longer loses any of your points.\n- Guest wins imported after signing in no longer receive a speed bonus."
+  "version": "2.12.5",
+  "title": "Behind-the-Scenes Cleanup",
+  "body": "- Tidied up the Atlas Link game code. Gameplay is unchanged."
 }
