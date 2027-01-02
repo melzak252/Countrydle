@@ -71,6 +71,7 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
 function classifyModeCategory(modeKey: string): Exclude<CategoryId, 'active' | 'all'> {
   if (
     modeKey === 'countrydle' ||
+    modeKey === 'atlas_link' ||
     modeKey === 'flagdle' ||
     modeKey === 'flag_shades' ||
     modeKey === 'border_hop' ||

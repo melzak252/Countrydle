@@ -1,4 +1,4 @@
-"""Admin views for Map Quizzes and stateless daily modes (Flag Shades, Border Hop)."""
+"""Admin views for Map Quizzes and stateless daily modes (Flag Shades, Border Hop, Atlas Link)."""
 from __future__ import annotations
 
 from collections import Counter
@@ -64,6 +64,10 @@ MODE_RESULT_ADMIN_MODES: dict[str, dict[str, str]] = {
         "default_target": "Daily US state route",
         "border_mode": "us_states",
     },
+    "atlas_link": {
+        "label": "Atlas Link",
+        "default_target": "Daily hidden country",
+    },
 }
 
 
@@ -117,10 +121,24 @@ def resolve_border_hop_target(border_mode: str, day: date, fallback: str) -> str
     return fallback
 
 
+def resolve_atlas_link_target(day: date) -> str:
+    fallback = MODE_RESULT_ADMIN_MODES["atlas_link"]["default_target"]
+    try:
+        from atlas_link.engine import get_atlas_link_index, select_target_country_id
+
+        index = get_atlas_link_index()
+        target_id = select_target_country_id(index, f"daily-{day.isoformat()}", mode="daily")
+        return index.countries[target_id].name
+    except Exception:
+        return fallback
+
+
 async def _resolve_mode_result_target(session: AsyncSession, mode: str, day: date) -> str:
     cfg = MODE_RESULT_ADMIN_MODES[mode]
     if mode == "flag_shades":
         return await resolve_flag_shades_target(session, day)
+    if mode == "atlas_link":
+        return resolve_atlas_link_target(day)
     return resolve_border_hop_target(cfg["border_mode"], day, cfg["default_target"])
 
 

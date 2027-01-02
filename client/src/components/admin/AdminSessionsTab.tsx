@@ -42,6 +42,7 @@ const MODE_GROUPS: { label: string; items: readonly (readonly [string, string])[
     items: [
       ['countrydle', 'World countries'],
       ['flagdle', 'Flags'],
+      ['atlas_link', 'Atlas Link'],
       ['flag_shades', 'Flag shades'],
       ['border_hop', 'Border hop: World'],
       ['continental', 'Continental (all)'],
@@ -101,7 +102,7 @@ const isSymbolMode = (mode: string) => ['heraldry', 'county_flags'].includes(mod
 const isFlagQuiz = (mode: string) => mode === 'county_flags_quiz' || (mode.startsWith('regional_symbols:') && mode.endsWith(':flag:quiz'));
 const isMapQuizMode = (mode: string) => mode.startsWith('map_quiz:');
 const isBorderHopMode = (mode: string) => mode === 'border_hop' || mode.startsWith('border_hop:');
-const isStatelessDailyMode = (mode: string) => mode === 'flag_shades' || isBorderHopMode(mode);
+const isStatelessDailyMode = (mode: string) => mode === 'flag_shades' || mode === 'atlas_link' || isBorderHopMode(mode);
 const solvedItemNoun = (mode: string) => mode === 'plates_quiz' ? 'plates' : isFlagQuiz(mode) ? 'flags' : 'coats';
 
 type SessionResult = {
@@ -568,7 +569,7 @@ export const AdminSessionsTab: React.FC<AdminSessionsTabProps> = ({ onTestInQA, 
                               <span>{`${formatNumber(session.guesses_made, locale)} hops`}</span>
                               {session.target_subtitle && <span>{session.target_subtitle}</span>}
                             </>
-                          ) : session.mode === 'flag_shades' ? (
+                          ) : isStateless ? (
                             <span>{t('adminSessions.guessCount', { count: session.guesses_made })}</span>
                           ) : (
                             <>

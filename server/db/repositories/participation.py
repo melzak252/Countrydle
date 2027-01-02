@@ -25,6 +25,7 @@ MODE_RESULT_PARTICIPATION_MODES = (
     "border_hop",
     "border_hop:powiaty",
     "border_hop:us_states",
+    "atlas_link",
 )
 
 

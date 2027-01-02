@@ -935,11 +935,12 @@ async def test_admin_game_sessions_deduplicates_linked_guest_and_synced_user_gue
 async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and_border_hop(
     admin_fixture, monkeypatch
 ):
-    """All Map Quizzes, License Plates Quiz, Flag Shades, and Border Hop appear in Overview & Sessions."""
+    """All Map Quizzes, License Plates Quiz, Flag Shades, Border Hop, and Atlas Link appear in Overview & Sessions."""
     db = admin_fixture.session.session
     day = admin_fixture.test_date
     monkeypatch.setattr(admin, "get_today_date", lambda: day)
     monkeypatch.setattr("admin.extra_sessions.resolve_border_hop_target", lambda border_mode, _d, fallback: f"{border_mode} route")
+    monkeypatch.setattr("admin.extra_sessions.resolve_atlas_link_target", lambda _d: "Chile")
 
     now = datetime(2026, 9, 20, 12, 0, tzinfo=timezone.utc)
     later = now + timedelta(minutes=2)
@@ -1123,6 +1124,19 @@ async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and
             completed_at=later,
         ),
         ModeResultRecord(
+            id="mr-atlas",
+            mode="atlas_link",
+            date=day,
+            user_id=None,
+            guest_id="guest-atlas",
+            completed=True,
+            won=True,
+            points=600,
+            guesses_used=5,
+            elapsed_seconds=50.0,
+            completed_at=later,
+        ),
+        ModeResultRecord(
             id="mr-legacy-mq",
             mode="map_quiz_powiaty",
             date=day,
@@ -1164,6 +1178,10 @@ async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and
     assert modes["border_hop"]["sessions"] == 1
     assert modes["border_hop:powiaty"]["sessions"] == 1
     assert modes["border_hop:us_states"]["sessions"] == 1
+    assert modes["atlas_link"]["sessions"] == 1
+    assert modes["atlas_link"]["winners"] == 1
+    assert modes["atlas_link"]["guesses"] == 5
+    assert modes["atlas_link"]["target_name"] == "Chile"
 
     # Drilldown & stats checks for powiat map quiz (including clicked powiat name resolution & filters)
     pmq_all = await admin_fixture.client.get(
@@ -1193,7 +1211,7 @@ async def test_admin_overview_and_sessions_include_map_quizzes_plates_shades_and
     assert pmq_stats.json()["top_guesses"][0]["guess"] == "powiat krakowski"
 
     # US states map quiz, License plates quiz, Flag shades, Border hop drilldowns & stats
-    for key in ("map_quiz:us_states", "plates_quiz", "flag_shades", "border_hop"):
+    for key in ("map_quiz:us_states", "plates_quiz", "flag_shades", "border_hop", "atlas_link"):
         sess_res = await admin_fixture.client.get(
             "/admin/game-sessions", params={"mode": key, "date": day.isoformat()}
         )
