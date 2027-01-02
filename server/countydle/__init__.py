@@ -196,10 +196,7 @@ async def sync_guest_data(
         streak = (
             await CountydleStateRepository(session).get_current_streak(user.id, day_state.date)
         ) + 1
-        elapsed = sync_data.guesses[-1].elapsed_seconds if sync_data.guesses else None
-        state.points = await CountydleStateRepository(session).calc_points(
-            state, elapsed_seconds=elapsed, streak=streak
-        )
+        state.points = await CountydleStateRepository(session).calc_points(state, streak=streak)
     await CountydleStateRepository(session).update_state(state)
 
     return await get_state(user, session)

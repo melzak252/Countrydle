@@ -1,4 +1,4 @@
-"""Deterministic 4-tier clue engine and HMAC token helpers for Atlas Link."""
+"""Deterministic 4-tier clue engine and confidential session tokens for Atlas Link."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from pathlib import Path
 import sqlite3
 import unicodedata
 from typing import Literal, Optional, Sequence
+
+from cryptography.fernet import Fernet, InvalidToken
 
 from country_eligibility import is_country_eligible
 from flagdle.utils import get_country_iso2
@@ -39,7 +41,7 @@ _DATA_DIR = (
 DEFAULT_DB_PATH = _DATA_DIR / "country_facts.sqlite"
 
 MAX_CLICKS = 8
-SECRET_KEY = os.getenv("SECRET_KEY", "fallback_countrydle_secret")
+_TOKEN_PREFIX = "v2."
 
 CATEGORY_SLOTS: tuple[tuple[AtlasLinkCategory, str], ...] = (
     ("region", "Region"),
@@ -1513,8 +1515,23 @@ def _pick_clue_for_click(
     )
 
 
-def select_target_country_id(index: AtlasLinkIndex, seed: str) -> int:
-    digest = hashlib.sha256(f"atlas-link:v1:{seed}".encode("utf-8")).digest()
+class AtlasLinkConfigurationError(RuntimeError):
+    """Atlas Link cannot select targets or issue tokens without a configured secret."""
+
+
+def _atlas_link_secret() -> bytes:
+    secret = os.getenv("SECRET_KEY")
+    if not secret or not secret.strip():
+        raise AtlasLinkConfigurationError("SECRET_KEY is required for Atlas Link")
+    return secret.encode("utf-8")
+
+
+def select_target_country_id(
+    index: AtlasLinkIndex, seed: str, *, mode: Literal["daily", "endless"]
+) -> int:
+    digest = hmac.digest(
+        _atlas_link_secret(), f"atlas-link:target:v2:{mode}:{seed}".encode("utf-8"), "sha256"
+    )
     pick = int.from_bytes(digest[:8], "big") % len(index.eligible_ids)
     return index.eligible_ids[pick]
 
@@ -1530,13 +1547,9 @@ def build_target_dossier(index: AtlasLinkIndex, target_id: int) -> AtlasLinkTarg
     )
 
 
-def _sign(payload_b64: str) -> str:
-    sig = hmac.new(
-        SECRET_KEY.encode("utf-8"),
-        f"atlas_link:{payload_b64}".encode("utf-8"),
-        hashlib.sha256,
-    ).digest()
-    return base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
+def _atlas_link_fernet() -> Fernet:
+    key = hmac.digest(_atlas_link_secret(), b"atlas-link:token:v2", "sha256")
+    return Fernet(base64.urlsafe_b64encode(key))
 
 
 def generate_atlas_link_token(
@@ -1552,23 +1565,15 @@ def generate_atlas_link_token(
         separators=(",", ":"),
         sort_keys=True,
     ).encode("utf-8")
-    payload_b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
-    return f"{payload_b64}.{_sign(payload_b64)}"
+    return _TOKEN_PREFIX + _atlas_link_fernet().encrypt(raw).decode("ascii")
 
 
 def verify_atlas_link_token(token: str) -> Optional[AtlasLinkTokenPayload]:
-    if not token or "." not in token:
+    if not token.startswith(_TOKEN_PREFIX):
         return None
-    parts = token.split(".", 1)
-    if len(parts) != 2:
-        return None
-    payload_b64, sig = parts
-    expected = _sign(payload_b64)
-    if not hmac.compare_digest(sig, expected):
-        return None
-    padded = payload_b64 + "=" * (-len(payload_b64) % 4)
     try:
-        data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        ciphertext = token[len(_TOKEN_PREFIX) :].encode("ascii")
+        data = json.loads(_atlas_link_fernet().decrypt(ciphertext))
         mode = data["m"]
         if mode not in ("daily", "endless"):
             return None
@@ -1582,7 +1587,7 @@ def verify_atlas_link_token(token: str) -> Optional[AtlasLinkTokenPayload]:
             max_clicks=int(data["x"]),
             difficulty=difficulty,
         )
-    except Exception:
+    except (AtlasLinkConfigurationError, InvalidToken, KeyError, TypeError, ValueError):
         return None
 
 

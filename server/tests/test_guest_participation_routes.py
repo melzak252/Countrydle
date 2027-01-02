@@ -1,6 +1,9 @@
 """Exercise solo API activity with real repositories in a disposable PostgreSQL schema."""
+from contextlib import closing
 from datetime import date
 from importlib import import_module
+from pathlib import Path
+import sqlite3
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -17,12 +20,31 @@ pytestmark = [pytest.mark.real_database, pytest.mark.anyio]
 
 
 @pytest.fixture
-async def solo_client(participation_db):
+async def solo_client(participation_db, tmp_path, monkeypatch):
     from app import app
     from db import get_db
     from db.base import Base
     import db.models as models
     from users.utils import get_current_or_guest_user
+
+    # These API regressions need only a few countries, not the production fact snapshot.
+    facts_path = tmp_path / "country_facts.sqlite"
+    schema = Path(__file__).resolve().parents[1] / "countrydle" / "local_kb" / "schema.sql"
+    with closing(sqlite3.connect(facts_path)) as facts:
+        facts.executescript(schema.read_text(encoding="utf-8"))
+        facts.executescript("""
+            INSERT INTO countries (id, app_country_name, official_name, latitude, longitude)
+            VALUES (1, 'Poland', 'Republic of Poland', 52, 20),
+                   (2, 'Germany', 'Germany', 51, 10),
+                   (3, 'France', 'French Republic', 46, 2);
+            INSERT INTO country_continents VALUES (1, 'Europe'), (2, 'Europe'), (3, 'Europe');
+            CREATE TABLE country_flag_colors (country_id INTEGER, color TEXT);
+            CREATE TABLE country_flag_symbols (country_id INTEGER, symbol TEXT);
+        """)
+        facts.commit()
+    monkeypatch.setattr("continental.utils.DEFAULT_DB_PATH", facts_path)
+    monkeypatch.setattr("flagdle.utils.FACTS_DB_PATH", facts_path)
+    monkeypatch.setattr("utils.geo._DATA_DIR", tmp_path)
 
     model_names = (
         "UserPoints",

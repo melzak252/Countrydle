@@ -5,7 +5,7 @@ import { Window as TestWindow } from 'happy-dom';
 import type { AtlasLinkGuessResponse, AtlasLinkSessionResponse } from '../src/types';
 
 const mockSession: AtlasLinkSessionResponse = {
-  token: 'tok-test-123',
+  token: 'v2.tok-test-123',
   seed: 'daily-2026-12-29',
   mode: 'daily',
   date: '2026-12-29',
@@ -304,6 +304,46 @@ async function setupDom(guideSeen = true, hardGuideSeen = true) {
 }
 
 describe('AtlasLinkPage', () => {
+  for (const [label, token, finished, expected] of [
+    ['restarts legacy active rounds', 'legacy.token', false, '0/8'],
+    ['resumes current active rounds', 'v2.saved-token', false, '1/8'],
+    ['keeps legacy completed rounds', 'legacy.token', true, '1/8'],
+  ] as const) {
+    test(label, async () => {
+      const { dom, container, root, AtlasLinkPage, cleanup } = await setupDom();
+      try {
+        dom.localStorage.setItem(`atlas_link_daily_${mockSession.date}`, JSON.stringify({
+          date: mockSession.date,
+          seed: mockSession.seed,
+          token,
+          isGameOver: finished,
+          won: finished,
+          records: [{
+            click_number: 1, country_name: 'Spain', iso2: 'es', correct: finished,
+            heat: finished ? 'win' : 'dry', clue: null,
+          }],
+          categories: mockSession.categories,
+        }));
+        await act(async () => {
+          root.render(<MemoryRouter><AtlasLinkPage /></MemoryRouter>);
+        });
+        expect(container.textContent).toContain(expected);
+        if (!finished) {
+          const guess = Array.from(container.querySelectorAll('button')).find(
+            (button) => button.textContent === 'Click France',
+          )!;
+          await act(async () => { guess.click(); });
+          expect(lastGuessPayload).toMatchObject({
+            token: mockSession.token,
+            previous_guesses: expected === '1/8' ? ['Spain'] : [],
+          });
+        }
+      } finally {
+        await cleanup();
+      }
+    });
+  }
+
   test('starts clean with zero empty boxes, reveals discovered clues and history, and shows target dossier on win', async () => {
     lastGuessPayload = null;
     const { container, root, AtlasLinkPage, cleanup } = await setupDom();

@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 import db.models as models
 from db.models.guest_participation import GuestParticipation
+from game_logic import GameConfig, calculate_flagdle_points, calculate_points
 from tests.test_guest_participation import participation_db  # noqa: F401
 from tests.test_guest_participation_routes import solo_client  # noqa: F401
 
@@ -112,6 +113,32 @@ async def test_concurrent_account_wins_score_once(solo_client, participation_db,
             assert (total.points, total.streak) == (state.points, 1)
 
 
+@pytest.mark.parametrize("existing", [False, True], ids=["new-total", "existing-total"])
+async def test_concurrent_wins_in_different_games_keep_both_scores(solo_client, participation_db, existing):
+    if existing:
+        async with participation_db() as session:
+            session.add(models.UserPoints(user_id=1, points=100, streak=2))
+            await session.commit()
+    sign_in()
+    routes = ("/countrydle", "/continental/europe")
+    for route in routes:
+        assert (await solo_client.get(f"{route}/state")).status_code == 200
+    responses = await asyncio.gather(*(
+        solo_client.post(f"{route}/guess", json={"guess": "Poland", "country_id": 1})
+        for route in routes
+    ))
+    assert [response.status_code for response in responses] == [200, 200]
+    async with participation_db() as session:
+        scores = [
+            await session.scalar(select(table.points).where(table.user_id == 1, table.won.is_(True)))
+            for table in (models.CountrydleState, models.ContinentalState)
+        ]
+        assert all(score > 0 for score in scores)
+        total = await session.get(models.UserPoints, 1)
+        assert total.points == sum(scores) + (100 if existing else 0)
+        assert total.streak == (4 if existing else 2)
+
+
 async def test_sync_rejects_a_win_the_server_never_recorded(solo_client, participation_db, mode):
     yesterday = date.today() - timedelta(days=1)
     async with participation_db() as session:
@@ -153,14 +180,21 @@ async def test_sync_imports_the_recorded_game_not_the_submitted_one(solo_client,
         (await session.scalars(select(GuestParticipation))).one().questions_asked = 2
         await session.commit()
     sign_in()
-    # The snapshot hides both questions and the wrong guess to inflate the score.
-    for _ in range(2):
-        synced = await solo_client.post(f"/{mode.route}/sync", json=snapshot(mode, [mode.right], won=True))
+    # Omitting moves or changing the displayed timer cannot increase the imported score.
+    for elapsed in (1, 299):
+        body = snapshot(mode, [{**mode.right, "elapsed_seconds": elapsed}], won=True)
+        synced = await solo_client.post(f"/{mode.route}/sync", json=body)
         assert synced.status_code == 200, synced.text
     async with participation_db() as session:
         state = (await session.scalars(select(mode.state))).one()
         assert (state.questions_asked, state.guesses_made, state.won, state.is_game_over) == (2, 2, True, True)
-        assert state.points > 0
+        if mode.route == "flagdle":
+            expected = calculate_flagdle_points(True, 2, streak=1)
+        else:
+            difficulty_bonus = {"us_statedle": 200, "powiatdle": 500, "countydle": 200}
+            expected = calculate_points(GameConfig(mode.questions, mode.limit), True, 2, 2, streak=1)
+            expected += difficulty_bonus.get(mode.route, 0)
+        assert state.points == expected
         assert (await session.scalars(select(GuestParticipation))).one().user_id == 1
         if mode.participation.split(":")[0] in {"countrydle", "continental"}:
             total = (await session.scalars(select(models.UserPoints))).one()

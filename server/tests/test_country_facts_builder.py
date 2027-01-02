@@ -1,8 +1,10 @@
 from contextlib import closing
 import sqlite3
+import sys
 
 import pytest
 
+from scripts import build_country_facts_sqlite as builder
 from scripts.build_country_facts_sqlite import init_db, insert_country
 from scripts import populate_country_flags_and_history
 
@@ -28,6 +30,69 @@ def rest_country(cca3, borders=(), *, landlocked=False):
         "borders": list(borders),
         "car": {"side": "right"},
     }
+
+
+@pytest.fixture
+def build_snapshot(monkeypatch):
+    def build(path, source, *extra_args):
+        monkeypatch.setattr(sys, "argv", ["build_country_facts_sqlite", "--output", str(path), *extra_args])
+        monkeypatch.setattr(builder, "read_app_countries", lambda *_: ["Testland"])
+        monkeypatch.setattr(builder, "fetch_rest_countries", lambda: [source])
+        monkeypatch.setattr(builder, "fetch_factbook_profiles", lambda: {})
+        return builder.main()
+
+    return build
+
+
+def test_rebuild_stages_fresh_lists_without_overwriting_curated_database(tmp_path, build_snapshot, capsys):
+    live = tmp_path / "live.sqlite"
+    staged = tmp_path / "candidate.sqlite"
+    first = rest_country("ZZZ", ["OLD"])
+    second = rest_country("ZZZ", ["NEW"])
+    first.update(name={"common": "Testland"}, continents=["Old continent"], unMember=True,
+                 currencies={"ZZD": {"name": "Old dollar"}}, languages={"old": "Old language"})
+    second.update(name={"common": "Testland"}, continents=["New continent"], unMember=False,
+                  region="New region", subregion="New subregion",
+                  currencies={"ZZD": {"name": "New dollar", "symbol": "$"}}, languages={"new": "New language"})
+
+    assert build_snapshot(live, first) == 0
+    with closing(sqlite3.connect(live)) as conn, conn:
+        conn.execute("INSERT INTO country_memberships VALUES (1, 'Curated organization')")
+        conn.execute("UPDATE countries SET capital='Curated capital' WHERE id=1")
+    original = live.read_bytes()
+
+    with pytest.raises(SystemExit) as exc:
+        build_snapshot(live, second)
+    assert exc.value.code == 2
+    assert "choose a fresh --output path" in capsys.readouterr().err
+    assert live.read_bytes() == original
+
+    assert build_snapshot(staged, second) == 0
+    assert live.read_bytes() == original
+    with closing(sqlite3.connect(staged)) as conn:
+        for query, expected in {
+            "SELECT region_name FROM country_regions": [("New region",)],
+            "SELECT subregion_name FROM country_subregions": [("New subregion",)],
+            "SELECT continent FROM country_continents": [("New continent",)],
+            "SELECT border_country_name, border_cca3 FROM country_borders": [("NEW", "NEW")],
+            "SELECT currency_code, currency_name, currency_symbol FROM country_currencies": [("ZZD", "New dollar", "$")],
+            "SELECT language_code, language_name FROM country_languages": [("new", "New language")],
+            "SELECT organization FROM country_memberships": [],
+        }.items():
+            assert conn.execute(query).fetchall() == expected
+
+
+def test_failed_staged_build_does_not_publish_partial_database(tmp_path, build_snapshot):
+    output = tmp_path / "candidate.sqlite"
+    source = rest_country("ZZZ")
+    source["name"] = {"common": "Testland"}
+    provenance = tmp_path / "malformed.json"
+    provenance.write_text("[", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        build_snapshot(output, source, "--provenance-source", str(provenance))
+
+    assert not output.exists()
 
 
 @pytest.mark.parametrize(

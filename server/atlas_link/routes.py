@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from atlas_link.engine import (
+    AtlasLinkConfigurationError,
     CATEGORY_SLOTS,
     MAX_CLICKS,
     _empty_slots,
@@ -99,14 +100,21 @@ async def get_session(
         cleaned = (seed or "").strip()
         effective_seed = cleaned if cleaned else f"endless-{secrets.token_hex(4)}"
 
-    target_id = select_target_country_id(index, effective_seed)
-    token = generate_atlas_link_token(
-        seed=effective_seed,
-        mode=mode,
-        target_id=target_id,
-        max_clicks=MAX_CLICKS,
-        difficulty=effective_difficulty,
-    )
+    try:
+        target_id = select_target_country_id(index, effective_seed, mode=mode)
+        token = generate_atlas_link_token(
+            seed=effective_seed,
+            mode=mode,
+            target_id=target_id,
+            max_clicks=MAX_CLICKS,
+            difficulty=effective_difficulty,
+        )
+    except AtlasLinkConfigurationError as exc:
+        logger.error("%s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Atlas Link is unavailable.",
+        ) from exc
     return AtlasLinkSessionResponse(
         token=token,
         seed=effective_seed,
@@ -235,7 +243,7 @@ async def give_up(
             detail="Target country not found.",
         )
 
-    _, _, _, guessed_ids, flag_used, _already_won, slots = replay_state(
+    _, _, _, guessed_ids, flag_used, already_won, slots = replay_state(
         index,
         payload.target_id,
         body.previous_guesses,
@@ -243,6 +251,11 @@ async def give_up(
         seed=payload.seed,
         difficulty=payload.difficulty,
     )
+    if already_won:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Game is already won.",
+        )
     ordered_slots = [slots[cat_id] for cat_id, _ in CATEGORY_SLOTS]
     dossier = build_target_dossier(index, payload.target_id)
     clicks_used = len(guessed_ids)

@@ -29,9 +29,11 @@ renders detailed source links/citations only from terminal fact_provenance;
 active responses contain no detailed evidence to accidentally render.
 """
 from contextlib import closing, nullcontext
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from io import BytesIO
 import json
+from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
 
@@ -175,23 +177,17 @@ def test_legacy_upgrade_is_additive_and_keeps_country_ids_and_fact_rows(facts_db
     assert evidence(fact_editor.get_country_facts(1, db_path=facts_db), "membership", "NATO") == UNKNOWN
 
 
-@pytest.mark.parametrize("membership_changed", [False, True])
-def test_rebuild_preserves_same_fact_evidence_but_invalidates_changed_relation(facts_db, monkeypatch, membership_changed):
+def test_existing_country_cannot_be_replaced_by_source_insert(facts_db, monkeypatch):
     seed(facts_db, 1, "membership", "NATO", POLAND_NATO)
     seed(facts_db, 1, "membership", None, POLAND_NATO)
-    if membership_changed:
-        monkeypatch.setattr(builder, "NATO_MEMBERS", set(builder.NATO_MEMBERS) - {"POL"})
-    with closing(builder.init_db(facts_db)) as conn:
-        builder.insert_country(conn, "Poland", rest_country(), {}, None)
-        conn.commit()
+    monkeypatch.setattr(builder, "NATO_MEMBERS", builder.NATO_MEMBERS - {"POL"})
+    with closing(builder.init_db(facts_db)) as conn, conn:
+        with pytest.raises(sqlite3.IntegrityError):
+            builder.insert_country(conn, "Poland", rest_country(), {}, None)
+
     payload = fact_editor.get_country_facts(1, db_path=facts_db)
-    assert payload["country"]["name"] == "Poland"
-    if membership_changed:
-        assert evidence(payload, "membership", None) == UNKNOWN
-        assert not any(item["relation"] == "membership" and item["value"] == "NATO" for item in payload["fact_provenance"])
-    else:
-        assert evidence(payload, "membership", "NATO") == POLAND_NATO
-        assert evidence(payload, "membership", None) == POLAND_NATO
+    assert evidence(payload, "membership", "NATO") == POLAND_NATO
+    assert evidence(payload, "membership", None) == POLAND_NATO
 
 
 @pytest.mark.parametrize("changed", [False, True])
@@ -244,10 +240,6 @@ async def http_client(facts_db, monkeypatch):
         async def commit(self):
             pass
 
-    async def log_create(*args, **kwargs):
-        return SimpleNamespace(id=1)
-
-    monkeypatch.setattr(countrydle.CountryFactChangeLogRepository, "create", log_create)
     app = FastAPI()
     app.include_router(countrydle.router)
     app.include_router(evaluation_router, prefix="/admin")
@@ -256,6 +248,125 @@ async def http_client(facts_db, monkeypatch):
     app.dependency_overrides[get_current_or_guest_user] = lambda: None
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
+
+
+@pytest.fixture
+def state_facts_db(tmp_path, monkeypatch):
+    path = tmp_path / "state_facts.sqlite"
+    config = fact_editor.FACT_MODE_CONFIGS["us_statedle"]
+    monkeypatch.setitem(fact_editor.FACT_MODE_CONFIGS, "us_statedle", replace(config, db_path=path))
+    schema = Path(__file__).resolve().parents[1] / "us_statedle" / "local_kb" / "schema.sql"
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.executescript(schema.read_text(encoding="utf-8"))
+        conn.execute("INSERT INTO us_states(id, name, region, division, nickname) VALUES (9, 'California', 'West', 'Pacific', 'Golden State')")
+        conn.execute("INSERT INTO us_state_regional_labels VALUES (9, 'Existing label')")
+    return path
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("params", "expected"), [
+    ({"country_id": 999}, {"id": 1, "name": "Poland"}),
+    ({"game_type": "us_statedle", "entity_id": 999}, {"id": 9, "name": "California"}),
+])
+async def test_admin_fact_read_maps_game_id_to_local_fact_entity(http_client, state_facts_db, params, expected):
+    response = await http_client.get("/countrydle/admin/country-facts", params=params)
+    assert response.status_code == 200, response.text
+    assert {key: response.json()["country"][key] for key in expected} == expected
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("game_type", ["countrydle", "us_statedle"])
+async def test_admin_edit_and_audit_commit_or_roll_back_together(http_client, facts_db, state_facts_db, game_type):
+    is_country = game_type == "countrydle"
+    path = facts_db if is_country else state_facts_db
+    scalar = "capital" if is_country else "nickname"
+    old_scalar = "Warsaw" if is_country else "Golden State"
+    list_relation = "membership" if is_country else "regional_labels"
+    existing_value = "NATO" if is_country else "Existing label"
+    target = {"country_id": 1} if is_country else {"entity_id": 9}
+    target.update(game_type=game_type, note="Reviewed correction")
+    fields = {
+        f"SELECT {scalar} FROM {'countries WHERE id=1' if is_country else 'us_states WHERE id=9'}": "Updated",
+        "SELECT organization FROM country_memberships WHERE country_id=1 AND organization IN ('NATO', 'Added', 'Rejected')"
+        if is_country else "SELECT label FROM us_state_regional_labels WHERE state_id=9": "Added",
+    }
+
+    async def edit(method, endpoint, relation, value):
+        return await http_client.request(method, f"/countrydle/admin/country-facts/{endpoint}", json={
+            **target, "relation": relation, "value": value,
+        })
+
+    assert (await edit("PATCH", "scalar", scalar, "Updated")).status_code == 200
+    assert (await edit("POST", "list-values", list_relation, "Added")).status_code == 200
+    assert (await edit("DELETE", "list-values", list_relation, existing_value)).status_code == 200
+
+    with closing(sqlite3.connect(path)) as conn, conn:
+        audit_query = "SELECT operation, user_id, note, old_value, new_value FROM admin_fact_audit ORDER BY id"
+        expected = [
+            ("update", 7, "Reviewed correction", json.dumps(old_scalar), '"Updated"'),
+            ("add", 7, "Reviewed correction", None, '"Added"'),
+            ("delete", 7, "Reviewed correction", json.dumps(existing_value), None),
+        ]
+        assert conn.execute(audit_query).fetchall() == expected
+        conn.execute("""
+            CREATE TRIGGER reject_audit BEFORE INSERT ON admin_fact_audit
+            BEGIN SELECT RAISE(ABORT, 'audit storage failed'); END
+        """)
+    for args in [
+        ("PATCH", "scalar", scalar, "Rejected"),
+        ("POST", "list-values", list_relation, "Rejected"),
+        ("DELETE", "list-values", list_relation, "Added"),
+    ]:
+        with pytest.raises(sqlite3.IntegrityError, match="audit storage failed"):
+            await edit(*args)
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute(audit_query).fetchall() == expected
+        for query, value in fields.items():
+            assert conn.execute(query).fetchall() == [(value,)]
+
+
+@pytest.mark.anyio
+async def test_admin_audit_paginates_historic_rows_and_current_sqlite_rows(facts_db, state_facts_db):
+    from countrydle import router
+    from db import get_db
+    from db.models import CountryFactChangeLog, User
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from users.utils import get_admin_user
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine)
+
+    async def session():
+        async with sessions() as db:
+            yield db
+
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_db] = session
+    app.dependency_overrides[get_admin_user] = lambda: SimpleNamespace(id=7)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(User.__table__.create)
+            await conn.run_sync(CountryFactChangeLog.__table__.create)
+        async with sessions.begin() as db:
+            db.add(User(id=3, email="editor@example.com", username="past_editor"))
+            db.add(CountryFactChangeLog(
+                id=1, user_id=3, game_type="countrydle", entity_id=1, entity_name="Poland",
+                country_id=1, country_name="Poland", relation="capital", operation="update",
+                new_value='"Warsaw"', sqlite_table="countries", sqlite_column="capital",
+                created_at=datetime(2000, 1, 1),
+            ))
+        fact_editor.update_scalar_fact(1, "capital", "New capital", audit=fact_editor.FactAudit(7))
+        fact_editor.add_local_list_fact("us_statedle", 9, "regional_labels", "New label", audit=fact_editor.FactAudit(7))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/countrydle/admin/country-facts/change-log", params={"limit": 2, "offset": 1})
+        assert response.status_code == 200, response.text
+        new, historic = response.json()
+        assert new["new_value"] == '"New capital"'
+        assert historic["id"] == 1
+        assert historic["user"]["username"] == "past_editor"
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.anyio
@@ -273,6 +384,8 @@ async def test_actual_admin_http_reads_and_edits_per_value_and_absent_relation_p
         assert evidence(read.json(), relation, value) == source
     with sqlite3.connect(facts_db) as conn:
         assert conn.execute("SELECT hemisphere FROM country_hemispheres WHERE country_id=3 ORDER BY hemisphere").fetchall() == [("Eastern",), ("Northern",)]
+        audited = conn.execute("SELECT entity_id, new_value FROM admin_fact_audit WHERE operation='provenance' ORDER BY id").fetchall()
+        assert [(entity_id, json.loads(value)) for entity_id, value in audited] == [(1, POLAND_NATO), (3, DISPUTED_HEMISPHERE)]
 
 
 @pytest.mark.anyio

@@ -822,10 +822,10 @@ history before its bonus is calculated; losses and missing dates break the
 streak. Playing another mode does not increase that mode's scoring bonus.
 
 Guest sync awards points only for a win the server recorded for the same signed
-browser identity. Timing comes from the final submitted
-attempt, and the client retains it through login. Flagdle shows calculated
-guest points and refreshes authenticated results from the persisted server
-state. Repeating a completed sync does not award points again.
+browser identity. Imported games receive no speed bonus: the server does not
+independently measure how long the guest played. Flagdle shows estimated guest
+points and refreshes authenticated results from the persisted server state.
+Repeating a completed sync does not award points again.
 
 These corrections apply to new scoring and sync operations; historical
 awards are not recalculated.
