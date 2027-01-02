@@ -1,5 +1,5 @@
 {
-  "version": "2.12.2",
-  "title": "Countrydle Accuracy, Spoiler Protection & Religion Data Fixes",
-  "body": "- Repaired dominant religion classifications for 20 split-denomination Christian countries (including Germany, France, Belarus, Latvia, Switzerland, North Macedonia, Angola, DR Congo, Guatemala, and Australia) and updated New Zealand to No religion across Countrydle and Atlas Link.\n- Fixed fallback clarifications so property questions (such as flag colors or dominant language) restate the player's question cleanly without leaking unasked clues.\n- Added fast local templates for majority religion, spoken language, Slavic/Romance/Germanic language group, and surrounded-by-water island phrasing.\n- Prevented internal planner placeholders from leaking into clarification prompts, stopped fallback rewrites from distorting spoken or main language questions into official language checks, and stripped internal context phrasing from explanations."
+  "version": "2.12.3",
+  "title": "Fairer Daily Games and Fewer Spoilers",
+  "body": "- Daily games enforce guess limits for guests and signed-in players, even when guesses arrive at the same time.\n- Signing in imports the guest progress the game recorded, including all used questions and guesses. It no longer accepts progress for unopened puzzles.\n- Continental games only reveal the answer after you finish the puzzle."
 }
