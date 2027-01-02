@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FeatureCollection, Position } from 'geojson';
 import { MAP_QUIZ_PATHS } from '../lib/mapGameMode';
 import { MAP_THEME } from '../lib/mapTheme';
+import { createMarks, MAP_ART, type MapRecipe, type MapShape } from '../lib/mapArtworkMarks';
 import { useMapData } from '../hooks/useMapData';
 import type { CatalogGeography } from '../lib/gameCatalog';
 import { MAP_QUIZ_BY_PATH } from '../lib/mapQuizCatalog';
@@ -15,7 +16,9 @@ type MapFrame = { id: MapFrameId; bounds?: MapBounds; longitudeScale: number };
 type MapViewportId = 'full' | 'duel-top' | 'duel-bottom';
 type MapViewport = { id: MapViewportId; x: number; y: number; width: number; height: number; padding: number };
 
-const mapPathCache = new WeakMap<FeatureCollection, Map<MapFrameId, Map<MapViewportId, string>>>();
+type MapGeometry = { land: string; shapes: MapShape[] };
+const emptyGeometry: MapGeometry = { land: '', shapes: [] };
+const mapPathCache = new WeakMap<FeatureCollection, Map<MapFrameId, Map<MapViewportId, MapGeometry>>>();
 const artworkSize = { width: 160, height: 160, padding: 5 };
 const longitudeScaleAt = (latitude: number) => Math.cos((latitude * Math.PI) / 180);
 const mapFrames: Record<MapFrameId, MapFrame> = {
@@ -187,8 +190,8 @@ function clipRingToFrame(ring: Position[], frame: MapFrame): Position[] {
   return points;
 }
 
-function forEachRing(data: FeatureCollection, frame: MapFrame, visit: (ring: Position[], projected: boolean) => void): void {
-  for (const feature of data.features) {
+function forEachRing(data: FeatureCollection, frame: MapFrame, visit: (ring: Position[], projected: boolean, featureIndex: number) => void): void {
+  for (const [featureIndex, feature] of data.features.entries()) {
     const properties = feature.properties as MapProperties;
     if (!shouldIncludeFeature(frame, properties)) continue;
     const geometry = feature.geometry;
@@ -197,7 +200,7 @@ function forEachRing(data: FeatureCollection, frame: MapFrame, visit: (ring: Pos
       for (const ring of rings) {
         if (!polygonIntersectsFrame(ring, frame)) continue;
         const clipped = frame.bounds ? clipRingToFrame(ring, frame) : ring;
-        if (clipped.length >= 3) visit(clipped, frame.bounds !== undefined);
+        if (clipped.length >= 3) visit(clipped, frame.bounds !== undefined, featureIndex);
       }
     };
     if (geometry.type === 'Polygon') {
@@ -208,7 +211,7 @@ function forEachRing(data: FeatureCollection, frame: MapFrame, visit: (ring: Pos
   }
 }
 
-function createMapPath(data: FeatureCollection, frame: MapFrame, viewport = fullViewport): string {
+function createMapGeometry(data: FeatureCollection, frame: MapFrame, viewport = fullViewport): MapGeometry {
   let frames = mapPathCache.get(data);
   if (!frames) {
     frames = new Map();
@@ -238,8 +241,8 @@ function createMapPath(data: FeatureCollection, frame: MapFrame, viewport = full
     });
   }
   if (!Number.isFinite(minLongitude) || maxLongitude === minLongitude || maxLatitude === minLatitude) {
-    viewports.set(viewport.id, '');
-    return '';
+    viewports.set(viewport.id, emptyGeometry);
+    return emptyGeometry;
   }
 
   const scale = Math.min(
@@ -250,19 +253,44 @@ function createMapPath(data: FeatureCollection, frame: MapFrame, viewport = full
   const mapHeight = (maxLatitude - minLatitude) * scale;
   const offsetX = viewport.x + (viewport.width - mapWidth) / 2;
   const offsetY = viewport.y + (viewport.height - mapHeight) / 2;
-  let path = '';
-  forEachRing(data, frame, (ring, projected) => {
+  let land = '';
+  const shapes = new Map<number, MapShape>();
+  forEachRing(data, frame, (ring, projected, featureIndex) => {
+    let path = '';
+    let area = 0;
+    let sumX = 0;
+    let sumY = 0;
+    let previousX = 0;
+    let previousY = 0;
     for (let index = 0; index < ring.length; index += 1) {
       const position = ring[index];
       const longitude = projected ? position[0] : projectedLongitude(position[0], frame);
       const x = offsetX + (longitude - minLongitude) * scale;
       const y = offsetY + (maxLatitude - position[1]) * scale;
       path += `${index === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`;
+      if (index > 0) area += previousX * y - x * previousY;
+      sumX += x;
+      sumY += y;
+      previousX = x;
+      previousY = y;
     }
     path += 'Z';
+    land += path;
+    area = Math.abs(area) / 2;
+    // A feature is centred on its largest ring, so distant islands do not pull it away.
+    const shape = shapes.get(featureIndex) ?? { d: '', area: 0, largest: -1, x: 0, y: 0 };
+    shape.d += path;
+    shape.area += area;
+    if (area > shape.largest) {
+      shape.largest = area;
+      shape.x = sumX / ring.length;
+      shape.y = sumY / ring.length;
+    }
+    shapes.set(featureIndex, shape);
   });
-  viewports.set(viewport.id, path);
-  return path;
+  const geometry = { land, shapes: [...shapes.values()] };
+  viewports.set(viewport.id, geometry);
+  return geometry;
 }
 
 type MapArtworkVariant = 'map' | 'border-map' | 'duel-map';
@@ -274,7 +302,15 @@ function mapArtworkVariantForGame(game: ExploreGame): MapArtworkVariant {
   return 'map';
 }
 
-function MapArtwork({ url, frame, variant, eager = false }: { url: MapUrl; frame: MapFrame; variant: MapArtworkVariant; eager?: boolean }) {
+function mapRecipeForGame(game: ExploreGame): MapRecipe {
+  const route = game.path.split('?')[0].toLowerCase();
+  if (route === '/border-hop' || route === '/map-border-hop') return 'border';
+  if (route === '/world-challenge') return 'challenge';
+  if (MAP_QUIZ_BY_PATH[route] || route.includes('quiz')) return 'quiz';
+  return 'question';
+}
+
+function MapArtwork({ url, frame, variant, recipe, eager = false }: { url: MapUrl; frame: MapFrame; variant: MapArtworkVariant; recipe: MapRecipe; eager?: boolean }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [isVisible, setIsVisible] = useState<boolean>(
     () => eager || typeof IntersectionObserver === 'undefined' || isPrerenderCapture(),
@@ -298,53 +334,34 @@ function MapArtwork({ url, frame, variant, eager = false }: { url: MapUrl; frame
   }, [isVisible]);
 
   const { data } = useMapData(url, isVisible);
-  const path = data && variant !== 'duel-map' ? createMapPath(data, frame) : '';
-  const topWorld = data && variant === 'duel-map' ? createMapPath(data, duelMapFrame, duelTopViewport) : '';
-  const bottomWorld = data && variant === 'duel-map' ? createMapPath(data, duelMapFrame, duelBottomViewport) : '';
+  const map = data && variant !== 'duel-map' ? createMapGeometry(data, frame) : emptyGeometry;
+  const panels = data && variant === 'duel-map'
+    ? ([['challenger', duelTopViewport, 'duel-blue'], ['opponent', duelBottomViewport, 'duel-red']] as const).map(
+        ([panel, viewport, panelRecipe]) => ({ panel, recipe: panelRecipe, ...createMapGeometry(data, duelMapFrame, viewport) }),
+      )
+    : [];
+  // Hundreds of small areas would otherwise disappear under their own borders.
+  const dense = map.shapes.length > 100;
+  const line = { stroke: MAP_ART.border, strokeWidth: dense ? '0.35' : '0.7', strokeLinejoin: 'round' as const, vectorEffect: 'non-scaling-stroke' };
+  const marks = (shapes: MapShape[], markRecipe: MapRecipe) =>
+    createMarks(shapes, markRecipe).map(({ color, d }) => <path key={color} data-map-mark d={d} fill={color} fillRule="evenodd" {...line} />);
   return (
-    <svg ref={svgRef} data-game-artwork={variant} data-map-frame={frame.id} aria-hidden="true" focusable="false" shapeRendering="optimizeSpeed" viewBox={`0 0 ${artworkSize.width} ${artworkSize.height}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full">
-      {topWorld && (
-        <path
-          d={topWorld}
-          data-map-panel="challenger"
-          fill={MAP_THEME.countries.available.fillColor}
-          fillRule="evenodd"
-          stroke={MAP_THEME.countries.available.color}
-          strokeWidth="0.8"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      )}
-      {bottomWorld && (
-        <path
-          d={bottomWorld}
-          data-map-panel="opponent"
-          fill={MAP_THEME.countries.unavailable.fillColor}
-          fillRule="evenodd"
-          stroke={MAP_THEME.countries.unavailable.color}
-          strokeWidth="0.8"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      )}
+    <svg ref={svgRef} data-game-artwork={variant} data-map-frame={frame.id} aria-hidden="true" focusable="false" shapeRendering="optimizeSpeed" viewBox={`0 0 ${artworkSize.width} ${artworkSize.height}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full" style={{ backgroundColor: MAP_ART.sea }}>
+      {panels.map(({ panel, land, shapes, recipe: panelRecipe }) => (
+        <g key={panel}>
+          <path d={land} data-map-panel={panel} fill={MAP_ART.land} fillRule="evenodd" {...line} />
+          {marks(shapes, panelRecipe)}
+        </g>
+      ))}
       {variant === 'duel-map' && (
         <>
           <path d="M12 80H66M94 80H148" fill="none" stroke={MAP_THEME.countries.available.color} strokeWidth="0.8" />
-          <rect x="68" y="72" width="24" height="16" fill="#e9dfca" />
+          <rect x="68" y="72" width="24" height="16" fill={MAP_ART.land} />
           <text x="80" y="83" textAnchor="middle" fill={MAP_THEME.countries.available.color} fontFamily="serif" fontSize="8" fontWeight="700">VS</text>
         </>
       )}
-      {path && variant !== 'duel-map' && (
-        <path
-          d={path}
-          fill={variant === 'border-map' ? 'none' : MAP_THEME.countries.available.fillColor}
-          fillRule="evenodd"
-          stroke={MAP_THEME.countries.available.color}
-          strokeWidth={variant === 'border-map' ? '1.2' : '0.8'}
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      )}
+      {map.land && <path d={map.land} fill={MAP_ART.land} fillRule="evenodd" {...line} />}
+      {map.land && marks(map.shapes, recipe)}
     </svg>
   );
 }
@@ -434,33 +451,20 @@ export default function ExploreGameArtwork({ game, featured = false, compact = f
       </span>
     );
   }
+  if (route === '/atlas-link' || route === '/game') {
+    // Static Europe maps generated from europe.geojson, one per main game.
+    const name = route === '/game' ? 'countrydle' : 'atlas-link';
+    return (
+      <span data-game-artwork-frame className={frameClass}>
+        <img data-game-artwork={name} src={`/assets/game-art/${name}.svg`} alt="" aria-hidden="true" width={imgSize} height={imgSize} loading={loadMode} decoding="async" className="block h-full w-full" />
+      </span>
+    );
+  }
   const isPlatesArtwork = route === '/quiz-tablic' || route === '/license-plates-quiz';
-  const isAtlasLinkArtwork = route === '/atlas-link';
 
   return (
     <span data-game-artwork-frame className={`${frameClass} relative`}>
-      <MapArtwork url={mapUrlForGame(game)} frame={mapFrameForGame(game)} variant={mapArtworkVariantForGame(game)} eager={eager || featured} />
-      {isAtlasLinkArtwork && (
-        <svg
-          data-atlas-link-overlay
-          aria-hidden="true"
-          focusable="false"
-          viewBox="0 0 160 160"
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        >
-          {/* Soft blue candidate pool halo around target */}
-          <circle cx="90" cy="64" r="24" fill="#355c7d" fillOpacity="0.16" stroke="#355c7d" strokeOpacity="0.45" strokeWidth="1.2" strokeDasharray="3 2.5" />
-          {/* Dashed deduction arcs from clicked countries to the target */}
-          <path d="M 38 76 Q 60 52 90 64" fill="none" stroke="#9a6b2f" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
-          <path d="M 62 114 Q 82 96 90 64" fill="none" stroke="#9a6b2f" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
-          {/* Clicked yellow/gold pins */}
-          <circle cx="38" cy="76" r="5.5" fill="#d99b26" stroke="#f7f2e7" strokeWidth="2" />
-          <circle cx="62" cy="114" r="5.5" fill="#d99b26" stroke="#f7f2e7" strokeWidth="2" />
-          {/* Target emerald pin */}
-          <circle cx="90" cy="64" r="7.5" fill="#2a5942" stroke="#f7f2e7" strokeWidth="2.4" />
-          <circle cx="90" cy="64" r="2.6" fill="#f7f2e7" />
-        </svg>
-      )}
+      <MapArtwork recipe={mapRecipeForGame(game)} url={mapUrlForGame(game)} frame={mapFrameForGame(game)} variant={mapArtworkVariantForGame(game)} eager={eager || featured} />
       {isPlatesArtwork && (
         <span
           aria-hidden="true"
