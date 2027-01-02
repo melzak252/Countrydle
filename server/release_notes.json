@@ -1,5 +1,5 @@
 {
-  "version": "2.12.5",
-  "title": "Behind-the-Scenes Cleanup",
-  "body": "- Tidied up the Atlas Link game code. Gameplay is unchanged."
+  "version": "2.13.0",
+  "title": "Atlas Link Joins the Home Page",
+  "body": "- Countrydle and Atlas Link now share the home page, each with its own play button and animated demo.\n- Featured puzzles show Countrydle and Atlas Link first.\n- Map game icons have new colors that match the in-game maps."
 }
