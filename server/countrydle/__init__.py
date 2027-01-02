@@ -4,10 +4,10 @@ import logging
 import time
 from utils.country_cost_metrics import append_metrics
 from utils.question_timing import attach_question_timing
+from db.repositories.guess_accounting import lock_guess_state
 from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
-    lock_question_state,
 )
 from typing import Union
 
@@ -35,7 +35,7 @@ from schemas.countrydle import FullQuestionDisplay
 from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status, Request, Response
 from utils.guest_session import (
-    create_guest_game_token, read_guest_game_token, record_guest_action,
+    read_guest_game_token, record_guest_action, set_guest_game_cookie,
     get_guest_identity, check_guest_question_available,
     get_guest_question_history,
 )
@@ -77,7 +77,7 @@ from countrydle.fact_editor import (
 )
 
 import countrydle.utils as gutils
-from game_logic import GameConfig, GameRules, GameState
+from game_logic import COUNTRYDLE_CONFIG
 from utils.geo import enhance_guess_with_hint
 
 
@@ -86,20 +86,6 @@ load_dotenv()
 router = APIRouter(prefix="/countrydle")
 
 router.include_router(statistics.router)
-
-# Konfiguracja zasad gry Countrydle
-COUNTRYDLE_CONFIG = GameConfig(max_questions=10, max_guesses=3)
-game_rules = GameRules(COUNTRYDLE_CONFIG)
-
-
-def db_state_to_game_state(db_state) -> GameState:
-    """Helper to convert DB state to Logic GameState"""
-    return GameState(
-        questions_used=COUNTRYDLE_CONFIG.max_questions - db_state.remaining_questions,
-        guesses_used=COUNTRYDLE_CONFIG.max_guesses - db_state.remaining_guesses,
-        is_won=db_state.won,
-        is_lost=db_state.is_game_over and not db_state.won,
-    )
 
 def format_countrydle_guesses(guesses: list, target_country_id: int, target_name: str | None = None) -> list[GuessDisplay]:
     from datetime import datetime
@@ -816,17 +802,15 @@ async def make_guess(
         if is_correct:
             guess.country_id = daily_country.country_id
 
-    guess_num = 1
     if user is None:
-        guesses_count = await record_guest_action(
+        guess_num = await record_guest_action(
             session, request, response, "countrydle", daily_country.id,
             won=is_correct, max_guesses=COUNTRYDLE_CONFIG.max_guesses,
         )
-        guess_num = guesses_count
-        won = is_correct
-        is_game_over = is_correct or (guesses_count >= COUNTRYDLE_CONFIG.max_guesses)
-        token = create_guest_game_token("countrydle", daily_country.id, guesses_count, is_game_over, won)
-        response.set_cookie("guest_countrydle", token, httponly=True, samesite="lax", max_age=86400 * 2)
+        set_guest_game_cookie(
+            response, "countrydle", daily_country.id, guess_num,
+            is_game_over=is_correct or guess_num >= COUNTRYDLE_CONFIG.max_guesses, won=is_correct,
+        )
         guest_id = get_guest_identity(request, response)
 
         guess_create = GuessCreate(
@@ -858,22 +842,16 @@ async def make_guess(
             guessed_at=getattr(saved_guess, "guessed_at", None) or datetime.now(),
             **hint,
         )
-    state = await CountrydleStateRepository(session).get_player_countrydle_state(
+    state_repo = CountrydleStateRepository(session)
+    state = await state_repo.get_player_countrydle_state(
         user,
         daily_country,
         max_questions=COUNTRYDLE_CONFIG.max_questions,
         max_guesses=COUNTRYDLE_CONFIG.max_guesses,
     )
-
-    # Hold the daily lock until the guess, state and points commit together.
-    state = await lock_question_state(session, CountrydleState, user.id, daily_country.id) or state
-    current_game_state = db_state_to_game_state(state)
-
-    if not game_rules.can_make_guess(current_game_state):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User has no more guesses left or game is over!",
-        )
+    state = await lock_guess_state(
+        session, state, exhausted_detail="User has no more guesses left or game is over!",
+    )
 
     guess_num = state.guesses_made + 1
 
@@ -888,8 +866,7 @@ async def make_guess(
 
     new_guess = await CountrydleGuessRepository(session).add_guess(guess_create, commit=False)
 
-    # Update State using Repository logic (handles points, game over, etc.)
-    await CountrydleStateRepository(session).guess_made(
+    await state_repo.guess_made(
         state, new_guess, puzzle_date=daily_country.date, elapsed_seconds=guess.elapsed_seconds
     )
 

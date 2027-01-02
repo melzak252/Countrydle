@@ -231,16 +231,32 @@ async def test_continental_reveal_requires_finished_puzzle(solo_client, signed_i
     assert revealed.headers["cache-control"] == "private, no-store"
 
 
-async def test_failed_scoring_leaves_no_partial_guess(solo_client, participation_db, monkeypatch):
+@pytest.mark.parametrize(("route", "guess", "guess_model", "state_model", "score_method"), [
+    (
+        "countrydle", {"guess": "Poland", "country_id": 1}, models.CountrydleGuess, models.CountrydleState,
+        "db.repositories.user.UserRepository.update_points",
+    ),
+    (
+        "countydle", {"guess": "Kent", "county_id": 1}, models.CountydleGuess, models.CountydleState,
+        "db.repositories.countydle.CountydleStateRepository.calc_points",
+    ),
+], ids=["country", "regional"])
+async def test_failed_scoring_leaves_no_partial_guess(
+    solo_client, participation_db, monkeypatch, route, guess, guess_model, state_model, score_method,
+):
     async def fail(*args, **kwargs):
         raise RuntimeError("scoring failed")
 
     sign_in()
-    await solo_client.get("/countrydle/state")
-    monkeypatch.setattr("db.repositories.countrydle.UserRepository.update_points", fail)
-    failed = await solo_client.post("/countrydle/guess", json={"guess": "Poland", "country_id": 1})
+    assert (await solo_client.get(f"/{route}/state")).status_code == 200
+    with monkeypatch.context() as scoring_failure:
+        scoring_failure.setattr(score_method, fail)
+        failed = await solo_client.post(f"/{route}/guess", json=guess)
     assert failed.status_code == 500
     async with participation_db() as session:
-        assert await session.scalar(select(func.count()).select_from(models.CountrydleGuess)) == 0
-        state = (await session.scalars(select(models.CountrydleState))).one()
+        assert await session.scalar(select(func.count()).select_from(guess_model)) == 0
+        state = (await session.scalars(select(state_model))).one()
         assert (state.guesses_made, state.won) == (0, False)
+
+    retry = await solo_client.post(f"/{route}/guess", json=guess)
+    assert retry.status_code == 200 and retry.json()["answer"] is True

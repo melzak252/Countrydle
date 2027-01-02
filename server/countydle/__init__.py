@@ -16,6 +16,7 @@ from db.repositories.countydle import (
     CountydleStateRepository,
 )
 from db.repositories.english_county import EnglishCountyRepository
+from db.repositories.guess_accounting import save_regional_guess
 from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question,
@@ -25,7 +26,7 @@ from db.repositories.question_accounting import (
     require_question_available,
     unresolved_question,
 )
-from game_logic import COUNTYDLE_CONFIG, GameRules, GameState
+from game_logic import COUNTYDLE_CONFIG
 from schemas.countrydle import LeaderboardEntry
 from schemas.countydle import (
     CountydleEndStateResponse,
@@ -44,26 +45,14 @@ from schemas.countydle import (
 from users.utils import get_admin_user, get_current_or_guest_user, get_current_user
 from utils.geo import enhance_guess_with_hint
 from utils.guest_session import (
-    create_guest_game_token,
     get_guest_identity,
     read_guest_game_token,
     record_guest_action,
+    set_guest_game_cookie,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
 
 router = APIRouter(prefix="/countydle")
-
-game_rules = GameRules(COUNTYDLE_CONFIG)
-
-
-def db_state_to_game_state(db_state) -> GameState:
-    return GameState(
-        questions_used=db_state.questions_asked,
-        guesses_used=db_state.guesses_made,
-        is_won=db_state.won,
-        is_lost=db_state.is_game_over and not db_state.won,
-    )
-
 
 def _player_question_display(
     question, *, terminal: bool = False
@@ -492,13 +481,9 @@ async def make_guess(
             session, request, response, "countydle", day_state.id,
             won=is_correct, max_guesses=COUNTYDLE_CONFIG.max_guesses,
         )
-        won = is_correct
-        is_game_over = is_correct or (guesses_count >= COUNTYDLE_CONFIG.max_guesses)
-        token = create_guest_game_token(
-            "countydle", day_state.id, guesses_count, is_game_over, won
-        )
-        response.set_cookie(
-            "guest_countydle", token, httponly=True, samesite="lax", max_age=86400 * 2
+        set_guest_game_cookie(
+            response, "countydle", day_state.id, guesses_count,
+            is_game_over=is_correct or guesses_count >= COUNTYDLE_CONFIG.max_guesses, won=is_correct,
         )
 
         guess_create = EnglishCountyGuessCreate(
@@ -529,22 +514,14 @@ async def make_guess(
             **hint,
         )
 
-    state = await CountydleStateRepository(session).get_state(user, day_state)
+    state_repo = CountydleStateRepository(session)
+    state = await state_repo.get_state(user, day_state)
     if state is None:
-        state = await CountydleStateRepository(session).create_state(
+        state = await state_repo.create_state(
             user,
             day_state,
             max_questions=COUNTYDLE_CONFIG.max_questions,
             max_guesses=COUNTYDLE_CONFIG.max_guesses,
-        )
-
-    # Hold the daily lock until the guess and state commit together.
-    state = await lock_question_state(session, CountydleState, user.id, day_state.id) or state
-    current_game_state = db_state_to_game_state(state)
-    if not game_rules.can_make_guess(current_game_state):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No more guesses left or game over!",
         )
 
     guess_create = EnglishCountyGuessCreate(
@@ -554,27 +531,15 @@ async def make_guess(
         user_id=user.id,
         answer=is_correct,
     )
-    new_guess = await CountydleGuessRepository(session).add_guess(guess_create, commit=False)
-
-    new_game_state = game_rules.process_guess(current_game_state, is_correct)
-    state.remaining_guesses = COUNTYDLE_CONFIG.max_guesses - new_game_state.guesses_used
-    state.guesses_made += 1
-    state.won = new_game_state.is_won
-    state.is_game_over = new_game_state.is_game_over
-
-    if state.won:
-        streak = (
-            await CountydleStateRepository(session).get_current_streak(user.id, day_state.date)
-        ) + 1
-        state.points = await CountydleStateRepository(session).calc_points(
-            state, elapsed_seconds=guess.elapsed_seconds, streak=streak
-        )
-    await CountydleStateRepository(session).update_state(state)
+    new_guess, guess_num = await save_regional_guess(
+        state, state_repo, CountydleGuessRepository(session), guess_create,
+        max_guesses=COUNTYDLE_CONFIG.max_guesses, puzzle_date=day_state.date, elapsed_seconds=guess.elapsed_seconds,
+    )
 
     hint = enhance_guess_with_hint(
         mode="countydle",
         guess_record=new_guess,
-        guess_number=state.guesses_made,
+        guess_number=guess_num,
         max_guesses=COUNTYDLE_CONFIG.max_guesses,
         target_id=day_state.county_id,
         target_name=target_county.name if target_county else None,
