@@ -8,7 +8,6 @@ from db.models import Country, User
 from db.models.guest_participation import GuestParticipation
 from db.models.continental import ContinentalDay, ContinentalGuess, ContinentalState, ContinentCode
 from tests.test_question_accounting import accounting_db
-from utils.guest_session import link_guest_participation
 
 
 @pytest.mark.real_database
@@ -38,7 +37,6 @@ async def test_guest_guess_sync_claims_matching_signed_guest_row_once(accounting
     async def validate_guess(self, *args, **kwargs):
         return None
 
-    monkeypatch.setattr(continental, "link_guest_participation", link_guest_participation)
     body = SimpleNamespace(
         date=str(date.today()), questions=[],
         guesses=[SimpleNamespace(guess="Germany", country_id=2, elapsed_seconds=9)],

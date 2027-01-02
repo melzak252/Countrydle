@@ -4,9 +4,10 @@ import logging
 import time
 from utils.country_cost_metrics import append_metrics
 from utils.question_timing import attach_question_timing
+from db.repositories.guest_sync import parse_guest_sync_date, reconcile_guest_progress
 from db.repositories.question_accounting import (
     consume_question, is_answered, record_invalid_question, unresolved_question, check_question_available,
-    lock_question_state, claim_guest_progress, parse_guest_sync_date,
+    lock_question_state,
 )
 from typing import Union
 
@@ -35,7 +36,7 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status, Request, Response
 from utils.guest_session import (
     create_guest_game_token, read_guest_game_token, record_guest_action,
-    link_guest_participation, get_guest_identity, check_guest_question_available,
+    get_guest_identity, check_guest_question_available,
     get_guest_question_history,
 )
 from utils.question_rate_limit import enforce_question_attempt_limit
@@ -153,46 +154,33 @@ async def sync_guest_data(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    # 1. Get the day country
     game_date = parse_guest_sync_date(sync_data.date)
-        
     day_country = await CountrydleRepository(session).get_day_country_by_date(game_date)
     if not day_country:
         raise HTTPException(status_code=404, detail="Game for this date not found.")
 
-    # 2. Get or create user state
-    state = await CountrydleStateRepository(session).get_state(
+    state_repo = CountrydleStateRepository(session)
+    state = await state_repo.get_state(
         user,
         day_country,
         max_questions=COUNTRYDLE_CONFIG.max_questions,
         max_guesses=COUNTRYDLE_CONFIG.max_guesses,
     )
-    state = await lock_question_state(session, CountrydleState, user.id, day_country.id) or state
-    
-    # BEST SOLUTION: Prioritize Server State
-    # If the user already has any progress on the server (at least 1 question or guess),
-    # we ignore the guest sync to prevent merging conflicts or exceeding game limits.
-    if state.questions_asked > 0 or state.guesses_made > 0:
-        linked = await link_guest_participation(session, request, "countrydle", day_country.id, user.id)
-        if linked is not None:
-            await session.commit()
-        return await get_state(user, session)
-
-    await claim_guest_progress(
+    state = await reconcile_guest_progress(
         session, request, state, "countrydle", COUNTRYDLE_CONFIG, CountrydleGuess, CountrydleQuestion,
         question_ids=sync_data.questions, claims_guesses=bool(sync_data.guesses),
     )
-    
+    if state is None:
+        return await get_state(user, session)
+
     if state.won:
-        current_streak = (
-            await CountrydleStateRepository(session).get_current_streak(user.id, day_country.date)
-        ) + 1
-        state.points = await CountrydleStateRepository(session).calc_points(state, streak=current_streak)
-        
+        streak = (await state_repo.get_current_streak(user.id, day_country.date)) + 1
+        state.points = await state_repo.calc_points(state, streak=streak)
+
     if state.is_game_over:
         from db.repositories.user import UserRepository
         await UserRepository(session).update_points(user.id, state)
-    await CountrydleStateRepository(session).update_countrydle_state(state)
+    await state_repo.update_countrydle_state(state)
     
     return await get_state(user, session)
 
