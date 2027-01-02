@@ -1,0 +1,367 @@
+{
+  "generatedOn": "2027-01-02",
+  "version": "2.12.2",
+  "countries": 196,
+  "clues": 237,
+  "players": {
+    "random": {
+      "games": 98000,
+      "winRate": 78.72,
+      "byGuess": [
+        0.52,
+        0.81,
+        1.71,
+        4.08,
+        8.92,
+        15.97,
+        24.07,
+        22.63
+      ],
+      "lost": 21.28,
+      "leftAfterMiss": [
+        130.51,
+        63.53,
+        31.77,
+        16.38,
+        9.27,
+        5.68,
+        4.06
+      ],
+      "noLinkShare": 6.17,
+      "perCountry": 500,
+      "countryBands": [
+        6,
+        23,
+        73,
+        83,
+        11,
+        0
+      ]
+    },
+    "careful": {
+      "games": 39200,
+      "winRate": 93.3,
+      "byGuess": [
+        0.51,
+        0.53,
+        1.35,
+        2.14,
+        8.18,
+        21.69,
+        33.92,
+        24.97
+      ],
+      "lost": 6.7,
+      "leftAfterMiss": [
+        126.88,
+        60.51,
+        27.38,
+        12.64,
+        6.31,
+        2.98,
+        1.8
+      ],
+      "noLinkShare": 2.47,
+      "perCountry": 200,
+      "countryBands": [
+        3,
+        9,
+        10,
+        22,
+        29,
+        123
+      ]
+    },
+    "expert": {
+      "games": 3920,
+      "winRate": 99.67,
+      "byGuess": [
+        0.51,
+        0.97,
+        8.04,
+        20.82,
+        26.76,
+        23.42,
+        15.05,
+        4.11
+      ],
+      "lost": 0.33,
+      "leftAfterMiss": [
+        126.6,
+        52.73,
+        24.84,
+        11.39,
+        5.74,
+        2.76,
+        1.82
+      ],
+      "noLinkShare": 1.19,
+      "perCountry": 20,
+      "countryBands": [
+        0,
+        0,
+        0,
+        0,
+        4,
+        192
+      ]
+    }
+  },
+  "continents": [
+    {
+      "name": "Africa",
+      "countries": 27.55,
+      "random": 36.68,
+      "careful": 43.37,
+      "expert": 47.58
+    },
+    {
+      "name": "Europe",
+      "countries": 23.72,
+      "random": 20.75,
+      "careful": 28.32,
+      "expert": 18.99
+    },
+    {
+      "name": "Asia",
+      "countries": 23.21,
+      "random": 17.58,
+      "careful": 12.77,
+      "expert": 17.61
+    },
+    {
+      "name": "North America",
+      "countries": 11.73,
+      "random": 10.35,
+      "careful": 8.51,
+      "expert": 8.35
+    },
+    {
+      "name": "Oceania",
+      "countries": 7.65,
+      "random": 7.8,
+      "careful": 3.26,
+      "expert": 4.28
+    },
+    {
+      "name": "South America",
+      "countries": 6.12,
+      "random": 6.83,
+      "careful": 3.76,
+      "expert": 3.19
+    }
+  ],
+  "hardest": {
+    "random": [
+      {
+        "name": "Latvia",
+        "random": 45.0,
+        "careful": 66.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Lithuania",
+        "random": 55.4,
+        "careful": 71.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Uruguay",
+        "random": 56.4,
+        "careful": 100.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Romania",
+        "random": 56.6,
+        "careful": 75.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Montenegro",
+        "random": 56.8,
+        "careful": 60.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Turkmenistan",
+        "random": 58.0,
+        "careful": 85.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Croatia",
+        "random": 62.0,
+        "careful": 93.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Finland",
+        "random": 62.2,
+        "careful": 98.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Poland",
+        "random": 63.6,
+        "careful": 100.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Estonia",
+        "random": 64.2,
+        "careful": 80.0,
+        "expert": 100.0
+      }
+    ],
+    "careful": [
+      {
+        "name": "Tuvalu",
+        "random": 74.6,
+        "careful": 45.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Serbia",
+        "random": 68.2,
+        "careful": 56.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Niger",
+        "random": 65.4,
+        "careful": 58.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Montenegro",
+        "random": 56.8,
+        "careful": 60.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Togo",
+        "random": 65.4,
+        "careful": 64.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Ireland",
+        "random": 86.2,
+        "careful": 65.0,
+        "expert": 100.0
+      },
+      {
+        "name": "Costa Rica",
+        "random": 68.0,
+        "careful": 65.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Latvia",
+        "random": 45.0,
+        "careful": 66.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Uzbekistan",
+        "random": 78.6,
+        "careful": 67.5,
+        "expert": 100.0
+      },
+      {
+        "name": "Cyprus",
+        "random": 74.4,
+        "careful": 68.0,
+        "expert": 100.0
+      }
+    ]
+  },
+  "experiments": [
+    {
+      "label": "Current game",
+      "random": 78.78,
+      "careful": 93.3
+    },
+    {
+      "label": "Without Council of Europe and OIC",
+      "random": 78.52,
+      "careful": 92.79
+    },
+    {
+      "label": "With \"contains A\" and \"smaller than Greece\"",
+      "random": 79.35,
+      "careful": 92.95
+    },
+    {
+      "label": "Without \"Christian\"",
+      "random": 79.65,
+      "careful": 95.13
+    },
+    {
+      "label": "With rice and wheat",
+      "random": 78.94,
+      "careful": 91.81
+    },
+    {
+      "label": "With \"both border the same country\"",
+      "random": 79.23,
+      "careful": 91.99
+    },
+    {
+      "label": "With currency type (dollar, franc…)",
+      "random": 79.11,
+      "careful": 93.84
+    },
+    {
+      "label": "Old late game (clues keep 25–55%)",
+      "random": 86.33,
+      "careful": 97.46
+    },
+    {
+      "label": "9 guesses instead of 8",
+      "random": 91.46,
+      "careful": 99.36
+    },
+    {
+      "label": "Bonus guess when one country is left",
+      "random": 87.62,
+      "careful": 97.61
+    }
+  ],
+  "experimentGames": 39200,
+  "blindExpert": {
+    "winRate": 83.55,
+    "games": 1568
+  },
+  "example": {
+    "answer": "Kenya",
+    "steps": [
+      {
+        "click": "Brazil",
+        "clue": "Religion: Christian",
+        "left": 121
+      },
+      {
+        "click": "France",
+        "clue": "Has tropical forest",
+        "left": 62
+      },
+      {
+        "click": "Cameroon",
+        "clue": "Former British Empire",
+        "left": 25
+      },
+      {
+        "click": "Saint Kitts and Nevis",
+        "clue": "Flag contains green",
+        "left": 13
+      },
+      {
+        "click": "Kenya",
+        "clue": null,
+        "left": 1
+      }
+    ]
+  }
+}
